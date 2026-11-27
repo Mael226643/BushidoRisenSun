@@ -1,0 +1,13 @@
+# Publication GitHub Pages : seuls les fichiers nécessaires pour jouer sont versionnés.
+# (Les résumés de règles, CLAUDE.md, TODO.md et Instruction.md restent en local.)
+/*
+!/.gitignore
+!/README.md
+!/index.html
+!/socles.js
+!/Decors/
+/Decors/*
+!/Decors/decors.js
+!/Scenario/
+/Scenario/*
+!/Scenario/scenarios.js

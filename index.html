@@ -1,0 +1,3793 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plateau Bushido</title>
+<style>
+  :root {
+    --bg: #1e1f22;
+    --panel: #2b2d31;
+    --text: #e8e8e8;
+    --muted: #a0a3a8;
+    --accent: #d9463b;
+    --board: #6f8f4e;
+    --board-edge: #3d4f2b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  #toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px;
+    background: var(--panel); border-bottom: 1px solid #000; }
+  #toolbar .group { display: flex; align-items: center; gap: 6px; }
+  #toolbar .sep { width: 1px; height: 24px; background: #444; margin: 0 6px; }
+  #toolbar span.label { color: var(--muted); font-size: 13px; }
+  button { background: #3a3d43; color: var(--text); border: 1px solid #555; border-radius: 4px;
+    padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  button:hover { background: #474b52; }
+  #toolbar label.label { color: var(--muted); font-size: 13px; }
+  select { background: #3a3d43; color: var(--text); border: 1px solid #555; border-radius: 4px;
+    padding: 4px 6px; font-size: 13px; cursor: pointer; }
+  #zoomLevel { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
+  #main { display: flex; flex: 1; min-height: 0; }
+  /* Panneaux latéraux : mise en place / Joueur 1 à gauche, Joueur 2 à droite */
+  .side { width: 270px; flex-shrink: 0; overflow-y: auto; padding: 12px 14px;
+    background: var(--panel); font-size: 13px; line-height: 1.4; }
+  #leftPanel { border-right: 1px solid #000; }
+  #rightPanel { border-left: 1px solid #000; }
+  .side h2, .modal-box h2 { margin: 0 0 8px; font-size: 16px; }
+  .side h3, .modal-box h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase;
+    letter-spacing: 0.04em; color: #ffd54a; }
+  .side select, .side .trow select { width: 100%; }
+  .side button.full { width: 100%; margin-top: 6px; }
+  .side ul, .modal-box ul { margin: 0; padding-left: 18px; }
+  .side li, .modal-box li { margin: 3px 0; }
+  kbd { background: #3a3d43; border: 1px solid #555; border-bottom-width: 2px; border-radius: 3px;
+    padding: 0 5px; font: 12px system-ui, sans-serif; white-space: nowrap; }
+  /* Bandeau de partie (infos communes) */
+  #gameBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 6px 12px;
+    background: #24262a; border-bottom: 1px solid #000; font-size: 13px; }
+  #gameBar[hidden], #gameBar [hidden] { display: none !important; }
+  #gameBar .gb-title { font-weight: 700; font-size: 14px; }
+  #gameBar .gb-sub { color: var(--muted); }
+  #gameBar .gb-turn { display: flex; align-items: center; gap: 6px; }
+  #gameBar #turnNum { min-width: 96px; text-align: center; font-weight: 600; }
+  #gameBar .gb-vp { color: #ffd54a; font-weight: 600; }
+  #gameBar .gb-note { background: #3a3424; border-left: 3px solid #ffd54a; padding: 2px 6px; }
+  #gameBar .gb-right { margin-left: auto; }
+  /* Fenêtres (aide, scénario) */
+  .modal { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.55); }
+  .modal[hidden] { display: none; }
+  .modal-box { position: relative; width: min(640px, calc(100% - 32px)); max-height: calc(100% - 64px);
+    overflow-y: auto; padding: 16px 20px; background: var(--panel); border: 1px solid #555; border-radius: 8px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); font-size: 14px; line-height: 1.45; }
+  .modal-close { position: absolute; top: 10px; right: 10px; padding: 2px 8px; }
+  /* Simulateur de dés */
+  .dice-box { width: min(760px, calc(100% - 32px)); }
+  .dice-hint { color: var(--muted); margin: 0 0 10px; font-size: 13px; }
+  .dice-cols { display: flex; gap: 14px; flex-wrap: wrap; }
+  .dice-col { flex: 1; min-width: 260px; border: 1px solid #444; border-top: 4px solid var(--pc);
+    border-radius: 6px; padding: 8px 10px; }
+  .dice-col .pname { font-weight: 700; color: var(--pc); filter: brightness(1.4); margin-bottom: 6px; }
+  .dice-pool { margin: 6px 0 10px; }
+  .dice-pool .ptitle { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .dice-pool .ptitle .lbl { width: 70px; color: var(--muted); }
+  .dice-pool .ptitle .val { min-width: 22px; text-align: center; font-weight: 700; }
+  .dice-pool .ptitle button { padding: 0 7px; }
+  .dice-row { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; }
+  .die { width: 38px; height: 38px; border-radius: 7px; background: #f2f2f2; color: #111; border: 2px solid #999;
+    font: 700 20px system-ui, sans-serif; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; position: relative; padding: 0; }
+  .die:hover { background: #fff; }
+  .die.sel { border-color: #ffd54a; box-shadow: 0 0 0 3px rgba(255, 213, 74, 0.55); }
+  .die.rerolled::after { content: '↻'; position: absolute; top: -7px; right: -6px; font-size: 12px;
+    color: #4fd1ff; background: var(--panel); border-radius: 50%; padding: 0 2px; }
+  .dice-empty { color: var(--muted); font-size: 12px; align-self: center; }
+  .dice-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .dice-actions button.primary { background: #2f7d3c; border-color: #46a255; font-weight: 600; }
+  .dice-actions button.primary:hover { background: #379146; }
+  .dice-actions button:disabled { opacity: 0.45; cursor: default; }
+  .player-side .pcard { margin-top: 0; }
+  /* Liste des modèles d'un joueur (PV / Ki) */
+  .models h3 { margin-top: 12px; }
+  .mrow { border: 1px solid #3a3d43; border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
+  .mrow.sel { border-color: #ffd54a; }
+  .mrow.ko { opacity: 0.5; }
+  .mrow .mhead { display: flex; align-items: center; gap: 6px; }
+  .mrow .mname { background: none; border: none; padding: 0; font-weight: 600; color: var(--text);
+    text-align: left; cursor: pointer; }
+  .mrow .mname:hover { text-decoration: underline; background: none; }
+  .mrow .koTag { color: #ff7a70; font-size: 11px; }
+  .mrow .mtraits { color: #4fd1ff; font-size: 11px; }
+  .mrow .mstats { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; }
+  .models .actReset { width: 100%; margin-bottom: 4px; font-size: 12px; padding: 3px 6px; }
+  .mrow .stat { display: flex; align-items: center; gap: 3px; }
+  .mrow .slbl { color: var(--muted); font-size: 12px; }
+  .mrow .sval { min-width: 30px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .mrow button:not(.mname) { padding: 0 6px; font-size: 12px; }
+  .mrow button:disabled { opacity: 0.35; cursor: default; }
+  .base.ko { opacity: 0.45; filter: grayscale(1); }
+  /* Partie en ligne */
+  #netStatus { font-size: 13px; padding: 3px 8px; border-radius: 4px; background: #3a3d43; }
+  #netStatus.mine { background: #2f7d3c; color: #fff; }
+  #netStatus.theirs { background: #7a4a1e; color: #fff; }
+  #netStatus.off { background: #8a3030; color: #fff; }
+  .net-pass { background: #2f7d3c; border-color: #46a255; font-weight: 600; }
+  .net-pass:hover { background: #379146; }
+  .net-box { width: min(620px, calc(100% - 32px)); }
+  .net-choice { display: flex; gap: 16px; flex-wrap: wrap; }
+  .net-choice > div { flex: 1; min-width: 220px; border: 1px solid #444; border-radius: 6px; padding: 8px 10px; }
+  .net-choice h3 { margin-top: 0; }
+  .net-box input[type=text] { flex: 1; background: #1e1f22; color: var(--text); border: 1px solid #555;
+    border-radius: 3px; padding: 4px 6px; font-size: 13px; }
+  .net-box button.primary { background: #2f7d3c; border-color: #46a255; font-weight: 600; }
+  #netCodeShow { font-size: 18px; background: #1e1f22; padding: 4px 10px; border-radius: 4px; user-select: all; }
+  .net-error { color: #ff7a70; min-height: 18px; }
+  /* Joueur sans la main : lecture seule (zoom, vue, mesure et aide restent utilisables) */
+  body.net-locked .lockable { pointer-events: none; opacity: 0.55; }
+  body.net-locked #board .base, body.net-locked #board .decor { cursor: default; }
+  /* Bandes */
+  .band-pick { border: 1px solid #444; border-left: 4px solid var(--pc); border-radius: 4px; padding: 6px 8px; margin: 8px 0; }
+  .band-pick .bp-title { font-weight: 700; margin-bottom: 4px; }
+  .band-pick .bp-info { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--muted); font-size: 12px; }
+  .band-pick .bp-info button { margin-left: auto; padding: 1px 8px; font-size: 12px; }
+  .band-pick .bp-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #000; background: var(--pc); }
+  .band-actions { display: flex; gap: 6px; margin-top: 6px; }
+  .band-actions button { flex: 1; }
+  .band-box { width: min(980px, calc(100% - 32px)); }
+  .band-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 6px; }
+  .band-head label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .band-head input[type=text] { width: 240px; }
+  .band-head input[type=color] { width: 44px; height: 28px; padding: 0; border: 1px solid #555; background: none; }
+  #bandCount { margin-left: auto; color: var(--muted); }
+  .band-note { color: #ffd54a; font-size: 12px; min-height: 16px; margin-bottom: 6px; }
+  .band-table-wrap { max-height: 52vh; overflow: auto; border: 1px solid #3a3d43; border-radius: 4px; }
+  .band-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .band-table th { position: sticky; top: 0; background: #24262a; text-align: left; padding: 4px 6px;
+    color: var(--muted); font-weight: 600; }
+  .band-table td { padding: 3px 6px; border-top: 1px solid #33363b; vertical-align: middle; }
+  .band-table input[type=text], .band-table input[type=number], .band-head input[type=text] {
+    background: #1e1f22; color: var(--text); border: 1px solid #555; border-radius: 3px; padding: 3px 5px; font-size: 13px; }
+  .band-table input[type=text] { width: 150px; }
+  .band-table input[type=number] { width: 48px; }
+  .band-table .traits { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12px; }
+  .band-table .traits label { display: flex; align-items: center; gap: 2px; white-space: nowrap; cursor: pointer; }
+  .band-table td.acts { white-space: nowrap; }
+  .band-table td.acts button { padding: 0 6px; font-size: 12px; }
+  #bandAddRow { margin-top: 8px; }
+  #bandAddRow:disabled, .dice-actions button:disabled { opacity: 0.45; cursor: default; }
+  /* Flank */
+  .mrow .flTag { color: #c9a0ff; font-size: 11px; }
+  .mrow .flInfo { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .mrow .flInfo button, .mrow .flBtn { padding: 0 6px; font-size: 12px; }
+  .mrow .flBtn { margin-left: auto; }
+  .mrow.elsewhere { border-style: dashed; }
+  .flank-box { width: min(440px, calc(100% - 32px)); }
+  .flank-box .trow select { flex: 1; }
+  #setupProgress { display: flex; gap: 4px; margin-bottom: 8px; }
+  #setupProgress span { flex: 1; height: 4px; border-radius: 2px; background: #444; }
+  #setupProgress span.done { background: #46a255; }
+  #setupProgress span.current { background: #ffd54a; }
+  #setupHelp { color: var(--muted); margin: 0 0 10px; }
+  .setup-nav { margin-top: 14px !important; }
+  .setup-nav button { flex: 1; }
+  .setup-nav button.primary { flex: 2; background: #2f7d3c; border-color: #46a255; font-weight: 600; }
+  .setup-nav button.primary:hover { background: #379146; }
+  #scenarioPreview { margin-top: 8px; color: var(--muted); }
+  #scenarioPreview b { color: var(--text); }
+  #gameSubtitle { color: var(--muted); margin-bottom: 4px; }
+
+  .trow { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+  .trow label { white-space: nowrap; color: var(--muted); }
+
+
+  li.due { color: #ffd54a; font-weight: 600; }
+  li.done { color: var(--muted); }
+  #scenarioInfo { margin-top: 8px; color: var(--muted); }
+  #scenarioInfo b { color: var(--text); }
+  #turnNotes { margin-top: 6px; }
+  #turnNotes div { background: #3a3424; border-left: 3px solid #ffd54a; padding: 3px 6px; margin: 4px 0; }
+
+  .pcard { border: 1px solid #444; border-left: 4px solid var(--pc); border-radius: 4px; padding: 6px 8px;
+    margin: 10px 0; }
+  .pcard .pname { font-weight: 700; margin-bottom: 4px; color: var(--pc); filter: brightness(1.4); }
+  .pcard .counter { display: flex; align-items: center; gap: 4px; margin: 3px 0; }
+  .pcard .counter .lbl { width: 62px; color: var(--muted); }
+  .pcard .counter .val { min-width: 30px; text-align: center; font-weight: 700; font-size: 15px;
+    font-variant-numeric: tabular-nums; }
+  .pcard button { padding: 1px 7px; font-size: 12px; }
+  .pcard input[type=text] { width: 100%; background: #1e1f22; color: var(--text); border: 1px solid #555;
+    border-radius: 3px; padding: 2px 5px; font-size: 12px; }
+  .orow { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .orow .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; border: 1px solid #000; }
+  .orow .oname { flex: 1; }
+  .orow select { width: auto; }
+  .orow button { padding: 1px 6px; font-size: 12px; }
+  #decorPanel { margin-top: 4px; }
+  #decorPanel select { width: 100%; }
+  #decorPanel .row { margin: 8px 0 6px; }
+  #decorPanel .row button { width: 100%; }
+  #decorPanel .check { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;
+    margin-bottom: 6px; }
+  #decorPanel ul { font-size: 12px; color: var(--muted); }
+  #decorInfo { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  #decorInfo b { color: var(--text); }
+  .decor { cursor: move; }
+  .decor.locked { cursor: inherit; }
+  .decor.selected .decor-outline { stroke: #ffd54a; stroke-dasharray: none; }
+  .decor.invalid .decor-outline { stroke: #ff3b30; stroke-opacity: 1; stroke-width: 3; }
+  .decor-label { font: 600 0.38px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 0.06px;
+    paint-order: stroke; pointer-events: none; }
+  #stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
+  #board { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #confirm { position: absolute; display: none; flex-direction: column; gap: 8px; z-index: 2; }
+  #confirm.visible { display: flex; }
+  #confirm button { padding: 8px 14px; font-size: 14px; font-weight: 600; white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+  #confirmOk { background: #2f7d3c; border-color: #46a255; }
+  #confirmOk:hover { background: #379146; }
+  #confirmStep { background: #2f5d8a; border-color: #4a7fb0; }
+  #confirmStep:hover { background: #376a9c; }
+  #confirmFace { background: #7a4a1e; border-color: #b8772f; }
+  #confirmFace:hover { background: #8d5724; }
+  #confirm button[hidden] { display: none; }
+  #confirm button:disabled { opacity: 0.45; cursor: default; }
+  #confirmCancel { background: #8a3030; border-color: #b04a4a; }
+  #confirmCancel:hover { background: #a03838; }
+  #confirm.flash button { animation: flash 0.4s 2; }
+  @keyframes flash { 50% { transform: scale(1.12); } }
+  #board.panning { cursor: grabbing; }
+  #board.measuring, #board.measuring .base { cursor: crosshair; }
+  #rulerBtn.active { background: #8a7420; border-color: #ffd54a; color: #fff; }
+  #tooltip { position: absolute; display: none; pointer-events: none; z-index: 3;
+    background: rgba(20, 20, 22, 0.92); color: #fff; border: 1px solid #555; border-radius: 4px;
+    padding: 3px 8px; font-size: 13px; white-space: nowrap; }
+  #tooltip.visible { display: block; }
+  .base { cursor: move; }
+  .base.selected .rim { stroke: #ffd54a; }  .measure-text { font: 600 14px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
+    paint-order: stroke; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <div class="group lockable">
+      <label class="label" for="moveType">Type de mouvement :</label>
+      <select id="moveType">
+        <option value="marche" selected>Marche (×1)</option>
+        <option value="course">Course (×1,5)</option>
+        <option value="charge">Charge (×2)</option>
+        <option value="melee">Mêlée (×1)</option>
+        <option value="placement">Placement</option>
+        <option value="move">Move (distance choisie)</option>
+        <option value="tir">Tir (Walk + distances)</option>
+      </select>
+      <span id="moveDistGroup" hidden>
+        <label class="label" for="moveDist">Distance :</label>
+        <select id="moveDist">
+          <option value="1">1"</option>
+          <option value="2">2"</option>
+          <option value="3" selected>3"</option>
+          <option value="4">4"</option>
+          <option value="5">5"</option>
+          <option value="6">6"</option>
+          <option value="7">7"</option>
+          <option value="8">8"</option>
+          <option value="9">9"</option>
+          <option value="10">10"</option>
+        </select>
+      </span>
+      <span id="placeGroup" hidden>
+        <label class="label" for="placeDist">Distance :</label>
+        <select id="placeDist">
+          <option value="1">1"</option>
+          <option value="2">2"</option>
+          <option value="3" selected>3"</option>
+          <option value="4">4"</option>
+          <option value="5">5"</option>
+        </select>
+      </span>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button id="zoomOut" title="Dézoomer">−</button>
+      <span id="zoomLevel">100%</span>
+      <button id="zoomIn" title="Zoomer">+</button>
+      <button id="zoomFit" title="Recentrer le plateau">Ajuster</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button id="rulerBtn" title="Mesurer une distance (M)">📏 Mesurer</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button id="saveBtn" title="Télécharger la partie dans un fichier">💾 Enregistrer</button>
+      <button id="loadBtn" class="lockable" title="Reprendre une partie enregistrée">📂 Charger</button>
+      <button id="newBtn" class="lockable" title="Recommencer avec les listes de socles.js">↻ Nouvelle partie</button>
+    </div>
+    <div class="sep"></div>
+    <div class="group">
+      <button id="netBtn" title="Jouer en ligne avec un adversaire">🌐 En ligne</button>
+      <span id="netStatus" hidden></span>
+      <button id="netPassBtn" class="net-pass" hidden title="Donner la main à l'adversaire">Fin de mon tour ➜</button>
+      <button id="diceBtn" title="Simulateur de lancer de dés">🎲 Dés</button>
+      <button id="helpBtn" title="Afficher les commandes">❓ Aide</button>
+      <input type="file" id="loadFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <!-- Bandeau de partie (phase « jeu ») : infos communes aux deux joueurs -->
+  <div id="gameBar" class="lockable" hidden>
+    <span class="gb-title" id="gameTitle"></span>
+    <span class="gb-sub" id="gameSubtitle"></span>
+    <span class="gb-turn" id="gbTurn">
+      <button id="turnPrev" title="Tour précédent">◀</button>
+      <span id="turnNum"></span>
+      <button id="turnNext" title="Passer au tour suivant">Tour suivant ▶</button>
+      <button id="rollD6" hidden>🎲 Lancer 1D6 (fin sur 4+)</button>
+    </span>
+    <span class="gb-vp" id="gbVp"></span>
+    <span class="gb-note" id="gbNote" hidden></span>
+    <button id="scenarioBtn" class="gb-right">📋 Scénario</button>
+  </div>
+  <div id="main">
+  <!-- Gauche : mise en place (étapes + décors), puis fiche du Joueur 1 pendant la partie -->
+  <aside id="leftPanel" class="side lockable">
+    <div id="setupBox">
+      <div id="setupProgress"></div>
+      <h2 id="setupTitle"></h2>
+      <p id="setupHelp"></p>
+      <section id="bandSection" class="setup-step">
+        <div id="bandChoices"></div>
+        <div class="band-actions">
+          <button id="bandNew">＋ Nouvelle bande</button>
+          <button id="bandImport">📂 Importer</button>
+          <input type="file" id="bandFile" accept=".json,application/json" hidden>
+        </div>
+      </section>
+      <section id="deploySection" class="setup-step">
+        <select id="deploySelect">
+          <option value="baseline" selected>Baseline (bords opposés)</option>
+          <option value="cornerSquare">Corner Square (carrés 6" × 6")</option>
+          <option value="cornerEdge">Corner Edge (bords, 8" d'un coin)</option>
+        </select>
+        <button id="redeployBtn" class="full">Replacer les socles dans les zones</button>
+      </section>
+      <section id="scenarioSetup" class="setup-step">
+        <select id="scenarioSelect"><option value="">— Aucun scénario (partie libre) —</option></select>
+        <div id="objSizeRow" class="trow" hidden>
+          <label for="objSize">Taille des objectifs :</label>
+          <select id="objSize">
+            <option value="Small">Small (30 mm)</option>
+            <option value="Large">Large (50 mm)</option>
+          </select>
+        </div>
+        <div id="scenarioPreview"></div>
+      </section>
+      <section id="decorPanel">
+        <select id="decorCatalog"></select>
+        <div id="decorInfo"></div>
+        <div class="row">
+          <button id="decorPlace">＋ Poser sur la table</button>
+        </div>
+        <!-- Verrou piloté par l'étape de mise en place (case invisible) -->
+        <input type="checkbox" id="decorLock" hidden>
+        <ul>
+          <li><kbd>Clic gauche</kbd> maintenu sur un décor : le déplacer</li>
+          <li><kbd>Clic droit</kbd> maintenu : le tourner (<kbd>Maj</kbd> : par 10°)</li>
+          <li><kbd>Suppr</kbd> : retirer le décor sélectionné</li>
+          <li>Les décors sont à au moins <b>3"</b> les uns des autres</li>
+          <li>Un décor <b>restreint</b> (Impassable, mur…) ne peut être ni dans une zone de scénario ou de déploiement, ni à moins de 3" d'un objectif : zones <b style="color:#ff3b30">hachurées en rouge</b></li>
+          <li>Un décor qui enfreint ces règles est entouré de <b style="color:#ff3b30">rouge</b></li>
+        </ul>
+      </section>
+      <div class="trow setup-nav">
+        <button id="setupPrev">◀ Retour</button>
+        <button id="setupNext" class="primary"></button>
+      </div>
+    </div>
+    <div id="playerCardJ1" class="player-side" hidden></div>
+  </aside>
+  <div id="stage">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Hachures (décors Obscuring), en pouces -->
+        <pattern id="hatch" patternUnits="userSpaceOnUse" width="0.35" height="0.35"
+                 patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="0.35" stroke="rgba(0,0,0,0.45)" stroke-width="0.1"/>
+        </pattern>
+        <!-- Hachures rouges : zones interdites aux décors restreints -->
+        <pattern id="forbidHatch" patternUnits="userSpaceOnUse" width="0.5" height="0.5"
+                 patternTransform="rotate(-45)">
+          <line x1="0" y1="0" x2="0" y2="0.5" stroke="rgba(255,59,48,0.45)" stroke-width="0.08"/>
+        </pattern>
+      </defs>
+      <g id="world">
+        <g id="boardLayer"></g>
+        <g id="deployLayer" pointer-events="none"></g>
+        <g id="decorLayer"></g>
+        <g id="scenarioLayer"></g>
+        <g id="forbidLayer" pointer-events="none"></g>
+        <g id="trailLayer"></g>
+        <g id="zoneLayer"></g>
+        <g id="baseLayer"></g>
+      </g>
+      <g id="overlay"></g>
+      <g id="rulerOverlay"></g>
+    </svg>
+    <div id="tooltip"></div>
+    <div id="confirm" class="lockable">
+      <button id="confirmOk">✔ Valider le déplacement</button>
+      <button id="confirmStep">➜ Étape intermédiaire</button>
+      <button id="confirmFace" hidden>⚔ Face à face</button>
+      <button id="confirmCancel">↺ Revenir à la position d'origine</button>
+    </div>
+  </div>
+  <!-- Droite : fiche du Joueur 2 pendant la partie (masqué pendant la mise en place) -->
+  <aside id="rightPanel" class="side lockable" hidden>
+    <div id="playerCardJ2" class="player-side"></div>
+  </aside>
+  </div>
+</div>
+
+<!-- Fenêtre : aide (liste des commandes) -->
+<div id="helpModal" class="modal" hidden>
+  <div class="modal-box">
+    <button class="modal-close" title="Fermer (Échap)">✕</button>
+    <h2>Commandes</h2>
+    <h3>Déplacer un modèle</h3>
+    <ul>
+      <li><kbd>Clic gauche</kbd> maintenu sur le socle, puis glisser</li>
+      <li>La distance s'aimante tous les <b>0,5"</b></li>
+      <li><kbd>Alt</kbd> maintenu : déplacement libre, sans aimantation</li>
+      <li>Les autres socles bloquent le passage ; la distance de contournement est calculée</li>
+      <li>Les <b>zones de contrôle</b> (1" devant chaque socle) bloquent en marche et en course, pas en charge ni en mêlée</li>
+      <li>Le cercle jaune montre la portée selon le type de mouvement</li>
+      <li>Le modèle est bloqué quand il atteint sa portée maximale</li>
+      <li>En <b>course</b> et en <b>charge</b>, le socle s'oriente dans la direction du mouvement</li>
+      <li><b>Traits</b> (au survol et dans la liste des modèles) : <b>Cloudwalk</b> / <b>Intangible</b> passent par-dessus figurines, décors et zones de contrôle (en ligne droite) sans pouvoir finir sur un socle ni un décor Impassable ; <b>Evasive</b> ignore les zones de contrôle ennemies ; <b>Agile</b> / <b>Intangible</b> peuvent quitter le contact et tirer au contact ; <b>Split Attack</b> : en mêlée / charge les zones de contrôle ne bloquent déjà pas</li>
+      <li>Seules les zones de contrôle <b>ennemies</b> bloquent</li>
+      <li>Quitter le contact d'un ennemi affiche « Sortie de mêlée : Disengage requis » (rappel, non bloquant), sauf Agile / Intangible</li>
+      <li><b>Tir</b> : se déplace comme une marche ; le modèle sélectionné affiche vers chaque ennemi la distance la plus courte avec ligne de vue (bord à bord), « couvert » si la cible en bénéficie, ou « pas de LdV » ; « Tir impossible » s'il est au contact ou dans la zone de contrôle d'un ennemi. Trait <b>Aware</b> : vue à 360°</li>
+      <li><b>Move</b> : choisir la distance (1" à 10") ; n'importe quel chemin, seuls les socles et les décors Impassable bloquent (pas de zone de contrôle, pas de terrain Difficult / Ideal) ; l'orientation se change ensuite au clic droit</li>
+      <li><b>Placement</b> : choisir la distance (1" à 5"), puis poser le socle ; l'écart entre l'ancien et le nouvel emplacement ne dépasse pas cette distance. Les obstacles ne gênent pas le trajet, mais on ne peut pas finir sur un socle</li>
+    </ul>
+    <h3>Fin du déplacement</h3>
+    <ul>
+      <li><b>Valider</b> : garder la position (<kbd>Entrée</kbd>)</li>
+      <li><b>Étape intermédiaire</b> : fixer un point de passage et continuer</li>
+      <li><b>Revenir</b> : retour à la position d'origine (<kbd>Échap</kbd>)</li>
+      <li><b>Face à face</b> (charge / mêlée, socles au contact) : tourne les deux modèles l'un vers l'autre</li>
+    </ul>
+    <h3>Tourner un modèle</h3>
+    <ul>
+      <li><kbd>Clic droit</kbd> maintenu sur le socle, puis tourner autour</li>
+      <li><kbd>Maj</kbd> : rotation par pas de 10°</li>
+    </ul>
+    <h3>Décors</h3>
+    <ul>
+      <li><b>Impassable</b> : ne peut pas être traversé ni occupé par un socle</li>
+      <li><b>Difficult</b> : chaque pouce parcouru dès que le socle touche le décor compte double (sauf Cloudwalk)</li>
+      <li><b>Ideal</b> : le traverser en marche, course ou charge donne +2" (sauf Cloudwalk)</li>
+    </ul>
+    <h3>Mesurer</h3>
+    <ul>
+      <li>Bouton <b>📏 Mesurer</b> ou touche <kbd>M</kbd> : activer / désactiver</li>
+      <li><kbd>Clic gauche</kbd> maintenu et glisser : mesurer entre deux points</li>
+      <li>La mesure reste affichée jusqu'à la suivante</li>
+      <li><kbd>Échap</kbd> : quitter l'outil de mesure</li>
+    </ul>
+    <h3>Bandes</h3>
+    <ul>
+      <li>Étape <b>Bandes</b> (mise en place 1/4) : chaque joueur choisit sa bande dans la liste ; ses figurines se placent aussitôt</li>
+      <li><b>✎ Éditer</b> / <b>＋ Nouvelle bande</b> : nom, couleur et jusqu'à 15 modèles (nom, socle, déplacement, PV, Ki, traits) ; ⧉ duplique, ✕ supprime un modèle</li>
+      <li>Les bandes sont enregistrées <b>dans ce navigateur</b> ; <b>⬇ Exporter</b> / <b>📂 Importer</b> un fichier <code>.json</code> pour les sauvegarder ou les partager</li>
+      <li>Les deux bandes d'exemple (socles.js) ne se modifient pas : « Enregistrer une copie »</li>
+    </ul>
+    <h3>Mise en place (panneau de gauche)</h3>
+    <ul>
+      <li>Quatre étapes : <b>Bandes</b> → <b>Déploiement</b> → <b>Scénario</b> → <b>Décors</b>, puis <b>Commencer la partie</b></li>
+      <li><b>◀ Retour</b> revient à l'étape précédente tant que la partie n'a pas commencé</li>
+      <li>Une fois la partie commencée, les menus de mise en place disparaissent et les décors sont verrouillés</li>
+      <li>Déploiement : zones (couleur du joueur), <b style="color:#e6c84a">bords neutres</b> (trait épais) et ligne centrale (tirets)</li>
+    </ul>
+    <h3>Pendant la partie</h3>
+    <ul>
+      <li>Fiche du <b>Joueur 1 à gauche</b>, du <b>Joueur 2 à droite</b> : SP (<b>+1</b> Friendly, <b>+2</b> Neutral, <b>+3</b> Enemy), VP, prières, VIM</li>
+      <li>Bandeau du haut : tour en cours, <b>Tour suivant</b> (remises à zéro du scénario, dé de fin) et VP du tour</li>
+      <li><b>Modèles</b> (sous chaque fiche joueur, 15 au maximum) : nom (clic = sélection), <b>PV</b> et <b>Ki</b> avec −/+ ; les PV partent pleins, le Ki à 0, sans jamais dépasser le maximum ; à 0 PV le modèle est grisé « hors de combat » mais reste sur la table</li>
+      <li><b>Activations</b> : 2 pastilles sur chaque figurine (pleine = disponible, vide = utilisée) ; − / + (<b>Act</b>) dans la liste des modèles, <b>↺ Activations à 2</b> pour tout remettre à 2 ; rien n'est automatique, les joueurs gèrent</li>
+      <li><b>📋 Scénario</b> : fiche complète, conditions de VP, alignement des objectifs et des zones</li>
+      <li>Objectifs et zones posés sur la table (Joueur 1 = bord bas) ; objectifs fixes et impassables</li>
+    </ul>
+    <h3>Partie</h3>
+    <ul>
+      <li><b>💾 Enregistrer</b> : télécharge la partie dans un fichier <code>.json</code></li>
+      <li><b>📂 Charger</b> : reprend une partie depuis ce fichier</li>
+      <li><b>↻ Nouvelle partie</b> : repart des listes de <code>socles.js</code></li>
+      <li>Un déplacement en cours doit d'abord être validé ou annulé</li>
+    </ul>
+    <h3>Flank</h3>
+    <ul>
+      <li>Trait <b>Flank</b> (case dans l'éditeur de bande) : pendant la partie, <b>⤴ Flank</b> sur la fiche de la figurine la met <b>Elsewhere</b> (hors de la table, sans activation) avec un tour d'arrivée (2, 3 ou 4 au premier tour, sinon un tour postérieur) et un bord neutre</li>
+      <li>La ligne de la figurine affiche son tour et son bord d'arrivée (on fait confiance aux joueurs)</li>
+      <li>Au tour d'arrivée : <b>Déployer</b> pose la figurine contre son bord avec 2 activations ; elle ne glisse que le long du bord (hors zone de déploiement adverse), puis <b>Valider</b> ou <b>✔ Arrivée</b></li>
+      <li>Non gérés (aux joueurs de les appliquer) : Booted, Maku, War Weary, Giant Eagle, VIM</li>
+    </ul>
+    <h3>Jouer en ligne</h3>
+    <ul>
+      <li><b>🌐 En ligne</b> → <b>Créer une partie</b> : vous jouez le Joueur 1 et recevez un code (ex. <code>bushido-7f3k</code>) à envoyer à votre adversaire</li>
+      <li>L'adversaire ouvre la même page, <b>🌐 En ligne</b> → saisit le code → <b>Rejoindre</b> : il joue le Joueur 2</li>
+      <li>Seul le joueur qui a <b>la main</b> agit (mise en place comprise) ; l'autre voit la partie se mettre à jour en direct, en lecture seule (zoom, vue, mesure et aide restent libres)</li>
+      <li><b>Fin de mon tour ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider)</li>
+      <li>Les lancers de dés sont partagés. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
+      <li>Certains réseaux (entreprise, wifi public) bloquent la connexion directe</li>
+    </ul>
+    <h3>Dés</h3>
+    <ul>
+      <li><b>🎲 Dés</b> : chaque joueur choisit ses dés d'<b>attaque</b> et de <b>défense</b> (0 à 10), puis <b>Lancer</b> : les deux pools des deux joueurs s'affichent</li>
+      <li>Cliquer sur des dés pour les sélectionner, puis <b>Relancer la sélection</b> ; un dé relancé porte le signe ↻</li>
+      <li>Changer le nombre de dés d'un pool efface ses résultats ; aucune règle de jeu n'est appliquée</li>
+    </ul>
+    <h3>Vue</h3>
+    <ul>
+      <li><kbd>Molette</kbd> : zoom</li>
+      <li>Glisser le fond : déplacer la vue</li>
+    </ul>
+    <h3>Autre</h3>
+    <ul>
+      <li><kbd>Suppr</kbd> : retirer le socle sélectionné</li>
+      <li><kbd>Échap</kbd> : fermer cette fenêtre</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Fenêtre : simulateur de lancer de dés (D6) -->
+<div id="diceModal" class="modal" hidden>
+  <div class="modal-box dice-box">
+    <button class="modal-close" title="Fermer (Échap)">✕</button>
+    <h2>Lancer de dés</h2>
+    <p class="dice-hint">Chaque joueur choisit ses dés d'attaque et de défense, puis <b>Lancer</b>.
+      Cliquez sur des dés pour les sélectionner, puis <b>Relancer la sélection</b>.</p>
+    <div id="diceCols" class="dice-cols lockable"></div>
+    <div class="dice-actions">
+      <button id="diceRoll" class="primary lockable">🎲 Lancer</button>
+      <button id="diceReroll" class="lockable">↻ Relancer la sélection</button>
+      <button id="diceClear" class="lockable">Effacer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fenêtre : partir en Flank en cours de partie -->
+<div id="flankModal" class="modal" hidden>
+  <div class="modal-box flank-box lockable">
+    <button class="modal-close" title="Fermer (Échap)">✕</button>
+    <h2 id="flankModalTitle"></h2>
+    <p class="dice-hint">La figurine passe Elsewhere. Notez en secret le tour d'arrivée (après le tour en cours)
+      et un bord neutre : l'adversaire détourne le regard.</p>
+    <div class="trow"><label for="flankTurnSel">Tour d'arrivée :</label><select id="flankTurnSel"></select></div>
+    <div class="trow"><label for="flankEdgeSel">Bord neutre :</label><select id="flankEdgeSel"></select></div>
+    <div class="dice-actions">
+      <button id="flankConfirm" class="primary">⤴ Partir en Flank</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fenêtre : éditeur de bande -->
+<div id="bandModal" class="modal" hidden>
+  <div class="modal-box band-box lockable">
+    <button class="modal-close" title="Fermer (Échap)">✕</button>
+    <h2 id="bandModalTitle">Bande</h2>
+    <div class="band-head">
+      <label>Nom <input type="text" id="bandName" maxlength="40"></label>
+      <label>Couleur <input type="color" id="bandColor"></label>
+      <span id="bandCount"></span>
+    </div>
+    <div id="bandNote" class="band-note"></div>
+    <div class="band-table-wrap">
+      <table class="band-table">
+        <thead><tr>
+          <th>Nom du modèle</th><th>Socle</th><th title="Déplacement (pouces)">Mvt</th><th>PV</th><th>Ki</th>
+          <th>Traits</th><th></th>
+        </tr></thead>
+        <tbody id="bandRows"></tbody>
+      </table>
+    </div>
+    <button id="bandAddRow">＋ Ajouter un modèle</button>
+    <div class="dice-actions">
+      <button id="bandSave" class="primary">💾 Enregistrer</button>
+      <button id="bandDup">⧉ Dupliquer</button>
+      <button id="bandExport">⬇ Exporter</button>
+      <button id="bandDelete">🗑 Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fenêtre : partie en ligne -->
+<div id="netModal" class="modal" hidden>
+  <div class="modal-box net-box">
+    <button class="modal-close" title="Fermer (Échap)">✕</button>
+    <h2>Jouer en ligne</h2>
+    <div id="netIdle">
+      <p class="dice-hint">Les deux navigateurs se connectent directement. Seul le joueur qui a <b>la main</b>
+        joue ; il la passe avec <b>Fin de mon tour ➜</b>.</p>
+      <div class="net-choice">
+        <div>
+          <h3>Créer une partie</h3>
+          <p class="dice-hint">Vous jouez le <b>Joueur 1</b> (bord bas) et commencez avec la main.</p>
+          <button id="netHost" class="primary">Créer une partie</button>
+        </div>
+        <div>
+          <h3>Rejoindre</h3>
+          <p class="dice-hint">Vous jouez le <b>Joueur 2</b> (bord haut). Saisissez le code reçu.</p>
+          <div class="trow"><input type="text" id="netCode" placeholder="bushido-xxxx" maxlength="30">
+            <button id="netJoin" class="primary">Rejoindre</button></div>
+        </div>
+      </div>
+    </div>
+    <div id="netActive" hidden>
+      <p id="netInfo"></p>
+      <div id="netCodeBox" class="trow" hidden>
+        <code id="netCodeShow"></code><button id="netCopy">Copier</button>
+      </div>
+      <button id="netQuit">Quitter la partie en ligne</button>
+    </div>
+    <p id="netError" class="net-error"></p>
+  </div>
+</div>
+
+<!-- Fenêtre : détails du scénario -->
+<div id="scenarioModal" class="modal" hidden>
+  <div class="modal-box">
+    <button class="modal-close" title="Fermer (Échap)">✕</button>
+    <h2 id="scenarioModalTitle"></h2>
+    <div id="scenarioInfo"></div>
+    <h3>Points de victoire</h3>
+    <ul id="vpList"></ul>
+    <div id="turnNotes"></div>
+    <div id="objSection">
+      <h3>Objectifs</h3>
+      <div id="objList" class="lockable"></div>
+    </div>
+    <div id="zoneSection">
+      <h3>Zones</h3>
+      <div id="zoneList" class="lockable"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Listes de socles (fichier externe, chargé avant l'application) -->
+<!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="socles.js"></script>
+<!-- Catalogue des décors (fichier externe) -->
+<script src="Decors/decors.js"></script>
+<!-- Scénarios (fichier externe) -->
+<script src="Scenario/scenarios.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  // ---- Constantes -----------------------------------------------------------
+  // Unité du monde : le pouce (inch). Le plateau fait 24" × 24".
+  const BOARD_SIZE = 24;
+  const MM_PER_INCH = 25.4;
+  const BASE_SIZES = { 30: 'Small', 40: 'Medium', 50: 'Large', 60: 'Huge' };
+  // Type de mouvement : multiplicateur appliqué à la portée de déplacement du modèle
+  // placement : pas lié à la portée du modèle (distance choisie dans #placeDist), voir placementMove()
+  // move : action Move, distance choisie dans #moveDist (voir maxMove())
+  // tir : comme une marche, avec les distances de tir (voir renderShots())
+  const MOVE_TYPES = { marche: 1, course: 1.5, charge: 2, melee: 1, placement: 0, move: 1, tir: 1 };
+  const FRONT_ZONE = 1;      // pouces : profondeur de la zone de contrôle de chaque socle
+  // Caractéristiques par défaut des modèles (socles.js : vie, ki) et taille maximale d'une liste
+  const DEFAULT_VIE = 5, DEFAULT_KI = 6, MAX_MODELS_PER_LIST = 15;
+  const MAX_ACTIVATIONS = 2; // pastilles d'activation par figurine (gérées à la main par les joueurs)
+  const DEPLOY_MARGIN = 0;  // pouces entre le bord du plateau et la première rangée (0 = contre le bord)
+  const DEPLOY_GAP = 0.5;    // pouces entre deux socles voisins
+  const MIN_SCALE = 8;     // px par pouce
+  const MAX_SCALE = 600;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  // ---- Éléments -------------------------------------------------------------
+  const svg = document.getElementById('board');
+  const world = document.getElementById('world');
+  const boardLayer = document.getElementById('boardLayer');
+  const trailLayer = document.getElementById('trailLayer');
+  const baseLayer = document.getElementById('baseLayer');
+  const zoneLayer = document.getElementById('zoneLayer');
+  const overlay = document.getElementById('overlay');
+  const zoomLabel = document.getElementById('zoomLevel');
+
+  // ---- État -----------------------------------------------------------------
+  const view = { scale: 1, tx: 0, ty: 0, fitScale: 1 };
+  const bases = [];
+  const decors = [];      // décors posés sur la table
+  let nextId = 1;
+  let selected = null;
+  let drag = null;        // déplacement de socle en cours
+  let pan = null;         // déplacement de la vue en cours
+  let rot = null;         // rotation de socle en cours
+  let pending = null;     // déplacement terminé en attente de validation
+  // Partie en ligne : seat = joueur de ce poste (j1 hôte / j2 invité), hand = joueur qui a la main
+  const net = { peer: null, conn: null, seat: null, hand: 'j1', active: false, connected: false, lastSent: '', code: '' };
+  const netLocked = () => net.active && net.hand !== net.seat; // ce poste est en lecture seule
+  const confirmBox = document.getElementById('confirm');
+  const tooltip = document.getElementById('tooltip');
+  const moveTypeSelect = document.getElementById('moveType');
+  const placeDistSelect = document.getElementById('placeDist');
+  const moveDistSelect = document.getElementById('moveDist');
+  const isMoveAction = () => moveTypeSelect.value === 'move';
+  const stepButton = document.getElementById('confirmStep');
+  const faceButton = document.getElementById('confirmFace');
+  const okButton = document.getElementById('confirmOk');  let lastMove = null;    // dernier déplacement mesuré (reste affiché)
+
+  const el = (tag, attrs = {}, parent) => {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+
+  // ---- Plateau --------------------------------------------------------------
+  function drawBoard() {
+    el('rect', { x: -0.3, y: -0.3, width: BOARD_SIZE + 0.6, height: BOARD_SIZE + 0.6,
+      fill: 'var(--board-edge)', rx: 0.2 }, boardLayer);
+    el('rect', { x: 0, y: 0, width: BOARD_SIZE, height: BOARD_SIZE, fill: 'var(--board)' }, boardLayer);
+  }
+
+  // ---- Vue / zoom -----------------------------------------------------------
+  function applyView() {
+    world.setAttribute('transform', `translate(${view.tx} ${view.ty}) scale(${view.scale})`);
+    zoomLabel.textContent = Math.round(view.scale / view.fitScale * 100) + '%';
+    renderMeasure();
+    renderRuler();
+    positionConfirm();
+  }
+
+  function fitView() {
+    const r = svg.getBoundingClientRect();
+    view.fitScale = Math.max(MIN_SCALE, Math.min(r.width, r.height) * 0.92 / BOARD_SIZE);
+    view.scale = view.fitScale;
+    view.tx = (r.width - BOARD_SIZE * view.scale) / 2;
+    view.ty = (r.height - BOARD_SIZE * view.scale) / 2;
+    applyView();
+  }
+
+  function zoomAt(factor, sx, sy) {
+    const s = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale * factor));
+    const k = s / view.scale;
+    view.tx = sx - (sx - view.tx) * k;
+    view.ty = sy - (sy - view.ty) * k;
+    view.scale = s;
+    applyView();
+  }
+
+  function zoomCenter(factor) {
+    const r = svg.getBoundingClientRect();
+    zoomAt(factor, r.width / 2, r.height / 2);
+  }
+
+  function screenPoint(evt) {
+    const r = svg.getBoundingClientRect();
+    return { x: evt.clientX - r.left, y: evt.clientY - r.top };
+  }
+  const toWorld = p => ({ x: (p.x - view.tx) / view.scale, y: (p.y - view.ty) / view.scale });
+  const toScreen = p => ({ x: p.x * view.scale + view.tx, y: p.y * view.scale + view.ty });
+
+  // ---- Socles ---------------------------------------------------------------
+  // Traits des modèles (booléens dans socles.js, ex. `evasive: true`) :
+  //  - cloudwalk  : pendant le mouvement, ignore terrain, figurines et ZoC ; peut finir dans une ZoC
+  //                 ennemie ; ne peut finir ni sur un Impassable ni sur une figurine ; ne sort pas
+  //                 d'une mêlée sans Agile.
+  //  - intangible : pendant le mouvement, ignore ZoC, figurines et terrain (comme Cloudwalk) ; ignore le
+  //                 BtB en déclarant une action et peut sortir du BtB librement.
+  //  - evasive    : ignore les ZoC ennemies pendant le mouvement et en déclarant une action.
+  //  - agile      : peut ignorer les ennemis en BtB en déclarant une action et sortir du BtB sans Disengage.
+  //  - splitAttack: en mêlée / charge, peut aller au contact de 2 ennemis ou plus en ignorant leurs ZoC
+  //                 (déjà le cas ici : les ZoC ne bloquent pas en mêlée / charge).
+  //  - aware      : ligne de vue à 360°.
+  //  - flank      : peut rester Elsewhere au déploiement et arriver par un bord neutre (voir Flank).
+  const TRAITS = [
+    { key: 'cloudwalk', label: 'Cloudwalk' }, { key: 'intangible', label: 'Intangible' },
+    { key: 'evasive', label: 'Evasive' }, { key: 'agile', label: 'Agile' },
+    { key: 'splitAttack', label: 'Split Attack' }, { key: 'aware', label: 'Aware' },
+    { key: 'flank', label: 'Flank' },
+  ];
+  const traitsOf = b => TRAITS.filter(t => b[t.key]).map(t => t.label);
+  // Traversent tout pendant le mouvement (terrain, figurines, ZoC)
+  const passesThrough = b => b.cloudwalk || b.intangible;
+  const traitFlags = o => Object.fromEntries(TRAITS.map(t => [t.key, o[t.key] === true]));
+
+  function createBase(sizeMm, x, y, opts = {}) {
+    const { color = '#888', angle = 0, name = '', list = null, move = 0,
+      vieMax = DEFAULT_VIE, kiMax = DEFAULT_KI, vie = null, ki = 0, act = MAX_ACTIVATIONS } = opts;
+    const r = sizeMm / MM_PER_INCH / 2;
+    // angle en degrés (0 = avant vers le haut) ; impassable : bloque le passage des autres socles ;
+    // move : portée de déplacement en pouces (0 = non définie) ; traits : voir TRAITS
+    // vie / ki : compteurs courants, bornés par vieMax / kiMax (PV pleins et Ki à 0 au départ)
+    const base = { id: nextId++, sizeMm, r, x, y, angle, impassable: true, name, list, move, color,
+      vieMax, kiMax, vie: vie === null ? vieMax : Math.max(0, Math.min(vieMax, vie)), ki: Math.max(0, Math.min(kiMax, ki)),
+      act: Math.max(0, Math.min(MAX_ACTIVATIONS, act)) };
+    for (const t of TRAITS) base[t.key] = opts[t.key] === true;
+    // Flank : elsewhere = hors de la table ; flankTurn / flankEdge = tour et bord d'arrivée (cachés) ;
+    // arriving = en cours de pose le long du bord ; srcIndex = rang dans la liste de socles.js
+    Object.assign(base, { elsewhere: false, flankTurn: opts.flankTurn ?? null, flankEdge: opts.flankEdge ?? null,
+      arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null });
+
+    const g = el('g', { class: 'base' }, baseLayer);
+    el('circle', { class: 'body', r, fill: color, 'fill-opacity': 0.85 }, g);
+    // Bord complet (arrière)
+    el('circle', { class: 'rim', r: r - 0.02, fill: 'none', stroke: '#111', 'stroke-width': 0.04 }, g);
+    // Moitié avant du bord, marquée (orientée vers le haut du plateau)
+    const fr = r - 0.09;
+    el('path', { d: `M ${-fr} 0 A ${fr} ${fr} 0 0 1 ${fr} 0`, fill: 'none',
+      stroke: 'var(--accent)', 'stroke-width': 0.18, 'stroke-linecap': 'round' }, g);
+    // Trait au milieu de l'arc avant (direction exacte de l'avant)
+    el('line', { x1: 0, y1: -r * 0.45, x2: 0, y2: -r, stroke: 'var(--accent)',
+      'stroke-width': 0.08, 'stroke-linecap': 'round' }, g);
+    // Point central
+    el('circle', { r: 0.05, fill: '#fff', stroke: '#000', 'stroke-width': 0.015 }, g);
+
+    base.g = g;
+    g.classList.toggle('ko', base.vie === 0); // 0 PV : hors de combat (grisé)
+    base.actG = el('g', { 'pointer-events': 'none' }, g); // pastilles d'activation
+    drawActivations(base);
+    // Zone de contrôle : demi-anneau de FRONT_ZONE pouces devant la moitié avant du socle.
+    // Dans un calque sous les socles pour ne pas les masquer ; suit position et rotation.
+    const R = r + FRONT_ZONE;
+    base.zone = el('path', {
+      d: `M ${-R} 0 A ${R} ${R} 0 0 1 ${R} 0 L ${r} 0 A ${r} ${r} 0 0 0 ${-r} 0 Z`,
+      // Remplissage plus dense + contour clair : lisible sur le vert du plateau
+      fill: color, 'fill-opacity': 0.45, stroke: '#fff', 'stroke-opacity': 0.9, 'stroke-width': 1.5,
+      'stroke-dasharray': '5 3', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none',
+    }, zoneLayer);
+    g.addEventListener('pointerdown', e => startDrag(e, base));
+    // Nom du modèle au survol
+    g.addEventListener('pointerenter', e => showTooltip(base, e));
+    g.addEventListener('pointermove', e => { if (hovered === base) moveTooltip(e); });
+    g.addEventListener('pointerleave', () => { if (hovered === base) hideTooltip(); });
+    bases.push(base);
+    placeBase(base);
+    return base;
+  }
+
+  function placeBase(b) {
+    const t = `translate(${b.x} ${b.y}) rotate(${b.angle})`;
+    b.g.setAttribute('transform', t);
+    b.zone.setAttribute('transform', t);
+  }
+
+  // Garde le socle entièrement sur le plateau
+  function clampToBoard(b, x, y) {
+    return {
+      x: Math.min(BOARD_SIZE - b.r, Math.max(b.r, x)),
+      y: Math.min(BOARD_SIZE - b.r, Math.max(b.r, y)),
+    };
+  }
+
+  function select(b) {
+    if (b) selectDecor(null);
+    if (selected) selected.g.classList.remove('selected');
+    selected = b;
+    if (b) b.g.classList.add('selected');
+    if (isShootMode()) renderMeasure(); // distances de tir du modèle sélectionné
+    renderTracker();                     // mise en évidence dans la liste des modèles
+  }
+
+  // ---- Obstacles ------------------------------------------------------------
+  // Objets qui bloquent le socle b : tous les autres objets impassables
+  // Figurines sur la table (sans celles qui sont Elsewhere, en Flank)
+  const onTable = () => bases.filter(o => !o.elsewhere);
+  const obstaclesFor = b => onTable().filter(o => o !== b && o.impassable);
+
+  // Zones de contrôle (FRONT_ZONE devant chaque socle) : bloquantes, sauf en mêlée et en charge
+  const ZONE_FREE_TYPES = ['melee', 'charge', 'move']; // Move : seuls socles et Impassable bloquent
+  const zonesBlock = () => !ZONE_FREE_TYPES.includes(moveTypeSelect.value);
+
+  const ARC_SEG = 48;   // côtés des polygones approchant un socle (calcul de chemin)
+  const ZONE_SEG = 24;  // côtés de l'arc avant d'une zone de contrôle
+  const PATH_EPS = 1e-3;
+
+  // Formes interdites au CENTRE du socle b (chaque obstacle « gonflé » du rayon de b) :
+  //  - { kind: 'circle', x, y, R } pour chaque socle impassable ;
+  //  - { kind: 'poly', pts, nrm, cx, cy, br } (polygone convexe) pour chaque zone de contrôle
+  //    d'un autre socle, quand le type de mouvement les rend bloquantes.
+  function shapesFor(b) {
+    // Cloudwalk : ignore les autres modèles et les zones de contrôle pendant le mouvement
+    // (trajet en ligne droite). L'arrivée sur un socle est empêchée par resolveOverlap().
+    if (passesThrough(b)) return []; // Cloudwalk / Intangible
+    const shapes = blockingShapesFor(b);
+    // ZoC des figurines ennemies seulement ; Evasive les ignore
+    if (zonesBlock() && !b.evasive) for (const o of onTable()) if (o !== b && o.list !== b.list) shapes.push(zoneShape(o, b.r));
+    return shapes;
+  }
+
+  // Formes sur lesquelles le socle b ne peut jamais se trouver : autres socles impassables
+  // et décors Impassable (sans les zones de contrôle). Sert aussi à resolveOverlap().
+  function blockingShapesFor(b) {
+    const shapes = obstaclesFor(b).map(o => ({ kind: 'circle', x: o.x, y: o.y, R: b.r + o.r }));
+    for (const d of decors) if (d.impassable) shapes.push(decorShape(d, b.r));
+    return shapes;
+  }
+
+  // Décor gonflé du rayon rm : cercle pour un décor rond, sinon rectangle aux coins arrondis
+  // (somme de Minkowski du rectangle et du disque, circonscrite).
+  function decorShape(d, rm) {
+    if (d.forme === 'rond') return { kind: 'circle', x: d.x, y: d.y, R: d.diametre / 2 + rm };
+    const hw = d.largeur / 2, hh = d.profondeur / 2, loc = [];
+    arcPoints(loc, hw, -hh, rm, -Math.PI / 2, 0, 4);
+    arcPoints(loc, hw, hh, rm, 0, Math.PI / 2, 4);
+    arcPoints(loc, -hw, hh, rm, Math.PI / 2, Math.PI, 4);
+    arcPoints(loc, -hw, -hh, rm, Math.PI, 1.5 * Math.PI, 4);
+    return makePoly(loc, d.x, d.y, d.angle);
+  }
+
+  // Polygone convexe (repère local → plateau, rotation en degrés) avec normales intérieures
+  function makePoly(loc, ox, oy, angleDeg) {
+    const a = angleDeg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const pts = convexHull(loc.map(v => ({ x: ox + v.x * c - v.y * s, y: oy + v.x * s + v.y * c })));
+    const nrm = pts.map((v, i) => {
+      const w = pts[(i + 1) % pts.length], ex = w.x - v.x, ey = w.y - v.y, l = Math.hypot(ex, ey) || 1;
+      return { x: -ey / l, y: ex / l }; // normale intérieure
+    });
+    const br = Math.max(...pts.map(v => Math.hypot(v.x - ox, v.y - oy)));
+    return { kind: 'poly', pts, nrm, cx: ox, cy: oy, br };
+  }
+
+  // Points d'un arc circonscrit (les côtés sont tangents à l'arc : forme jamais sous-estimée)
+  function arcPoints(out, cx, cy, rho, a0, a1, n) {
+    const d = (a1 - a0) / n, rc = rho / Math.cos(d / 2);
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + i * d;
+      out.push({ x: cx + rc * Math.cos(a), y: cy + rc * Math.sin(a) });
+    }
+  }
+
+  function convexHull(pts) {
+    const p = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lower = [], upper = [];
+    for (const v of p) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], v) <= 0) lower.pop();
+      lower.push(v);
+    }
+    for (let i = p.length - 1; i >= 0; i--) {
+      const v = p[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], v) <= 0) upper.pop();
+      upper.push(v);
+    }
+    return lower.slice(0, -1).concat(upper.slice(0, -1)); // sens trigonométrique
+  }
+
+  // Zone de contrôle de o (demi-disque avant de rayon o.r + FRONT_ZONE) gonflée de rm.
+  // Dans le repère du socle (avant vers -y) : grand arc avant, deux quarts de cercle de rayon rm
+  // aux extrémités du diamètre, et un bord arrière à rm derrière le diamètre.
+  function zoneShape(o, rm) {
+    const Rz = o.r + FRONT_ZONE, loc = [];
+    arcPoints(loc, 0, 0, Rz + rm, Math.PI, 2 * Math.PI, ZONE_SEG);
+    arcPoints(loc, Rz, 0, rm, 0, Math.PI / 2, 6);
+    arcPoints(loc, -Rz, 0, rm, Math.PI / 2, Math.PI, 6);
+    return makePoly(loc, o.x, o.y, o.angle);
+  }
+
+  const segPointDist = (p, q, c) => {
+    const dx = q.x - p.x, dy = q.y - p.y, a = dx * dx + dy * dy;
+    const u = a < 1e-12 ? 0 : Math.max(0, Math.min(1, ((c.x - p.x) * dx + (c.y - p.y) * dy) / a));
+    return Math.hypot(p.x + u * dx - c.x, p.y + u * dy - c.y);
+  };
+
+  // Le point p est-il à l'intérieur de la forme (de plus de eps) ?
+  function insideShape(p, sh, eps = PATH_EPS) {
+    if (sh.kind === 'circle') return Math.hypot(p.x - sh.x, p.y - sh.y) < sh.R - eps;
+    return sh.pts.every((v, i) => sh.nrm[i].x * (p.x - v.x) + sh.nrm[i].y * (p.y - v.y) > eps);
+  }
+
+  // Le segment p→q traverse-t-il l'intérieur de la forme ? (frôler le bord est permis)
+  function segHits(p, q, sh) {
+    if (sh.kind === 'circle') return segPointDist(p, q, sh) < sh.R - PATH_EPS;
+    if (segPointDist(p, q, { x: sh.cx, y: sh.cy }) > sh.br) return false;
+    const dx = q.x - p.x, dy = q.y - p.y;
+    let tE = 0, tL = 1;
+    for (let i = 0; i < sh.pts.length; i++) {
+      const n = sh.nrm[i], v = sh.pts[i];
+      const num = n.x * (p.x - v.x) + n.y * (p.y - v.y) - PATH_EPS, den = n.x * dx + n.y * dy;
+      if (Math.abs(den) < 1e-12) { if (num <= 0) return false; continue; }
+      const t = -num / den;
+      if (den > 0) tE = Math.max(tE, t); else tL = Math.min(tL, t);
+      if (tE >= tL) return false;
+    }
+    return true;
+  }
+
+  const segClear = (p, q, shapes) => !shapes.some(sh => segHits(p, q, sh));
+
+  // Déplacement du centre de p vers t : fraction s ∈ [0,1] atteignable avant de toucher une forme,
+  // et normale sortante au point de contact.
+  function sweep(p, t, shapes) {
+    const dx = t.x - p.x, dy = t.y - p.y;
+    const a = dx * dx + dy * dy;
+    let best = 1, normal = null;
+    if (a < 1e-12) return { s: 1, normal };
+    for (const sh of shapes) {
+      if (sh.kind === 'circle') {
+        const fx = p.x - sh.x, fy = p.y - sh.y;
+        const b = 2 * (fx * dx + fy * dy);
+        const c = fx * fx + fy * fy - sh.R * sh.R;
+        const nl = Math.hypot(fx, fy) || 1;
+        if (c < 0) { // déjà en contact / chevauchement : on peut seulement s'éloigner
+          if (b < 0) { best = 0; normal = { x: fx / nl, y: fy / nl }; }
+          continue;
+        }
+        const disc = b * b - 4 * a * c;
+        if (disc < 0) continue;
+        const s = (-b - Math.sqrt(disc)) / (2 * a);
+        if (s >= 0 && s < best) {
+          const hx = p.x + dx * s - sh.x, hy = p.y + dy * s - sh.y, hl = Math.hypot(hx, hy) || 1;
+          best = s; normal = { x: hx / hl, y: hy / hl };
+        }
+      } else {
+        if (insideShape(p, sh, 1e-6)) continue; // déjà dans la zone (au contact au départ) : libre
+        let tE = 0, tL = 1, edge = -1;
+        for (let i = 0; i < sh.pts.length; i++) {
+          const n = sh.nrm[i], v = sh.pts[i];
+          const num = n.x * (p.x - v.x) + n.y * (p.y - v.y), den = n.x * dx + n.y * dy;
+          if (Math.abs(den) < 1e-12) { if (num <= 0) { tE = 2; break; } continue; }
+          const t = -num / den;
+          if (den > 0) { if (t > tE) { tE = t; edge = i; } } else tL = Math.min(tL, t);
+        }
+        if (edge >= 0 && tE <= tL && tE < best) {
+          best = tE; normal = { x: -sh.nrm[edge].x, y: -sh.nrm[edge].y };
+        }
+      }
+    }
+    return { s: best, normal };
+  }
+
+  // Déplacement contraint : s'arrête au contact d'un obstacle puis glisse le long de son bord
+  function constrainedMove(b, target) {
+    const shapes = shapesFor(b);
+    let p = { x: b.x, y: b.y };
+    let t = target;
+    for (let iter = 0; iter < 3; iter++) {
+      const { s, normal } = sweep(p, t, shapes);
+      const len = Math.hypot(t.x - p.x, t.y - p.y);
+      const k = normal ? Math.max(0, s - 1e-4 / Math.max(len, 1e-9)) : 1;
+      const np = { x: p.x + (t.x - p.x) * k, y: p.y + (t.y - p.y) * k };
+      if (!normal) return np;
+      // Reste du mouvement projeté sur la tangente au point de contact
+      const rx = t.x - np.x, ry = t.y - np.y;
+      const dot = rx * normal.x + ry * normal.y;
+      t = clampToBoard(b, np.x + rx - normal.x * Math.min(dot, 0), np.y + ry - normal.y * Math.min(dot, 0));
+      p = np;
+    }
+    return p;
+  }
+
+  // ---- Plus court chemin de contournement -----------------------------------
+  // Graphe de visibilité sur les sommets des formes interdites (polygones circonscrits) :
+  // le chemin obtenu est très légèrement plus long que le vrai minimum, jamais plus court.
+  // Coût d'un trajet : chaque pouce parcouru par le centre du socle dans un décor Difficult
+  // compte double. Les arêtes du graphe ont ce coût ; on ajoute aussi les coins des décors
+  // Difficult comme sommets pour pouvoir les contourner (approximation : le vrai optimum peut
+  // entrer / sortir d'un décor ailleurs qu'à un coin).
+  //
+  // Renvoie { length (coût), dist (longueur réelle), extra (pouces en Difficult), ideal (le
+  // trajet passe sur un décor Ideal), points }, ou null s'il n'existe aucun chemin.
+  function shortestPath(b, A, B) {
+    // Une forme qui contient déjà le départ ou l'arrivée (socles au contact au départ) est ignorée
+    const shapes = shapesFor(b).filter(sh => !insideShape(A, sh) && !insideShape(B, sh));
+    const diffs = terrainEffects(b) ? terrainFootprints('Difficult', b.r) : [];
+    const ideals = terrainEffects(b) ? terrainFootprints('Ideal', b.r) : [];
+    const extraOf = (p, q) => lenInside(p, q, diffs);
+    const result = points => {
+      let dist = 0, extra = 0, ideal = false;
+      for (let i = 0; i < points.length - 1; i++) {
+        const p = points[i], q = points[i + 1];
+        dist += Math.hypot(q.x - p.x, q.y - p.y);
+        extra += extraOf(p, q);
+        if (!ideal) ideal = lenInside(p, q, ideals) > 1e-6;
+      }
+      return { length: dist + extra, dist, extra, ideal, points };
+    };
+    // Ligne droite libre et hors terrain difficile : c'est forcément le minimum
+    if (segClear(A, B, shapes) && extraOf(A, B) < 1e-9) return result([A, B]);
+
+    // Sommets candidats : A, B et les sommets des formes, s'ils sont libres et sur le plateau
+    const cand = [];
+    for (const f of diffs) {
+      if (f.kind === 'circle') {
+        const Rc = f.R / Math.cos(Math.PI / 16) + 1e-3;
+        for (let i = 0; i < 16; i++) {
+          const t = (2 * Math.PI * i) / 16;
+          cand.push({ x: f.x + Rc * Math.cos(t), y: f.y + Rc * Math.sin(t) });
+        }
+      } else {
+        for (const v of f.pts) {
+          const dx = v.x - f.cx, dy = v.y - f.cy, l = Math.hypot(dx, dy) || 1;
+          cand.push({ x: v.x + dx / l * 1e-3, y: v.y + dy / l * 1e-3 });
+        }
+      }
+    }
+    for (const sh of shapes) {
+      if (sh.kind === 'circle') {
+        const Rc = sh.R / Math.cos(Math.PI / ARC_SEG) + 1e-4;
+        for (let i = 0; i < ARC_SEG; i++) {
+          const t = (2 * Math.PI * i) / ARC_SEG;
+          cand.push({ x: sh.x + Rc * Math.cos(t), y: sh.y + Rc * Math.sin(t) });
+        }
+      } else {
+        for (const v of sh.pts) {
+          const dx = v.x - sh.cx, dy = v.y - sh.cy, l = Math.hypot(dx, dy) || 1;
+          cand.push({ x: v.x + dx / l * 1e-4, y: v.y + dy / l * 1e-4 });
+        }
+      }
+    }
+    const lo = b.r, hi = BOARD_SIZE - b.r;
+    const nodes = [A, B, ...cand.filter(v => v.x >= lo && v.x <= hi && v.y >= lo && v.y <= hi
+      && !shapes.some(sh => insideShape(v, sh)))];
+
+    // A* sur le graphe de visibilité (arêtes testées à la demande)
+    const n = nodes.length;
+    const g = new Float64Array(n).fill(Infinity);
+    const prev = new Int32Array(n).fill(-1);
+    const closed = new Uint8Array(n);
+    const h = i => Math.hypot(nodes[i].x - B.x, nodes[i].y - B.y);
+    g[0] = 0;
+    const open = new Set([0]);
+    while (open.size) {
+      let u = -1, best = Infinity;
+      for (const i of open) { const f = g[i] + h(i); if (f < best) { best = f; u = i; } }
+      open.delete(u);
+      if (u === 1) break;
+      closed[u] = 1;
+      for (let v = 1; v < n; v++) {
+        if (closed[v]) continue;
+        const d = Math.hypot(nodes[v].x - nodes[u].x, nodes[v].y - nodes[u].y);
+        if (g[u] + d >= g[v]) continue; // le coût est toujours ≥ la longueur
+        if (!segClear(nodes[u], nodes[v], shapes)) continue;
+        const c = d + extraOf(nodes[u], nodes[v]);
+        if (g[u] + c >= g[v]) continue;
+        g[v] = g[u] + c;
+        prev[v] = u;
+        open.add(v);
+      }
+    }
+    if (!isFinite(g[1])) return null;
+    const points = [];
+    for (let i = 1; i !== -1; i = prev[i]) points.push(nodes[i]);
+    return result(points.reverse());
+  }
+
+  // ---- Effets des décors sur le mouvement ------------------------------------
+  // Difficult : chaque pouce parcouru dedans en coûte 2 (marche, mêlée, course, charge).
+  // Ideal : traverser le décor pendant une marche, une course ou une charge donne +2" à la
+  // distance totale (une fois par mouvement). Ni Cloudwalk ni le placement ne sont concernés.
+  // Un socle est « dans » le décor dès que son socle le chevauche : le centre est alors dans
+  // l'emprise du décor gonflée du rayon du socle (decorShape(d, r)).
+  const IDEAL_BONUS = 2;
+  const IDEAL_TYPES = ['marche', 'course', 'charge', 'tir'];
+  // Difficult / Ideal ne visent que Walk, Melee, Run et Charge : pas le placement ni l'action Move
+  const terrainEffects = b => !passesThrough(b) && !isPlacement() && !isMoveAction();
+
+  // Emprises des décors posés ayant ce trait de passage, gonflées du rayon rm
+  const terrainFootprints = (passage, rm) =>
+    decors.filter(d => d.passage === passage).map(d => decorShape(d, rm));
+
+  // Intervalle [tE, tL] ⊂ [0, 1] du segment p→q à l'intérieur de la forme convexe f (ou null)
+  function insideInterval(p, q, f) {
+    const dx = q.x - p.x, dy = q.y - p.y;
+    if (dx * dx + dy * dy < 1e-24) return null;
+    let tE = 0, tL = 1;
+    if (f.kind === 'circle') {
+      const fx = p.x - f.x, fy = p.y - f.y, a = dx * dx + dy * dy;
+      const bq = 2 * (fx * dx + fy * dy), c = fx * fx + fy * fy - f.R * f.R;
+      const disc = bq * bq - 4 * a * c;
+      if (disc <= 0) return null;
+      const s = Math.sqrt(disc);
+      tE = Math.max(0, (-bq - s) / (2 * a));
+      tL = Math.min(1, (-bq + s) / (2 * a));
+    } else {
+      if (segPointDist(p, q, { x: f.cx, y: f.cy }) > f.br) return null;
+      for (let i = 0; i < f.pts.length; i++) {
+        const n = f.nrm[i], v = f.pts[i];
+        const num = n.x * (p.x - v.x) + n.y * (p.y - v.y), den = n.x * dx + n.y * dy;
+        if (Math.abs(den) < 1e-12) { if (num < 0) return null; continue; }
+        const t = -num / den;
+        if (den > 0) tE = Math.max(tE, t); else tL = Math.min(tL, t);
+      }
+    }
+    return tL > tE ? [tE, tL] : null;
+  }
+
+  // Longueur du segment p→q à l'intérieur d'au moins une des formes (réunion : un passage
+  // touchant deux décors en même temps n'est compté qu'une fois)
+  function lenInside(p, q, shapes) {
+    const iv = shapes.map(f => insideInterval(p, q, f)).filter(Boolean).sort((a, b) => a[0] - b[0]);
+    let total = 0, s = -1, e = -1;
+    for (const [a, b] of iv) {
+      if (a > e) { total += e - s; s = a; e = b; } else e = Math.max(e, b);
+    }
+    total += e - s;
+    return total * Math.hypot(q.x - p.x, q.y - p.y);
+  }
+
+  // Bonus Ideal du mouvement en cours si l'un des trajets passe sur un décor Ideal
+  const idealBonus = (b, crossed) =>
+    crossed && terrainEffects(b) && IDEAL_TYPES.includes(moveTypeSelect.value) ? IDEAL_BONUS : 0;
+
+  // Point situé à la distance s le long d'une ligne brisée
+  function pointAlong(points, s) {
+    for (let i = 0; i < points.length - 1; i++) {
+      const p = points[i], q = points[i + 1];
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (s <= d || i === points.length - 2) {
+        const k = d > 0 ? Math.min(1, s / d) : 0;
+        return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k };
+      }
+      s -= d;
+    }
+    return points[0];
+  }
+
+  function removeBase(b) {
+    const i = bases.indexOf(b);
+    if (i < 0) return;
+    bases.splice(i, 1);
+    b.g.remove();
+    b.zone.remove();
+    if (selected === b) selected = null;
+    if (pending && pending.base === b) closePending();
+    if (hovered === b) hideTooltip();
+    if (lastMove && lastMove.base === b) { lastMove = null; renderMeasure(); }
+    renderTracker(); // liste des modèles du joueur
+  }
+
+  // Pastilles d'activation à l'arrière du socle (repère du socle : l'avant est vers -y) :
+  // pleine = activation disponible, vide = utilisée
+  function drawActivations(b) {
+    b.actG.replaceChildren();
+    const pr = Math.max(0.07, b.r * 0.16), y = b.r * 0.55;
+    for (let i = 0; i < MAX_ACTIVATIONS; i++) {
+      const x = (i - (MAX_ACTIVATIONS - 1) / 2) * pr * 2.6;
+      el('circle', { cx: x, cy: y, r: pr, fill: i < b.act ? '#fff' : 'none', stroke: '#000',
+        'stroke-width': 0.03 }, b.actG);
+    }
+  }
+
+  // Remet toutes les figurines d'une liste à 2 activations (bouton manuel, jamais automatique)
+  function resetActivations(listKey) {
+    for (const b of bases) if (b.list === listKey) { b.act = MAX_ACTIVATIONS; drawActivations(b); }
+    renderTracker();
+  }
+
+  // Ajoute / retire des compteurs de PV, de Ki ou d'activation, sans dépasser le maximum ni descendre sous 0
+  function adjustStat(b, stat, delta) {
+    if (netLocked()) return; // partie en ligne : pas la main
+    const max = stat === 'vie' ? b.vieMax : stat === 'ki' ? b.kiMax : MAX_ACTIVATIONS;
+    b[stat] = Math.max(0, Math.min(max, b[stat] + delta));
+    b.g.classList.toggle('ko', b.vie === 0);
+    drawActivations(b);
+    renderTracker();
+  }
+
+  // ---- Décors ---------------------------------------------------------------
+  // Catalogue chargé depuis Decors/decors.js ; le joueur pose les décors de son choix sur la table,
+  // les déplace (clic gauche) et les tourne (clic droit) tant qu'ils ne sont pas verrouillés.
+  const decorLayer = document.getElementById('decorLayer');
+  const decorCatalog = document.getElementById('decorCatalog');
+  const decorInfo = document.getElementById('decorInfo');
+  const decorLock = document.getElementById('decorLock');
+  const PASSAGE_COLORS = { Impassable: '#6b5b4e', Difficult: '#4d7fa6', Normal: '#9c8a5a', Ideal: '#c9b98f' };
+  const VIS_OPACITY = { Blocking: 0.95, Obscuring: 0.75, Enhancing: 0.8, Clear: 0.5 };
+  let nextDecorId = 1;
+  let selectedDecor = null;
+  let decorDrag = null;   // { d, pointerId, offX, offY }
+  let decorRot = null;    // { d, pointerId, startAngle, startPointer }
+
+  // Décor du catalogue → objet normalisé (dimensions en pouces)
+  function normalizeDecor(src) {
+    const forme = src.forme === 'rond' ? 'rond' : 'rect';
+    return {
+      nom: src.nom || 'Décor',
+      passage: src.passage || 'Normal',
+      visibilite: src.visibilite || 'Clear',
+      taille: src.taille || 'Zero',
+      forme,
+      largeur: forme === 'rect' ? Number(src.largeur) || 1 : 0,
+      profondeur: forme === 'rect' ? Number(src.profondeur) || 1 : 0,
+      diametre: forme === 'rond'
+        ? (src.diametreMm ? Number(src.diametreMm) / MM_PER_INCH : Number(src.diametre) || 1) : 0,
+      couleur: src.couleur || PASSAGE_COLORS[src.passage] || '#888',
+      role: src.role || '',
+      // restreint : une figurine ne peut pas y finir son mouvement (mur, Void Rift…) ; les
+      // décors Impassable sont toujours restreints
+      restreint: src.restreint === true,
+    };
+  }
+
+  const decorCatalogList = (Array.isArray(window.DECORS) ? window.DECORS : []).map(normalizeDecor);
+
+  const decorDims = d => d.forme === 'rond'
+    ? `rond, ${Math.round(d.diametre * MM_PER_INCH)} mm`
+    : `${d.largeur}" × ${d.profondeur}"`;
+  const decorTraits = d => `[${d.passage}, ${d.visibilite}, ${d.taille}]`;
+
+  function fillCatalog() {
+    decorCatalog.replaceChildren();
+    decorCatalogList.forEach((d, i) => {
+      const o = document.createElement('option');
+      o.value = i;
+      o.textContent = d.nom;
+      decorCatalog.appendChild(o);
+    });
+    if (!decorCatalogList.length) {
+      const o = document.createElement('option');
+      o.textContent = 'Decors/decors.js introuvable ou vide';
+      decorCatalog.appendChild(o);
+      document.getElementById('decorPlace').disabled = true;
+    }
+    showCatalogInfo();
+  }
+
+  function showCatalogInfo() {
+    const d = decorCatalogList[decorCatalog.value];
+    decorInfo.innerHTML = '';
+    if (!d) return;
+    const add = (label, value) => {
+      const line = document.createElement('div');
+      line.innerHTML = `${label} : <b></b>`;
+      line.querySelector('b').textContent = value;
+      decorInfo.appendChild(line);
+    };
+    add('Traits', decorTraits(d));
+    add('Taille', decorDims(d));
+    if (d.role) add('Rôle', d.role);
+  }
+
+  // Crée et dessine un décor posé (x, y = centre, angle en degrés)
+  function createDecor(src, x, y, angle = 0) {
+    const d = { ...src, id: nextDecorId++, x, y, angle, impassable: src.passage === 'Impassable' };
+    const g = el('g', { class: 'decor' + (decorLock.checked ? ' locked' : '') }, decorLayer);
+    const op = VIS_OPACITY[d.visibilite] ?? 0.6;
+    const shape = (attrs) => d.forme === 'rond'
+      ? el('circle', { r: d.diametre / 2, ...attrs }, g)
+      : el('rect', { x: -d.largeur / 2, y: -d.profondeur / 2, width: d.largeur, height: d.profondeur,
+          rx: 0.1, ...attrs }, g);
+    d.fillEl = shape({ fill: d.objectif ? alignColor(d.align) : d.couleur, 'fill-opacity': op });
+    if (d.visibilite === 'Obscuring') shape({ fill: 'url(#hatch)' });
+    if (d.visibilite === 'Enhancing') {
+      // Double contour : décor surélevé
+      if (d.forme === 'rond') el('circle', { r: Math.max(0, d.diametre / 2 - 0.25), fill: 'none',
+        stroke: '#fff', 'stroke-opacity': 0.6, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }, g);
+      else el('rect', { x: -d.largeur / 2 + 0.25, y: -d.profondeur / 2 + 0.25,
+        width: Math.max(0, d.largeur - 0.5), height: Math.max(0, d.profondeur - 0.5), rx: 0.1, fill: 'none',
+        stroke: '#fff', 'stroke-opacity': 0.6, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' }, g);
+    }
+    // Contour selon le passage : plein épais (Impassable), tirets (Difficult), pointillés (Ideal)
+    const dash = { Difficult: '6 4', Ideal: '2 3' }[d.passage] || 'none';
+    shape({ class: 'decor-outline', fill: 'none', stroke: d.passage === 'Impassable' ? '#1a1a1a' : '#000',
+      'stroke-opacity': 0.8, 'stroke-width': d.passage === 'Impassable' ? 3 : 1.5,
+      'stroke-dasharray': dash, 'vector-effect': 'non-scaling-stroke' });
+    const label = el('text', { class: 'decor-label', 'text-anchor': 'middle', 'dominant-baseline': 'middle',
+      'font-size': 0.38 }, g);
+    label.textContent = d.objectif ? String(d.objNum) : d.nom; // objectif : numéro seulement
+
+    d.g = g;
+    g.addEventListener('pointerdown', e => startDecorPointer(e, d));
+    g.addEventListener('pointerenter', e => showDecorTooltip(d, e));
+    g.addEventListener('pointermove', e => { if (hovered === d) moveTooltip(e); });
+    g.addEventListener('pointerleave', () => { if (hovered === d) hideTooltip(); });
+    decors.push(d);
+    placeDecor(d);
+    return d;
+  }
+
+  function placeDecor(d) {
+    d.g.setAttribute('transform', `translate(${d.x} ${d.y}) rotate(${d.angle})`);
+  }
+
+  // Le centre du décor reste sur le plateau
+  const clampDecor = (x, y) => ({
+    x: Math.min(BOARD_SIZE, Math.max(0, x)), y: Math.min(BOARD_SIZE, Math.max(0, y)),
+  });
+
+  function selectDecor(d) {
+    if (selectedDecor) selectedDecor.g.classList.remove('selected');
+    selectedDecor = d;
+    if (d) { d.g.classList.add('selected'); select(null); }
+  }
+
+  function removeDecor(d) {
+    const i = decors.indexOf(d);
+    if (i < 0) return;
+    decors.splice(i, 1);
+    d.g.remove();
+    if (selectedDecor === d) selectedDecor = null;
+    if (hovered === d) hideTooltip();
+    refreshDecorWarnings();
+  }
+
+  // ---- Pas de superposition des décors Difficult ----------------------------
+  // Emprise réelle d'un décor en polygone convexe (rond : 24-gone circonscrit, légèrement prudent)
+  function decorPoly(d) {
+    if (d.forme === 'rond') {
+      const loc = [];
+      arcPoints(loc, 0, 0, d.diametre / 2, 0, 2 * Math.PI, 24);
+      return makePoly(loc, d.x, d.y, 0);
+    }
+    const hw = d.largeur / 2, hh = d.profondeur / 2;
+    return makePoly([{ x: -hw, y: -hh }, { x: hw, y: -hh }, { x: hw, y: hh }, { x: -hw, y: hh }],
+      d.x, d.y, d.angle);
+  }
+
+  // Deux polygones convexes se chevauchent-ils ? (axes séparateurs ; se toucher est permis)
+  function polysOverlap(A, B) {
+    for (const P of [A, B]) {
+      for (const n of P.nrm) {
+        let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+        for (const v of A.pts) { const t = n.x * v.x + n.y * v.y; a0 = Math.min(a0, t); a1 = Math.max(a1, t); }
+        for (const v of B.pts) { const t = n.x * v.x + n.y * v.y; b0 = Math.min(b0, t); b1 = Math.max(b1, t); }
+        if (a1 <= b0 + 1e-6 || b1 <= a0 + 1e-6) return false;
+      }
+    }
+    return true;
+  }
+
+  // ---- Règles de placement des décors ----------------------------------------
+  //  - Tous les décors sont à au moins DECOR_GAP pouces les uns des autres (bord à bord).
+  //  - Décors restreints (Impassable, ou marqués `restreint: true` dans decors.js : murs, Void
+  //    Rifts… où une figurine ne peut pas finir son mouvement) : interdits dans une zone de
+  //    scénario (ou de déploiement, quand il y en aura) et à moins de DECOR_GAP pouces d'un objectif.
+  // Les objectifs de scénario ne comptent pas comme des « décors » pour la première règle.
+  const DECOR_GAP = 3;
+  const isRestricted = d => d.passage === 'Impassable' || d.restreint === true;
+
+  // Distance bord à bord entre deux polygones convexes (0 s'ils se chevauchent)
+  function polyDistance(A, B) {
+    if (polysOverlap(A, B)) return 0;
+    let m = Infinity;
+    for (const [P, Q] of [[A, B], [B, A]]) {
+      for (const v of P.pts) {
+        for (let i = 0; i < Q.pts.length; i++) {
+          m = Math.min(m, segPointDist(Q.pts[i], Q.pts[(i + 1) % Q.pts.length], v));
+        }
+      }
+    }
+    return m;
+  }
+
+  // Distance d'un point au polygone convexe P (0 si le point est dedans)
+  function pointPolyDistance(p, P) {
+    if (insideShape(p, P, 0)) return 0;
+    let m = Infinity;
+    for (let i = 0; i < P.pts.length; i++) m = Math.min(m, segPointDist(P.pts[i], P.pts[(i + 1) % P.pts.length], p));
+    return m;
+  }
+
+  // Liste des règles de placement que le décor d enfreint (vide = placement valide)
+  function decorViolations(d) {
+    if (d.objectif) return [];
+    const out = [], P = decorPoly(d);
+    const near = decors.find(o => o !== d && !o.objectif && polyDistance(P, decorPoly(o)) < DECOR_GAP - 1e-6);
+    if (near) out.push(`à moins de ${DECOR_GAP}" du décor « ${near.nom} »`);
+    if (isRestricted(d)) {
+      const obj = decors.find(o => o.objectif && polyDistance(P, decorPoly(o)) < DECOR_GAP - 1e-6);
+      if (obj) out.push(`décor restreint à moins de ${DECOR_GAP}" de l'${obj.nom.toLowerCase()}`);
+      if (scenarioZones.some(z => pointPolyDistance(z, P) < z.r - 1e-6)) {
+        out.push('décor restreint dans une zone de scénario');
+      }
+      if (deployPolys().some(R => polysOverlap(P, R))) {
+        out.push('décor restreint dans une zone de déploiement');
+      }
+    }
+    return out;
+  }
+
+  // Décors posés avant le choix d'un scénario (ou chargés) qui ne respectent pas les règles :
+  // signalés en rouge, sans être déplacés
+  function refreshDecorWarnings() {
+    for (const d of decors) d.g.classList.toggle('invalid', decorViolations(d).length > 0);
+    renderForbidden();
+  }
+
+  // Zones interdites aux décors restreints, affichées tant que les décors ne sont pas verrouillés
+  // (phase d'installation de la table) : 3" autour de chaque objectif, et les zones de scénario.
+  function renderForbidden() {
+    const layer = document.getElementById('forbidLayer');
+    layer.replaceChildren();
+    if (decorLock.checked) return;
+    const ring = (cx, cy, r) => {
+      el('circle', { cx, cy, r, fill: 'url(#forbidHatch)', stroke: '#ff3b30', 'stroke-opacity': 0.8,
+        'stroke-width': 1.5, 'stroke-dasharray': '3 3', 'vector-effect': 'non-scaling-stroke' }, layer);
+    };
+    for (const d of decors) if (d.objectif) ring(d.x, d.y, d.diametre / 2 + DECOR_GAP);
+    for (const z of scenarioZones) ring(z.x, z.y, z.r);
+    for (const p of ['j1', 'j2']) {
+      for (const [x0, y0, x1, y1] of deployRects(p)) {
+        el('rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: 'url(#forbidHatch)' }, layer);
+      }
+    }
+  }
+
+  function placeFromCatalog() {
+    const src = decorCatalogList[decorCatalog.value];
+    if (!src) return;
+    if (pending) { flashConfirm(); return; }
+    if (decorLock.checked) { decorLock.checked = false; applyDecorLock(); }
+    const r = svg.getBoundingClientRect();
+    const c = toWorld({ x: r.width / 2, y: r.height / 2 });
+    const p = clampDecor(c.x, c.y);
+    const d = createDecor(src, p.x, p.y);
+    // Règles de placement non respectées au centre de la vue : place valide la plus proche
+    if (decorViolations(d).length) {
+      let found = false;
+      for (let rad = 0.5; rad <= BOARD_SIZE && !found; rad += 0.5) {
+        for (let k = 0; k < 24 && !found; k++) {
+          const a = (2 * Math.PI * k) / 24, q = clampDecor(p.x + rad * Math.cos(a), p.y + rad * Math.sin(a));
+          d.x = q.x; d.y = q.y;
+          found = decorViolations(d).length === 0;
+        }
+      }
+      if (!found) {
+        removeDecor(d);
+        alert(`Pas de place libre pour ce décor : les décors doivent être à au moins ${DECOR_GAP}" les uns `
+          + `des autres, et un décor restreint ne peut être ni dans une zone ni à moins de ${DECOR_GAP}" d'un objectif.`);
+        return;
+      }
+      placeDecor(d);
+    }
+    selectDecor(d);
+    refreshDecorWarnings();
+  }
+
+  function applyDecorLock() {
+    for (const d of decors) d.g.classList.toggle('locked', decorLock.checked);
+    if (decorLock.checked) selectDecor(null);
+    renderForbidden();
+  }
+
+  function startDecorPointer(e, d) {
+    if (netLocked()) return; // partie en ligne : pas la main (le clic déplace la vue)
+    if (decorLock.checked) return; // verrouillé : le clic passe au fond (déplacement de la vue)
+    if (d.objectif) return;        // objectifs de scénario : fixes, gérés dans le panneau Scénario
+    if (e.button !== 0 && e.button !== 2) return;
+    e.stopPropagation();
+    e.preventDefault();
+    // Modifier les décors pendant un déplacement de socle fausserait la mesure en cours
+    if (pending || drag || rot) { flashConfirm(); return; }
+    selectDecor(d);
+    decorLayer.appendChild(d.g); // au premier plan des décors
+    hideTooltip();
+    const w = toWorld(screenPoint(e));
+    if (e.button === 0) {
+      decorDrag = { d, pointerId: e.pointerId, offX: d.x - w.x, offY: d.y - w.y };
+    } else {
+      decorRot = { d, pointerId: e.pointerId, startAngle: d.angle,
+        startPointer: Math.atan2(w.y - d.y, w.x - d.x) * 180 / Math.PI };
+    }
+    svg.setPointerCapture(e.pointerId);
+  }
+
+  function moveDecorPointer(e) {
+    const w = toWorld(screenPoint(e));
+    const d = (decorDrag || decorRot).d;
+    const old = { x: d.x, y: d.y, angle: d.angle };
+    const wasInvalid = decorViolations(d).length > 0;
+    if (decorDrag) {
+      const p = clampDecor(w.x + decorDrag.offX, w.y + decorDrag.offY);
+      d.x = p.x; d.y = p.y;
+    } else {
+      let a = decorRot.startAngle + (Math.atan2(w.y - d.y, w.x - d.x) * 180 / Math.PI - decorRot.startPointer);
+      if (e.shiftKey) a = Math.round(a / 10) * 10;
+      d.angle = ((a % 360) + 360) % 360;
+    }
+    // Règles de placement : une position interdite est refusée (sauf pour un décor déjà en
+    // infraction, qu'on laisse bouger librement pour pouvoir le remettre en règle)
+    const bad = decorViolations(d);
+    if (!wasInvalid && bad.length) {
+      Object.assign(d, old);
+      // Explique pourquoi le décor ne va pas plus loin (info-bulle près du curseur)
+      tooltip.textContent = `Bloqué : ${bad.join(', ')}`;
+      tooltip.classList.add('visible');
+      moveTooltip(e);
+    } else if (!hovered) {
+      tooltip.classList.remove('visible');
+    }
+    placeDecor(d);
+    refreshDecorWarnings();
+  }
+
+  function showDecorTooltip(d, e) {
+    if (decorDrag || decorRot) return;
+    hovered = d;
+    const bad = decorViolations(d);
+    tooltip.textContent = `${d.nom} ${decorTraits(d)} — ${decorDims(d)}`
+      + (isRestricted(d) && !d.objectif ? ' — restreint' : '')
+      + (d.objectif ? ` — ${alignLabel(d.align)}` : '')
+      + (bad.length ? ` — ⚠ ${bad.join(', ')}` : '');
+    tooltip.classList.add('visible');
+    moveTooltip(e);
+  }
+
+  // ---- Scénarios ------------------------------------------------------------
+  // Liste déroulante (Scenario/scenarios.js) : place les objectifs (décors ronds
+  // [Impassable, Blocking, Small/Large], fixes) et les zones, et alimente le panneau de suivi
+  // à droite (tour, SP, VP, prières, VIM, alignements).
+  const SCENARIO_LIST = Array.isArray(window.SCENARIOS) ? window.SCENARIOS : [];
+  const OBJ_SIZES_MM = { Small: 30, Large: 50 };
+  const NEUTRAL_COLOR = '#e6c84a';
+  const MAX_TURN_VARIABLE = 7;
+  const scenarioLayer = document.getElementById('scenarioLayer');
+  const scenarioSelect = document.getElementById('scenarioSelect');
+  const objSizeSelect = document.getElementById('objSize');
+  let scenarioZones = [];   // { x, y, r, align, suit, g, circle }
+  let scen = null;          // état du scénario en cours (voir newScenarioState)
+
+  // ---- Bandes ----------------------------------------------------------------
+  // Bibliothèque de bandes : les 2 bandes d'exemple (socles.js, lecture seule) + les bandes créées
+  // dans l'éditeur, enregistrées dans le navigateur (localStorage) et exportables en .json.
+  // Bande : { id, nom, couleur, exemple?, modeles: [{ nom, taille, deplacement, vie, ki, traits: {…} }] }
+  const BAND_STORE_KEY = 'bushido-bandes';
+  const DEFAULT_COLORS = { j1: '#4a78c2', j2: '#b04a4a' };
+  let bandLibrary = [];
+  const chosenBand = { j1: null, j2: null }; // id de la bande jouée par chaque joueur
+  const newBandId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const userBands = () => bandLibrary.filter(b => !b.exemple);
+
+  // Nettoie une bande (fichier importé, sauvegarde, ancien format socles.js)
+  function normalizeBand(src, id) {
+    const raw = Array.isArray(src.modeles) ? src.modeles : Array.isArray(src.socles) ? src.socles : [];
+    const num = (v, d) => (Number(v) > 0 ? Number(v) : d);
+    return {
+      id: id || src.id || newBandId(),
+      nom: String(src.nom || 'Bande sans nom'),
+      couleur: /^#[0-9a-f]{6}$/i.test(src.couleur) ? src.couleur : '#888888',
+      exemple: src.exemple === true,
+      modeles: raw.filter(m => BASE_SIZES[m.taille] !== undefined).slice(0, MAX_MODELS_PER_LIST).map(m => ({
+        nom: String(m.nom || ''), taille: Number(m.taille),
+        deplacement: num(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num(m.ki, DEFAULT_KI),
+        traits: traitFlags(m.traits || m), // nouveau format (traits: {…}) ou ancien (booléens à plat)
+      })),
+    };
+  }
+
+  function loadBandLibrary() {
+    const ex = window.SOCLES || {};
+    const examples = [['liste1', 'Exemple Joueur 1'], ['liste2', 'Exemple Joueur 2']]
+      .filter(([k]) => ex[k])
+      .map(([k, label]) => normalizeBand({ ...ex[k], nom: label, exemple: true }, 'exemple-' + k));
+    let stored = [];
+    try { stored = JSON.parse(localStorage.getItem(BAND_STORE_KEY) || '[]'); } catch { stored = []; }
+    bandLibrary = [...examples, ...(Array.isArray(stored) ? stored : []).map(b => normalizeBand({ ...b, exemple: false }))];
+    if (!bandOf('j1')) chosenBand.j1 = (bandLibrary[0] || {}).id || null;
+    if (!bandOf('j2')) chosenBand.j2 = (bandLibrary[1] || bandLibrary[0] || {}).id || null;
+  }
+
+  function persistBands() {
+    try { localStorage.setItem(BAND_STORE_KEY, JSON.stringify(userBands())); }
+    catch { alert('Impossible d\'enregistrer dans le navigateur : exportez la bande dans un fichier.'); }
+  }
+
+  function bandOf(key) { return bandLibrary.find(b => b.id === chosenBand[key]) || null; }
+
+  const playerName = key => (bandOf(key) || {}).nom || (key === 'j1' ? 'Joueur 1' : 'Joueur 2');
+  // Couleur de la bande ; si les deux bandes ont la même, le Joueur 2 prend une couleur de secours
+  function playerColor(key) {
+    const c1 = (bandOf('j1') || {}).couleur || DEFAULT_COLORS.j1;
+    if (key === 'j1') return c1;
+    const c2 = (bandOf('j2') || {}).couleur || DEFAULT_COLORS.j2;
+    return c2.toLowerCase() !== c1.toLowerCase() ? c2
+      : (c1.toLowerCase() === DEFAULT_COLORS.j2 ? DEFAULT_COLORS.j1 : DEFAULT_COLORS.j2);
+  }
+  const alignColor = a => a === 'j1' || a === 'j2' ? playerColor(a) : NEUTRAL_COLOR;
+  const alignLabel = a => a === 'neutre' ? 'Neutral' : `Friendly ${playerName(a)}`;
+  const scenarioDef = id => SCENARIO_LIST.find(s => s.id === id) || null;
+  const scenarioObjectives = () => decors.filter(d => d.objectif).sort((a, b) => a.objNum - b.objNum);
+
+  function newScenarioState(def) {
+    const p = () => ({ sp: 0, vp: 0, prieres: def.prieres || 0, vim: '' });
+    return { id: def.id, tour: 1, lastTurn: null, roll: null, notes: [], players: { j1: p(), j2: p() } };
+  }
+
+  function fillScenarioSelect() {
+    for (const s of SCENARIO_LIST) {
+      const o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = `${s.nom} (${s.niveau})`;
+      scenarioSelect.appendChild(o);
+    }
+  }
+
+  // Retire objectifs et zones du scénario en cours
+  function clearScenarioElements() {
+    for (const d of scenarioObjectives()) removeDecor(d);
+    for (const z of scenarioZones) z.g.remove();
+    scenarioZones = [];
+  }
+
+  function createObjective(o, num, size) {
+    const src = normalizeDecor({
+      nom: `Objectif ${num}`, passage: 'Impassable', visibilite: 'Blocking', taille: size,
+      forme: 'rond', diametreMm: OBJ_SIZES_MM[size], role: 'Objectif de scénario',
+    });
+    return createDecor({ ...src, objectif: true, align: o.align, objNum: num }, o.x, o.y, 0);
+  }
+
+  function createZone(z) {
+    const r = z.diametre / 2;
+    const g = el('g', { 'pointer-events': 'none' }, scenarioLayer);
+    const circle = el('circle', { cx: z.x, cy: z.y, r, 'fill-opacity': 0.18, 'stroke-width': 2,
+      'stroke-dasharray': '7 4', 'vector-effect': 'non-scaling-stroke' }, g);
+    const t = el('text', { class: 'decor-label', x: z.x, y: z.y - r + 0.45, 'text-anchor': 'middle',
+      'font-size': 0.38 }, g);
+    t.textContent = `Zone ${z.diametre}"`;
+    const zone = { x: z.x, y: z.y, r, diametre: z.diametre, align: z.align, suit: z.suitObjectif, g, circle };
+    scenarioZones.push(zone);
+    return zone;
+  }
+
+  // Met à jour couleurs des objectifs et des zones (une zone « suiveuse » prend l'alignement
+  // de l'objectif placé en son centre)
+  function refreshAlignments() {
+    const objs = scenarioObjectives();
+    for (const d of objs) d.fillEl.setAttribute('fill', alignColor(d.align));
+    for (const z of scenarioZones) {
+      if (z.suit !== undefined) {
+        const o = objs.find(d => d.objNum === z.suit + 1);
+        if (o) z.align = o.align;
+      }
+      z.circle.setAttribute('fill', alignColor(z.align));
+      z.circle.setAttribute('stroke', alignColor(z.align));
+    }
+    refreshDecorWarnings(); // objectifs / zones ont pu changer : décors restreints à revérifier
+  }
+
+  // Applique un scénario. withObjectives = false au chargement d'une sauvegarde (les objectifs
+  // reviennent avec les décors enregistrés).
+  function applyScenario(id, { withObjectives = true, zoneAligns = null } = {}) {
+    if (pending) cancelMove();
+    clearScenarioElements();
+    const def = scenarioDef(id);
+    scen = def ? newScenarioState(def) : null;
+    if (def) {
+      const size = def.tailleObjectifs === 'choix' ? objSizeSelect.value : def.tailleObjectifs;
+      if (withObjectives) def.objectifs.forEach((o, i) => createObjective(o, i + 1, size));
+      def.zones.forEach((z, i) => {
+        const zone = createZone(z);
+        if (zoneAligns && zoneAligns[i]) zone.align = zoneAligns[i];
+      });
+      refreshAlignments();
+    }
+    renderTracker();
+    renderMeasure();
+  }
+
+  // ---- Tours, remises à zéro, durée variable ----
+  function isLastTurn() {
+    const def = scenarioDef(scen.id);
+    if (def.duree.type === 'fixed') return scen.tour === def.duree.tours;
+    return scen.lastTurn === scen.tour || scen.tour === MAX_TURN_VARIABLE;
+  }
+  const gameOver = () => {
+    const def = scenarioDef(scen.id);
+    return def.duree.type === 'fixed' ? scen.tour > def.duree.tours
+      : (scen.lastTurn !== null && scen.tour > scen.lastTurn) || scen.tour > MAX_TURN_VARIABLE;
+  };
+
+  function nextTurn() {
+    if (!scen || gameOver()) return;
+    const def = scenarioDef(scen.id);
+    scen.tour++;
+    scen.notes = [];
+    scen.roll = null;
+    if (gameOver()) { scen.notes.push('Partie terminée.'); renderTracker(); return; }
+    if (def.resetSP.includes(scen.tour)) {
+      scen.players.j1.sp = 0; scen.players.j2.sp = 0;
+      scen.notes.push(`Début du tour ${scen.tour} : les SP des deux joueurs sont remis à 0.`);
+    }
+    if (def.resetAlignement.includes(scen.tour)) {
+      for (const d of scenarioObjectives()) d.align = 'neutre';
+      refreshAlignments();
+      scen.notes.push(`Début du tour ${scen.tour} : tous les objectifs redeviennent Neutral.`);
+    }
+    if (def.duree.type === 'variable' && scen.tour >= def.duree.tours && scen.lastTurn === null) {
+      if (scen.tour === MAX_TURN_VARIABLE) scen.notes.push(`Tour ${MAX_TURN_VARIABLE} : dernier tour automatique.`);
+      else scen.notes.push(`Début du tour ${scen.tour} : lancez 1D6 — sur 4+, la partie s'arrête à la fin de ce tour.`);
+    }
+    if (isLastTurn()) scen.notes.push('Dernier tour.');
+    // Flank : révélation des figurines qui arrivent ce tour-ci (à déployer depuis la liste des modèles)
+    for (const b of bases) {
+      if (b.elsewhere && b.flankTurn === scen.tour) {
+        scen.notes.push(`Flank : ${b.name || BASE_SIZES[b.sizeMm]} (${playerName(b.list === 'liste1' ? 'j1' : 'j2')}) `
+          + `arrive par le ${edgeLabel(b.flankEdge)} — bouton « Déployer » dans la liste des modèles.`);
+      }
+    }
+    renderTracker();
+  }
+
+  // Revenir au tour précédent (corrige une erreur ; les remises à zéro ne sont pas annulées)
+  function prevTurn() {
+    if (!scen || scen.tour <= 1) return;
+    scen.tour--;
+    if (scen.lastTurn !== null && scen.lastTurn > scen.tour) { scen.lastTurn = null; scen.roll = null; }
+    scen.notes = ['Retour au tour précédent : les remises à zéro déjà appliquées ne sont pas annulées.'];
+    renderTracker();
+  }
+
+  function rollEnd() {
+    const r = 1 + Math.floor(Math.random() * 6);
+    scen.roll = r;
+    if (r >= 4) { scen.lastTurn = scen.tour; scen.notes.push(`Dé : ${r} — la partie s'arrête à la fin de ce tour. Dernier tour.`); }
+    else scen.notes.push(`Dé : ${r} — la partie continue (relancer au tour suivant).`);
+    renderTracker();
+  }
+
+  // Change la taille des objectifs (Small / Large) sans toucher au reste de la partie
+  function resizeObjectives() {
+    for (const d of scenarioObjectives()) {
+      const o = { x: d.x, y: d.y, align: d.align }, num = d.objNum;
+      removeDecor(d);
+      createObjective(o, num, objSizeSelect.value);
+    }
+    refreshAlignments();
+    renderTracker();
+    renderMeasure();
+  }
+
+  // ---- Mise en place par étapes -----------------------------------------------
+  // deploiement → scenario → decors → jeu. Chaque étape n'affiche que son menu ; une fois la
+  // partie commencée (jeu), les menus de mise en place disparaissent et les décors sont verrouillés.
+  const PHASES = ['bandes', 'deploiement', 'scenario', 'decors', 'jeu'];
+  const SETUP_STEPS = PHASES.length - 1;
+  const PHASE_INFO = {
+    bandes: { titre: 'Bandes', aide: 'Chaque joueur choisit sa bande. ✎ Éditer ou ＋ Nouvelle bande pour définir la liste des modèles.', suite: 'Étape suivante ▶' },
+    deploiement: { titre: 'Déploiement', aide: 'Choisissez le type de déploiement. Les socles peuvent être replacés dans les zones.', suite: 'Étape suivante ▶' },
+    scenario: { titre: 'Scénario', aide: 'Choisissez le scénario : ses objectifs et ses zones sont posés sur la table.', suite: 'Étape suivante ▶' },
+    decors: { titre: 'Décors', aide: 'Posez les décors avec le panneau de gauche. Les zones hachurées en rouge sont interdites aux décors restreints.', suite: 'Commencer la partie ▶' },
+  };
+  let phase = 'bandes';
+
+  function setPhase(p, { keepView = false } = {}) {
+    phase = PHASES.includes(p) ? p : 'bandes';
+    const i = PHASES.indexOf(phase), setup = phase !== 'jeu';
+    // Mise en place : étapes dans le panneau de gauche, panneau de droite masqué.
+    // Partie : fiche du Joueur 1 à gauche, du Joueur 2 à droite, bandeau commun en haut.
+    document.getElementById('setupBox').hidden = !setup;
+    document.getElementById('playerCardJ1').hidden = setup;
+    document.getElementById('rightPanel').hidden = setup;
+    document.getElementById('gameBar').hidden = setup;
+    if (setup) {
+      const info = PHASE_INFO[phase];
+      document.getElementById('setupProgress').replaceChildren(...PHASES.slice(0, SETUP_STEPS).map((_, k) =>
+        elh('span', { className: k < i ? 'done' : k === i ? 'current' : '' })));
+      document.getElementById('setupTitle').textContent = `Mise en place ${i + 1}/${SETUP_STEPS} : ${info.titre}`;
+      document.getElementById('setupHelp').textContent = info.aide;
+      document.getElementById('setupNext').textContent = info.suite;
+      document.getElementById('setupPrev').disabled = i === 0;
+      document.getElementById('bandSection').hidden = phase !== 'bandes';
+      if (phase === 'bandes') renderBandSection();
+      document.getElementById('deploySection').hidden = phase !== 'deploiement';
+      document.getElementById('scenarioSetup').hidden = phase !== 'scenario';
+      closeModal(document.getElementById('scenarioModal'));
+    }
+    // Catalogue des décors : seulement pendant l'étape « Décors »
+    document.getElementById('decorPanel').hidden = phase !== 'decors';
+    // Les décors sont modifiables pendant l'étape « Décors », verrouillés sinon
+    decorLock.checked = phase !== 'decors';
+    applyDecorLock();
+    renderTracker();
+    // La place disponible pour le plateau a changé ; un état reçu en ligne garde le zoom du joueur
+    if (keepView) applyView(); else fitView();
+  }
+
+  function nextPhase() {
+    if (pending) { flashConfirm(); return; }
+    if (phase === 'decors') {
+      const bad = decors.filter(d => decorViolations(d).length);
+      if (bad.length && !confirm(`${bad.length} décor(s) ne respectent pas les règles de placement (entourés en rouge). Commencer quand même ?`)) return;
+      if (!confirm('Commencer la partie ? Les menus de mise en place ne seront plus accessibles.')) return;
+    }
+    setPhase(PHASES[Math.min(PHASES.indexOf(phase) + 1, PHASES.length - 1)]);
+  }
+
+  function prevPhase() {
+    if (pending) { flashConfirm(); return; }
+    const i = PHASES.indexOf(phase);
+    if (i > 0 && phase !== 'jeu') setPhase(PHASES[i - 1]);
+  }
+
+  // ---- Fenêtres (aide, scénario) --------------------------------------------
+  const openModal = m => { m.hidden = false; };
+  function closeModal(m) { m.hidden = true; }
+  const openModalEl = () => document.querySelector('.modal:not([hidden])');
+  for (const m of document.querySelectorAll('.modal')) {
+    m.addEventListener('click', e => { if (e.target === m) closeModal(m); }); // clic sur le fond
+    m.querySelector('.modal-close').addEventListener('click', () => closeModal(m));
+  }
+
+  // ---- Rendu du suivi de partie ---------------------------------------------
+  const elh = (tag, props = {}, children = []) => {
+    const n = document.createElement(tag);
+    Object.assign(n, props);
+    for (const c of [].concat(children)) n.append(c);
+    return n;
+  };
+
+  // Point d'entrée unique : aperçu de l'étape Scénario, bandeau, fiches joueurs, fenêtre Scénario
+  function renderTracker() {
+    const def = scen && scenarioDef(scen.id);
+    document.getElementById('objSizeRow').hidden = !(def && def.tailleObjectifs === 'choix');
+    document.getElementById('scenarioPreview').replaceChildren(...scenarioSheet(def));
+    if (phase !== 'jeu') return;
+    renderGameBar(def);
+    renderPlayerCard('j1', document.getElementById('playerCardJ1'), def);
+    renderPlayerCard('j2', document.getElementById('playerCardJ2'), def);
+    renderScenarioDetails(def);
+  }
+
+  // Fiche du scénario (type, durée, interactions, spécial)
+  function scenarioSheet(def) {
+    if (!def) return [elh('div', { textContent: 'Partie libre : pas d\'objectifs ni de suivi de points.' })];
+    const duree = def.duree.type === 'fixed' ? `Fixed (${def.duree.tours})`
+      : `Variable (${def.duree.tours}), fin auto au tour ${MAX_TURN_VARIABLE}`;
+    return [['Type', `${def.type} — ${def.niveau}`], ['Durée', duree], ['Interactions', def.interactions],
+      ['Spécial', def.special || '–']].map(([k, v]) => elh('div', {}, [`${k} : `, elh('b', { textContent: v })]));
+  }
+
+  // Condition de VP marquée à la fin du tour en cours (ou null)
+  const vpDue = (def, v) => !gameOver() && (v.tour === 'dernier' ? isLastTurn() : v.tour === scen.tour);
+
+  // Bandeau commun : scénario, déploiement, tour, dé de fin, VP du tour, dernière note
+  function renderGameBar(def) {
+    document.getElementById('gameTitle').textContent = def ? def.nom : 'Partie libre';
+    document.getElementById('gameSubtitle').textContent =
+      `Déploiement : ${deploySelect.options[deploySelect.selectedIndex].textContent}`;
+    document.getElementById('gbTurn').hidden = !def;
+    document.getElementById('scenarioBtn').hidden = !def;
+    const vp = document.getElementById('gbVp'), note = document.getElementById('gbNote');
+    if (!def) { vp.textContent = ''; note.hidden = true; return; }
+    const maxT = def.duree.type === 'fixed' ? ` / ${def.duree.tours}` : '';
+    document.getElementById('turnNum').textContent = gameOver() ? 'Partie terminée' : `Tour ${scen.tour}${maxT}`;
+    document.getElementById('turnPrev').disabled = scen.tour <= 1;
+    document.getElementById('turnNext').disabled = gameOver();
+    const needRoll = def.duree.type === 'variable' && !gameOver() && scen.lastTurn === null
+      && scen.tour >= def.duree.tours && scen.tour < MAX_TURN_VARIABLE && scen.roll === null;
+    document.getElementById('rollD6').hidden = !needRoll;
+    const due = def.vp.filter(v => vpDue(def, v));
+    vp.textContent = due.length ? `VP fin de tour : ${due.map(v => v.texte).join(' ; ')}` : '';
+    const last = scen.notes[scen.notes.length - 1];
+    note.hidden = !last;
+    note.textContent = last || '';
+    note.title = scen.notes.join('\n');
+  }
+
+  // Liste des modèles d'un joueur : nom (clic = sélection), PV et Ki avec − / +
+  function modelList(key) {
+    const listKey = key === 'j1' ? 'liste1' : 'liste2';
+    const mine = bases.filter(b => b.list === listKey);
+    const box = elh('div', { className: 'models' }, [
+      elh('h3', { textContent: `Modèles (${mine.length}/${MAX_MODELS_PER_LIST})` }),
+      elh('button', { className: 'actReset', textContent: `↺ Activations à ${MAX_ACTIVATIONS}`,
+        title: 'Remettre toutes les figurines de ce joueur à 2 activations',
+        onclick: e => { e.currentTarget.blur(); resetActivations(listKey); } })]);
+    for (const b of mine) {
+      const stat = (label, stat, max) => elh('span', { className: 'stat' }, [
+        elh('span', { className: 'slbl', textContent: label }),
+        elh('button', { textContent: '−', disabled: b[stat] <= 0, onclick: () => adjustStat(b, stat, -1) }),
+        elh('span', { className: 'sval', textContent: `${b[stat]}/${max}` }),
+        elh('button', { textContent: '+', disabled: b[stat] >= max, onclick: () => adjustStat(b, stat, 1) }),
+      ]);
+      const name = elh('button', { className: 'mname', textContent: b.name || BASE_SIZES[b.sizeMm],
+        title: b.elsewhere ? 'Elsewhere (hors de la table)' : 'Sélectionner sur le plateau', disabled: b.elsewhere,
+        onclick: e => { e.currentTarget.blur(); select(b); } });
+      // Tag : Elsewhere / arrivée en cours / hors de combat ; bouton d'action Flank à droite
+      let tag = '', action = '';
+      if (b.elsewhere) {
+        tag = elh('span', { className: 'flTag', textContent: 'Elsewhere · Flank' });
+      } else if (b.arriving) {
+        tag = elh('span', { className: 'flTag', textContent: 'arrivée par Flank' });
+        action = elh('button', { className: 'flBtn', textContent: '✔ Arrivée', title: 'Terminer l\'arrivée (la figurine reste où elle est)',
+          onclick: e => { e.currentTarget.blur(); finishFlankArrival(b); } });
+      } else {
+        if (b.vie === 0) tag = elh('span', { className: 'koTag', textContent: 'hors de combat' });
+        action = elh('button', { className: 'flBtn', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
+          onclick: e => { e.currentTarget.blur(); openFlankModal(b); } });
+      }
+      // Elsewhere : tour et bord d'arrivée affichés (on fait confiance aux joueurs) ; « Déployer »
+      let flInfo = '';
+      if (b.elsewhere) {
+        const due = !scen || b.flankTurn === null || scen.tour >= b.flankTurn;
+        flInfo = elh('div', { className: 'flInfo' }, [
+          elh('span', { textContent: `tour ${b.flankTurn ?? '?'} · ${edgeLabel(b.flankEdge)}` }),
+          elh('button', { className: 'flBtn', textContent: 'Déployer', disabled: !due,
+            title: due ? 'Poser la figurine contre son bord neutre' : `Arrivée au tour ${b.flankTurn}`,
+            onclick: e => { e.currentTarget.blur(); startFlankArrival(b); } })]);
+      }
+      const actStat = b.elsewhere
+        ? elh('span', { className: 'stat' }, [elh('span', { className: 'slbl', textContent: 'Act' }),
+          elh('span', { className: 'sval', textContent: '—', title: 'Pas d\'activation Elsewhere' })])
+        : stat('Act', 'act', MAX_ACTIVATIONS);
+      const row = elh('div', { className: 'mrow' + (b.vie === 0 ? ' ko' : '') + (b === selected ? ' sel' : '')
+        + (b.elsewhere ? ' elsewhere' : '') }, [
+        elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '']),
+        traitsOf(b).length ? elh('div', { className: 'mtraits', textContent: traitsOf(b).join(' · ') }) : '',
+        flInfo,
+        elh('div', { className: 'mstats' }, [stat('PV', 'vie', b.vieMax), stat('Ki', 'ki', b.kiMax), actStat]),
+      ]);
+      box.append(row);
+    }
+    return box;
+  }
+
+  // Fiche d'un joueur (panneau latéral de son côté)
+  function renderPlayerCard(key, container, def) {
+    const card = elh('div', { className: 'pcard' });
+    card.style.setProperty('--pc', alignColor(key));
+    card.append(elh('div', { className: 'pname', textContent: playerName(key) }));
+    container.replaceChildren(card, modelList(key));
+    if (!def) { card.append(elh('div', { textContent: 'Partie libre', style: 'color: var(--muted)' })); return; }
+    const pl = scen.players[key];
+    const counter = (label, value, onMinus, onPlus, extra = []) => elh('div', { className: 'counter' }, [
+      elh('span', { className: 'lbl', textContent: label }),
+      elh('button', { textContent: '−', onclick: onMinus }),
+      elh('span', { className: 'val', textContent: value }),
+      elh('button', { textContent: '+', onclick: onPlus }), ...extra,
+    ]);
+    const upd = fn => () => { fn(); renderTracker(); };
+    // SP : boutons rapides selon l'alignement (Friendly 1, Neutral 2, Enemy 3)
+    card.append(counter('SP', pl.sp, upd(() => { pl.sp = Math.max(0, pl.sp - 1); }), upd(() => { pl.sp++; }),
+      [2, 3].map(n => elh('button', { textContent: `+${n}`, title: n === 2 ? 'Neutral' : 'Enemy',
+        onclick: upd(() => { pl.sp += n; }) }))));
+    card.append(counter('VP', pl.vp, upd(() => { pl.vp = Math.max(0, pl.vp - 1); }),
+      upd(() => { pl.vp = Math.min(3, pl.vp + 1); })));
+    if (def.prieres) {
+      card.append(counter('Prières', `${pl.prieres}/${def.prieres}`,
+        upd(() => { pl.prieres = Math.max(0, pl.prieres - 1); }),
+        upd(() => { pl.prieres = Math.min(def.prieres, pl.prieres + 1); })));
+    }
+    if (def.objectifs.length) {
+      const n = scenarioObjectives().filter(d => d.align === key).length;
+      card.append(elh('div', { className: 'counter' }, [
+        elh('span', { className: 'lbl', textContent: 'Objectifs' }),
+        elh('span', { className: 'val', textContent: n }),
+        elh('span', { textContent: 'Friendly', style: 'color: var(--muted)' })]));
+    }
+    if (def.vim) {
+      const input = elh('input', { type: 'text', value: pl.vim, placeholder: 'Nom du VIM' });
+      input.addEventListener('input', () => { pl.vim = input.value; });
+      card.append(elh('div', { className: 'counter' }, [elh('span', { className: 'lbl', textContent: 'VIM' }), input]));
+    }
+  }
+
+  // Fenêtre « Scénario » : fiche, conditions de VP, notes, objectifs et zones
+  function renderScenarioDetails(def) {
+    if (!def) { closeModal(document.getElementById('scenarioModal')); return; }
+    document.getElementById('scenarioModalTitle').textContent = `${def.nom} — ${def.niveau}`;
+    document.getElementById('scenarioInfo').replaceChildren(...scenarioSheet(def));
+    document.getElementById('vpList').replaceChildren(...def.vp.map(v => {
+      const when = v.tour === 'dernier' ? 'fin du dernier tour' : `fin du tour ${v.tour}`;
+      const done = gameOver() || (typeof v.tour === 'number' && v.tour < scen.tour);
+      return elh('li', { textContent: `${v.texte}, ${when}`, className: vpDue(def, v) ? 'due' : done ? 'done' : '' });
+    }));
+    document.getElementById('turnNotes').replaceChildren(...scen.notes.map(n => elh('div', { textContent: n })));
+
+    // Objectifs : alignement (Influence) et retrait (Decreasing)
+    const objs = scenarioObjectives();
+    document.getElementById('objSection').hidden = !def.objectifs.length;
+    const alignSelect = (value, onChange) => {
+      const s = elh('select');
+      for (const a of ['j1', 'neutre', 'j2']) {
+        s.append(elh('option', { value: a, textContent: a === 'neutre' ? 'Neutral' : playerName(a), selected: a === value }));
+      }
+      s.addEventListener('change', () => { onChange(s.value); s.blur(); });
+      return s;
+    };
+    document.getElementById('objList').replaceChildren(...(objs.length ? objs.map(d => {
+      const dot = elh('span', { className: 'dot' });
+      dot.style.background = alignColor(d.align);
+      const row = elh('div', { className: 'orow' }, [dot, elh('span', { className: 'oname', textContent: d.nom }),
+        alignSelect(d.align, a => { d.align = a; refreshAlignments(); renderTracker(); })]);
+      if (def.decreasing) row.append(elh('button', { textContent: '✕', title: 'Retirer (Decreasing)',
+        onclick: () => { if (confirm(`Retirer ${d.nom} ?`)) { removeDecor(d); refreshAlignments(); renderTracker(); renderMeasure(); } } }));
+      return row;
+    }) : [elh('div', { textContent: 'Aucun objectif restant.', style: 'color: var(--muted)' })]));
+
+    // Zones : alignement (fixe, ou suit l'objectif central)
+    document.getElementById('zoneSection').hidden = !scenarioZones.length;
+    document.getElementById('zoneList').replaceChildren(...scenarioZones.map((z, i) => {
+      const dot = elh('span', { className: 'dot' });
+      dot.style.background = alignColor(z.align);
+      const name = elh('span', { className: 'oname', textContent: `Zone ${i + 1} (${z.diametre}")` });
+      const ctl = z.suit !== undefined
+        ? elh('span', { textContent: `suit l'objectif ${z.suit + 1}`, style: 'color: var(--muted)' })
+        : alignSelect(z.align, a => { z.align = a; refreshAlignments(); renderTracker(); });
+      return elh('div', { className: 'orow' }, [dot, name, ctl]);
+    }));
+  }
+
+  // ---- Info-bulle : nom du modèle -------------------------------------------
+  let hovered = null;
+  function showTooltip(b, e) {
+    if (!b.name) return; // pas de nom défini : pas d'info-bulle
+    hovered = b;
+    tooltip.textContent = b.name + traitsOf(b).map(t => ' — ' + t).join('')
+      + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}/${MAX_ACTIVATIONS}` + (b.vie === 0 ? ' — hors de combat' : '');
+    tooltip.classList.add('visible');
+    moveTooltip(e);
+  }
+  function moveTooltip(e) {
+    const p = screenPoint(e);
+    tooltip.style.left = (p.x + 14) + 'px';
+    tooltip.style.top = (p.y + 16) + 'px';
+  }
+  function hideTooltip() {
+    hovered = null;
+    tooltip.classList.remove('visible');
+  }
+
+  // ---- Chargement des listes (socles.js) ------------------------------------
+  // liste1 : bord bas, avant vers le haut ; liste2 : bord haut, avant vers le bas.
+  // Les socles sont alignés en rangées centrées ; une rangée pleine passe à la suivante.
+  // Positions calculées pour le Joueur 1 (bord bas / coin bas-gauche) ; le Joueur 2 est placé
+  // par symétrie centrale (les trois déploiements sont symétriques autour du centre du plateau).
+  // band : bande de la bibliothèque (modèles déjà validés, 15 au maximum)
+  function deployList(band, key, player) {
+    if (!band) return;
+    const items = band.modeles;
+    const mode = deploySelect.value;
+    const slots = mode === 'cornerSquare' ? slotsCornerSquare(items)
+      : mode === 'cornerEdge' ? slotsCornerEdge(items) : slotsBaseline(items);
+    items.forEach((s, i) => {
+      let { x, y, angle } = slots[i];
+      if (player === 'j2') { x = BOARD_SIZE - x; y = BOARD_SIZE - y; angle = (angle + 180) % 360; }
+      createBase(s.taille, x, y, {
+        srcIndex: i, // rang dans la bande (choix Flank de la mise en place)
+        color: alignColor(player), angle, name: s.nom, list: key,
+        move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki,
+      });
+    });
+  }
+
+  const diamOf = s => s.taille / MM_PER_INCH;
+
+  // Baseline : rangées centrées contre le bord bas, chaque socle touchant le bord (ou la rangée précédente)
+  function slotsBaseline(items) {
+    const usable = BOARD_SIZE - 2 * DEPLOY_MARGIN, rows = [], out = [];
+    let row = [], width = 0;
+    for (const s of items) {
+      const d = diamOf(s);
+      if (row.length && width + DEPLOY_GAP + d > usable) { rows.push(row); row = []; width = 0; }
+      width += (row.length ? DEPLOY_GAP : 0) + d;
+      row.push(s);
+    }
+    if (row.length) rows.push(row);
+    let depth = DEPLOY_MARGIN;
+    for (const r of rows) {
+      const ds = r.map(diamOf);
+      const rowW = ds.reduce((a, d) => a + d, 0) + DEPLOY_GAP * (r.length - 1);
+      let x = (BOARD_SIZE - rowW) / 2;
+      ds.forEach(d => { out.push({ x: x + d / 2, y: BOARD_SIZE - depth - d / 2, angle: 0 }); x += d + DEPLOY_GAP; });
+      depth += Math.max(...ds) + DEPLOY_GAP;
+    }
+    return out;
+  }
+
+  // Corner Square : rangées dans le carré 6" × 6" du coin bas-gauche, avant vers le centre
+  function slotsCornerSquare(items) {
+    const out = [], W = CORNER_SQUARE;
+    let x = 0, base = 0, rowH = 0;
+    for (const s of items) {
+      const d = diamOf(s);
+      if (x > 0 && x + d > W) { x = 0; base += rowH + DEPLOY_GAP / 2; rowH = 0; }
+      out.push({ x: x + d / 2, y: BOARD_SIZE - base - d / 2, angle: 45 });
+      x += d + DEPLOY_GAP / 2;
+      rowH = Math.max(rowH, d);
+    }
+    return out;
+  }
+
+  // Corner Edge : socles au contact du bord, à 8" max du coin bas-gauche — d'abord le long du bord
+  // bas, puis le long du bord gauche ; au-delà, nouvelle rangée le long du bord bas
+  function slotsCornerEdge(items) {
+    const out = [], L = CORNER_EDGE;
+    let xb = 0, yl = null, extra = 0;
+    for (const s of items) {
+      const d = diamOf(s);
+      if (xb + d <= L) { out.push({ x: xb + d / 2, y: BOARD_SIZE - d / 2, angle: 45 }); xb += d + DEPLOY_GAP / 2; continue; }
+      if (yl === null) yl = out.length ? diamOf(items[0]) + DEPLOY_GAP / 2 : 0; // au-dessus du socle du coin
+      if (yl + d <= L) { out.push({ x: d / 2, y: BOARD_SIZE - yl - d / 2, angle: 45 }); yl += d + DEPLOY_GAP / 2; continue; }
+      // Plus de place contre les bords : rangée suivante (hors zone, à replacer à la main)
+      out.push({ x: L / 2 + extra, y: BOARD_SIZE - 3 - d / 2, angle: 45 });
+      extra += d + DEPLOY_GAP / 2;
+    }
+    return out;
+  }
+
+  // Pose les bandes choisies par les deux joueurs (Joueur 1 = liste1 en bas, Joueur 2 = liste2 en haut)
+  function loadLists() {
+    deployList(bandOf('j1'), 'liste1', 'j1');
+    deployList(bandOf('j2'), 'liste2', 'j2');
+  }
+
+  // Remplace tous les socles par ceux des bandes choisies (mise en place uniquement)
+  function redeployAll() {
+    if (pending) cancelMove();
+    select(null);
+    for (const b of bases.slice()) removeBase(b);
+    loadLists();
+    renderDeployment();
+    refreshAlignments();
+    renderTracker();
+    renderMeasure();
+  }
+
+  // ---- Déploiement : zones, ligne centrale, bords neutres ---------------------------
+  // Baseline : socles au contact de son bord ; Corner Square : carré 6" × 6" dans deux coins
+  // opposés ; Corner Edge : au contact d'un bord à 8" max d'un coin. Joueur 1 en bas / bas-gauche.
+  // Pour la règle des décors restreints, la zone Baseline / Corner Edge est la bande le long du bord
+  // où un socle au contact peut se trouver : profondeur = plus grand socle (60 mm).
+  const CORNER_SQUARE = 6, CORNER_EDGE = 8, NEUTRAL_EDGE = 12;
+  const DEPLOY_DEPTH = 60 / MM_PER_INCH;
+  const deploySelect = document.getElementById('deploySelect');
+  const deployLayer = document.getElementById('deployLayer');
+
+  // Rectangles [x0, y0, x1, y1] de la zone de déploiement d'un joueur
+  function deployRects(player) {
+    const B = BOARD_SIZE, D = DEPLOY_DEPTH, mode = deploySelect.value;
+    let rects;
+    if (mode === 'cornerSquare') rects = [[0, B - CORNER_SQUARE, CORNER_SQUARE, B]];
+    else if (mode === 'cornerEdge') rects = [[0, B - D, CORNER_EDGE, B], [0, B - CORNER_EDGE, D, B]];
+    else rects = [[0, B - D, B, B]];
+    return player === 'j1' ? rects : rects.map(([x0, y0, x1, y1]) => [B - x1, B - y1, B - x0, B - y0]);
+  }
+
+  const rectPoly = ([x0, y0, x1, y1]) => makePoly(
+    [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], 0, 0, 0);
+  const deployPolys = () => ['j1', 'j2'].flatMap(p => deployRects(p).map(rectPoly));
+
+  function renderDeployment() {
+    deployLayer.replaceChildren();
+    const B = BOARD_SIZE, mode = deploySelect.value;
+    for (const p of ['j1', 'j2']) {
+      for (const [x0, y0, x1, y1] of deployRects(p)) {
+        el('rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: alignColor(p), 'fill-opacity': 0.16,
+          stroke: alignColor(p), 'stroke-width': 1.5, 'stroke-dasharray': '6 4',
+          'vector-effect': 'non-scaling-stroke' }, deployLayer);
+      }
+    }
+    const line = (x1, y1, x2, y2, attrs) => el('line', { x1, y1, x2, y2, stroke: NEUTRAL_COLOR,
+      'vector-effect': 'non-scaling-stroke', ...attrs }, deployLayer);
+    const edge = (x1, y1, x2, y2) => line(x1, y1, x2, y2, { 'stroke-width': 6, 'stroke-opacity': 0.8 });
+    const center = (x1, y1, x2, y2) => line(x1, y1, x2, y2, { 'stroke-width': 1.5, 'stroke-dasharray': '10 6',
+      'stroke-opacity': 0.8 });
+    if (mode === 'baseline') {
+      edge(0, 0, 0, B); edge(B, 0, B, B);                 // bords latéraux neutres
+      center(0, B / 2, B, B / 2);                         // ligne centrale à 12"
+    } else {
+      const N = NEUTRAL_EDGE;                             // 12" depuis les coins sans déploiement
+      edge(0, 0, N, 0); edge(0, 0, 0, N);                 // coin haut-gauche
+      edge(B, B, B - N, B); edge(B, B, B, B - N);         // coin bas-droite
+      center(0, 0, B, B);                                 // diagonale haut-gauche → bas-droite
+    }
+    refreshDecorWarnings();
+  }
+
+  function redeployBases() {
+    if (pending) { flashConfirm(); return; }
+    if (!confirm('Replacer tous les socles dans les zones de déploiement ? Leurs positions actuelles seront perdues.')) return;
+    select(null);
+    for (const b of bases.slice()) removeBase(b);
+    loadLists();
+    renderMeasure();
+  }
+
+  // ---- Flank ----------------------------------------------------------------
+  // Une figurine en Flank est « Elsewhere » : hors de la table (ni obstacle, ni ZoC, ni LdV), sans
+  // compteur d'activation. On note en secret un tour d'arrivée et un bord neutre ; au tour venu, on
+  // la pose contre ce bord (hors zone de déploiement adverse) et elle reçoit 2 activations.
+
+  // Bords neutres du déploiement en cours ; inward = direction vers l'intérieur de la table
+  function neutralEdges() {
+    const B = BOARD_SIZE, N = NEUTRAL_EDGE;
+    if (deploySelect.value === 'baseline') return [
+      { id: 'gauche', label: 'bord gauche', x0: 0, y0: 0, x1: 0, y1: B, inward: { x: 1, y: 0 } },
+      { id: 'droite', label: 'bord droit', x0: B, y0: 0, x1: B, y1: B, inward: { x: -1, y: 0 } },
+    ];
+    return [
+      { id: 'hautG', label: 'bord haut (coin haut-gauche)', x0: 0, y0: 0, x1: N, y1: 0, inward: { x: 0, y: 1 } },
+      { id: 'gaucheH', label: 'bord gauche (coin haut-gauche)', x0: 0, y0: 0, x1: 0, y1: N, inward: { x: 1, y: 0 } },
+      { id: 'basD', label: 'bord bas (coin bas-droite)', x0: B - N, y0: B, x1: B, y1: B, inward: { x: 0, y: -1 } },
+      { id: 'droiteB', label: 'bord droit (coin bas-droite)', x0: B, y0: B - N, x1: B, y1: B, inward: { x: -1, y: 0 } },
+    ];
+  }
+  const edgeById = id => neutralEdges().find(e => e.id === id) || null;
+  const edgeLabel = id => (edgeById(id) || { label: 'bord ?' }).label;
+
+  function setElsewhere(b, on) {
+    if (on && pending && pending.base === b) cancelMove();
+    b.elsewhere = on;
+    b.g.style.display = on ? 'none' : '';
+    b.zone.style.display = on ? 'none' : '';
+    if (on) {
+      b.act = 0; // pas de compteur d'activation Elsewhere
+      b.arriving = false;
+      drawActivations(b);
+      if (selected === b) select(null);
+      if (hovered === b) hideTooltip();
+    }
+    renderTracker();
+    renderMeasure();
+  }
+
+  // Positions possibles du centre le long du bord e : socle au contact du bord, dans le segment,
+  // hors de la zone de déploiement adverse et sans chevaucher un socle ou un décor Impassable
+  function edgeSlots(b, e) {
+    const enemy = b.list === 'liste1' ? 'j2' : 'j1';
+    const enemyPolys = deployRects(enemy).map(rectPoly);
+    const blocking = blockingShapesFor(b);
+    const len = Math.hypot(e.x1 - e.x0, e.y1 - e.y0);
+    const ux = (e.x1 - e.x0) / len, uy = (e.y1 - e.y0) / len;
+    const out = [];
+    for (let i = 0; i <= 200; i++) {
+      const s = b.r + (len - 2 * b.r) * i / 200;
+      const c = { x: e.x0 + ux * s + e.inward.x * b.r, y: e.y0 + uy * s + e.inward.y * b.r };
+      if (enemyPolys.some(P => pointPolyDistance(c, P) < b.r - 1e-6)) continue;
+      if (blocking.some(sh => insideShape(c, sh))) continue;
+      out.push(c);
+    }
+    return out;
+  }
+
+  const nearestSlot = (slots, p) => slots.reduce((best, c) =>
+    !best || Math.hypot(c.x - p.x, c.y - p.y) < Math.hypot(best.x - p.x, best.y - p.y) ? c : best, null);
+
+  // Glisser pendant l'arrivée : seulement le long du bord choisi
+  function edgeSlide(b, target) {
+    const e = edgeById(b.flankEdge);
+    const slot = e && nearestSlot(edgeSlots(b, e), target);
+    return slot || { x: b.x, y: b.y };
+  }
+
+  // « Déployer » : pose la figurine au milieu du bord, tournée vers la table, avec 2 activations
+  function startFlankArrival(b) {
+    if (pending) { flashConfirm(); return; }
+    const e = edgeById(b.flankEdge) || neutralEdges()[0];
+    b.flankEdge = e.id;
+    const slots = edgeSlots(b, e);
+    const mid = { x: (e.x0 + e.x1) / 2, y: (e.y0 + e.y1) / 2 };
+    const slot = nearestSlot(slots, mid);
+    if (!slot) { alert(`Aucune place libre le long du ${e.label} : la figurine reste Elsewhere.`); return; }
+    b.x = slot.x; b.y = slot.y;
+    b.angle = ((Math.atan2(e.inward.x, -e.inward.y) * 180 / Math.PI) + 360) % 360;
+    setElsewhere(b, false);
+    b.act = MAX_ACTIVATIONS;
+    drawActivations(b);
+    b.arriving = true;
+    placeBase(b);
+    select(b);
+    renderTracker();
+  }
+
+  // Fin de l'arrivée (bouton « ✔ Arrivée » ou validation d'un glisser)
+  function finishFlankArrival(b) {
+    b.arriving = false;
+    b.flankTurn = null;
+    b.flankEdge = null;
+    renderTracker();
+    renderMeasure();
+  }
+
+  // « ⤴ Flank » en cours de partie : tour postérieur au tour en cours + bord neutre
+  let flankTarget = null;
+  function openFlankModal(b) {
+    if (pending) { flashConfirm(); return; }
+    flankTarget = b;
+    document.getElementById('flankModalTitle').textContent = `Partir en Flank : ${b.name || BASE_SIZES[b.sizeMm]}`;
+    // Trait Flank au premier tour (choix « au déploiement ») : tours 2, 3 ou 4 ;
+    // sinon (Flank gagné en cours de partie) : n'importe quel tour après le tour en cours
+    const tour = scen ? scen.tour : 1;
+    const turns = b.flank && tour <= 1 ? [2, 3, 4]
+      : Array.from({ length: Math.max(1, 8 - (tour + 1)) }, (_, i) => tour + 1 + i);
+    document.getElementById('flankTurnSel').replaceChildren(...turns.map(t =>
+      elh('option', { value: t, textContent: `tour ${t}` })));
+    document.getElementById('flankEdgeSel').replaceChildren(...neutralEdges().map(e =>
+      elh('option', { value: e.id, textContent: e.label })));
+    openModal(document.getElementById('flankModal'));
+  }
+
+  function confirmFlankModal() {
+    const b = flankTarget;
+    if (!b) return;
+    b.flankTurn = Number(document.getElementById('flankTurnSel').value);
+    b.flankEdge = document.getElementById('flankEdgeSel').value;
+    closeModal(document.getElementById('flankModal'));
+    setElsewhere(b, true);
+    flankTarget = null;
+  }
+
+  // ---- Déplacement + mesure -------------------------------------------------
+  function startDrag(e, base) {
+    if (netLocked()) return; // partie en ligne : pas la main (le clic déplace la vue)
+    if (e.button === 2) return startRotate(e, base);
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    // Un déplacement attend validation : seul ce socle peut continuer à bouger
+    if (pending && pending.base !== base) { flashConfirm(); return; }
+    const w = toWorld(screenPoint(e));
+    drag = {
+      base, pointerId: e.pointerId,
+      offX: base.x - w.x, offY: base.y - w.y,
+      // Si on reprend un déplacement non validé, on garde l'origine et le trajet déjà parcouru
+      start: pending ? pending.start : { x: base.x, y: base.y },
+      startAngle: pending ? pending.startAngle : base.angle,
+      waypoints: pending ? pending.waypoints : [], // étapes intermédiaires déjà fixées
+      prev: { x: base.x, y: base.y },
+      path: pending ? pending.path : 0,
+    };
+    lastMove = { base, start: drag.start, waypoints: drag.waypoints, end: { x: base.x, y: base.y }, path: drag.path };
+    select(base);
+    baseLayer.appendChild(base.g); // au premier plan
+    svg.setPointerCapture(e.pointerId);
+    renderMeasure();
+  }
+
+  // Aimantation : si la distance de l'étape en cours est proche d'un multiple de SNAP_STEP,
+  // on ajuste la position pour tomber pile dessus. Le réglage se fait le long du dernier
+  // segment du chemin (la ligne droite, ou la fin du contournement d'un obstacle).
+  const SNAP_STEP = 0.5; // pouces
+  const SNAP_TOL = 0.12; // pouces de part et d'autre de chaque valeur ronde
+  function snapLeg(b, p) {
+    const A = legStart(drag);
+    const sp = shortestPath(b, A, p);
+    if (!sp) return p;
+    const target = Math.round(sp.length / SNAP_STEP) * SNAP_STEP;
+    if (target <= 0 || Math.abs(sp.length - target) > SNAP_TOL) return p;
+    const v = sp.points[sp.points.length - 2];
+    const s = Math.hypot(p.x - v.x, p.y - v.y);
+    // Dans un décor Difficult, 1" de déplacement coûte 2" : on ajuste deux fois moins
+    const inDifficult = terrainEffects(b) && terrainFootprints('Difficult', b.r).some(f => insideShape(p, f, 0));
+    const ns = s + (target - sp.length) / (inDifficult ? 2 : 1);
+    if (s < 1e-6 || ns <= 0) return p;
+    const q = clampToBoard(b, v.x + (p.x - v.x) * ns / s, v.y + (p.y - v.y) * ns / s);
+    return constrainedMove(b, q); // ne traverse pas d'obstacle pour s'aimanter
+  }
+
+  // Course et charge : l'avant du socle suit la direction du mouvement, c.-à-d. la direction du
+  // dernier segment du plus court chemin de l'étape en cours (ligne droite ou fin du contournement).
+  const ORIENT_TYPES = ['course', 'charge'];
+  function orientAlongMove(b, p) {
+    const sp = shortestPath(b, legStart(drag), p);
+    if (!sp) return;
+    const v = sp.points[sp.points.length - 2];
+    const dx = p.x - v.x, dy = p.y - v.y;
+    if (Math.hypot(dx, dy) < 0.05) return; // trop court pour donner une direction fiable
+    b.angle = ((Math.atan2(dx, -dy) * 180 / Math.PI) + 360) % 360; // 0° = avant vers le haut
+  }
+
+  // Coût des étapes déjà fixées (origine → dernière étape intermédiaire), et passage sur un Ideal
+  function completedDistance(b, m) {
+    const pts = [m.start, ...m.waypoints];
+    let cost = 0, ideal = false;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const sp = shortestPath(b, pts[i], pts[i + 1]);
+      if (sp) { cost += sp.length; ideal = ideal || sp.ideal; }
+    }
+    return { cost, ideal };
+  }
+
+  // Bloque le socle à la portée maximale du type de mouvement choisi.
+  // Coût compté = étapes déjà fixées + plus court chemin de l'étape en cours (terrain Difficult
+  // compté double) ; la portée gagne +2" si le mouvement passe sur un décor Ideal.
+  function limitToRange(b, p) {
+    const max = maxMove(b);
+    if (!max) return p; // pas de portée définie : pas de limite
+    const A = legStart(drag);
+    if (drag.done === undefined) drag.done = completedDistance(b, drag); // fixe pendant le glisser
+    // Marge restante pour l'étape en cours en allant jusqu'à q (Infinity = impossible)
+    const over = q => {
+      const sp = shortestPath(b, A, q);
+      if (!sp) return Infinity;
+      return sp.length - (max + idealBonus(b, drag.done.ideal || sp.ideal) - drag.done.cost);
+    };
+    const fits = q => over(q) <= 1e-6;
+    const op = over(p);
+    if (op <= 1e-6) return p;
+
+    // 1) On ramène le point sur le cercle de portée restante (glisse le long), avec ou sans bonus
+    const dA = Math.hypot(p.x - A.x, p.y - A.y);
+    for (const bonus of [idealBonus(b, drag.done.ideal), idealBonus(b, true)]) {
+      const budget = max + bonus - drag.done.cost;
+      if (budget > 0 && dA > budget) {
+        const q = constrainedMove(b, { x: A.x + (p.x - A.x) * budget / dA, y: A.y + (p.y - A.y) * budget / dA });
+        if (fits(q)) return q;
+      }
+    }
+    // 2) Contournement ou terrain difficile : on avance de la position actuelle vers p jusqu'à la limite
+    const cur = { x: b.x, y: b.y };
+    const oc = over(cur);
+    if (oc > 1e-6) return op < oc ? p : cur; // déjà au-delà (type changé) : seulement se rapprocher
+    let lo = 0, hi = 1, best = cur;
+    for (let i = 0; i < 14; i++) {
+      const t = (lo + hi) / 2;
+      const q = constrainedMove(b, { x: cur.x + (p.x - cur.x) * t, y: cur.y + (p.y - cur.y) * t });
+      if (fits(q)) { lo = t; best = q; } else hi = t;
+    }
+    return best;
+  }
+
+  // ---- Placement --------------------------------------------------------------
+  // Le socle est posé (pas de trajet : il peut passer par-dessus les obstacles) de façon que
+  // l'écart entre le socle d'origine et le nouvel emplacement (du point le plus proche de l'un
+  // au point le plus proche de l'autre) soit au plus la distance de placement choisie.
+  // Soit : distance entre centres ≤ distance + 2 × rayon. Le socle ne peut pas finir sur un
+  // objet impassable ; les zones de contrôle ne gênent pas.
+  const isPlacement = () => moveTypeSelect.value === 'placement';
+  const placeDistance = () => Number(placeDistSelect.value);
+  const placementGap = (b, start, p) => Math.max(0, Math.hypot(p.x - start.x, p.y - start.y) - 2 * b.r);
+
+  function placementMove(b, target, snap) {
+    const S = drag.start;
+    const maxC = placeDistance() + 2 * b.r;
+    const radial = (q, d) => {
+      const l = Math.hypot(q.x - S.x, q.y - S.y);
+      return l < 1e-9 ? q : { x: S.x + (q.x - S.x) * d / l, y: S.y + (q.y - S.y) * d / l };
+    };
+    let p = target;
+    let dc = Math.hypot(p.x - S.x, p.y - S.y);
+    if (dc > maxC) { p = radial(p, maxC); dc = maxC; }
+    // Aimantation de l'écart tous les 0,5"
+    if (snap && dc > 2 * b.r) {
+      const gap = dc - 2 * b.r, g = Math.round(gap / SNAP_STEP) * SNAP_STEP;
+      if (Math.abs(gap - g) <= SNAP_TOL) p = radial(p, g + 2 * b.r);
+    }
+    p = resolveOverlap(b, clampToBoard(b, p.x, p.y));
+    const inRange = p && Math.hypot(p.x - S.x, p.y - S.y) <= maxC + 1e-6;
+    return inRange ? p : { x: b.x, y: b.y }; // emplacement impossible : on ne bouge pas
+  }
+
+  // Repousse p hors des objets impassables (le socle ne peut pas finir sur un autre socle).
+  // Renvoie la position libre, ou null si aucune n'a été trouvée.
+  function resolveOverlap(b, p) {
+    // Autres socles et décors Impassable (formes gonflées du rayon de b)
+    const shapes = blockingShapesFor(b);
+    for (let i = 0; i < 6; i++) {
+      let moved = false;
+      for (const sh of shapes) {
+        if (!insideShape(p, sh, 1e-6)) continue;
+        if (sh.kind === 'circle') {
+          const dx = p.x - sh.x, dy = p.y - sh.y, l = Math.hypot(dx, dy);
+          const k = (sh.R + 1e-4) / (l || 1);
+          p = clampToBoard(b, sh.x + (l ? dx : 1) * k, sh.y + (l ? dy : 0) * k);
+        } else {
+          // Sortie par le côté le plus proche du polygone convexe
+          let best = Infinity, n = null;
+          sh.pts.forEach((v, j) => {
+            const d = sh.nrm[j].x * (p.x - v.x) + sh.nrm[j].y * (p.y - v.y);
+            if (d < best) { best = d; n = sh.nrm[j]; }
+          });
+          p = clampToBoard(b, p.x - n.x * (best + 1e-4), p.y - n.y * (best + 1e-4));
+        }
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    return shapes.every(sh => !insideShape(p, sh)) ? p : null;
+  }
+
+  function moveDrag(e) {
+    const w = toWorld(screenPoint(e));
+    const b = drag.base;
+    let p;
+    if (b.arriving) {
+      // Arrivée par Flank : seulement le long du bord neutre choisi
+      p = edgeSlide(b, { x: w.x + drag.offX, y: w.y + drag.offY });
+    } else if (isPlacement()) {
+      p = placementMove(b, clampToBoard(b, w.x + drag.offX, w.y + drag.offY), !e.altKey);
+    } else {
+      p = constrainedMove(b, clampToBoard(b, w.x + drag.offX, w.y + drag.offY));
+      if (!e.altKey) p = snapLeg(b, p);
+      p = limitToRange(b, p);
+      if (passesThrough(b)) {
+        // Cloudwalk : passe par-dessus tout, mais ne peut pas finir sur un autre socle.
+        // Si la position libre la plus proche dépasse la portée, le socle reste où il est.
+        const q = resolveOverlap(b, p);
+        const lq = q && limitToRange(b, q);
+        p = q && Math.hypot(lq.x - q.x, lq.y - q.y) < 1e-6 ? q : { x: b.x, y: b.y };
+      }
+    }
+    drag.path += Math.hypot(p.x - drag.prev.x, p.y - drag.prev.y);
+    drag.prev = p;
+    if (!isPlacement() && !b.arriving && ORIENT_TYPES.includes(moveTypeSelect.value)) orientAlongMove(b, p);
+    b.x = p.x; b.y = p.y;
+    placeBase(b);
+    lastMove.end = { x: p.x, y: p.y };
+    lastMove.path = drag.path;
+    renderMeasure();
+  }
+
+  function endDrag() {
+    const d = drag;
+    drag = null;
+    if (d.path > 1e-6) {
+      pending = { base: d.base, start: d.start, startAngle: d.startAngle, waypoints: d.waypoints, path: d.path,
+        faced: pending ? pending.faced : undefined }; // garde la rotation « face à face » à annuler
+      confirmBox.classList.add('visible');
+      updateStepButton();
+      positionConfirm();
+    } else if (!pending) {
+      lastMove = null;
+      renderMeasure();
+    }
+  }
+
+  // ---- Validation / annulation du déplacement -------------------------------
+  function closePending() {
+    pending = null;
+    lastMove = null;
+    confirmBox.classList.remove('visible');
+    renderMeasure();
+  }
+
+  function validateMove() {
+    if (!pending) return;
+    const b = pending.base;
+    closePending();
+    if (b.arriving) finishFlankArrival(b); // arrivée par Flank terminée
+  }
+
+  // Point de départ de l'étape en cours : dernière étape intermédiaire, sinon l'origine
+  const legStart = m => m.waypoints.length ? m.waypoints[m.waypoints.length - 1] : m.start;
+
+  // Fige la position actuelle comme étape intermédiaire ; la suite du mouvement repart d'ici
+  function addStep() {
+    if (!pending) return;
+    const b = pending.base, s = legStart(pending);
+    if (Math.hypot(b.x - s.x, b.y - s.y) < 1e-6) return;
+    pending.waypoints.push({ x: b.x, y: b.y });
+    updateStepButton();
+    renderMeasure();
+  }
+
+  // Valider / Étape sont désactivés si une étape traverse un objet impassable
+  function updateStepButton() {
+    if (!pending) return;
+    const b = pending.base, s = legStart(pending);
+    const blocked = !!(lastMove && lastMove.blocked);
+    stepButton.disabled = blocked || isPlacement() || b.arriving || Math.hypot(b.x - s.x, b.y - s.y) < 1e-6;
+    okButton.disabled = blocked;
+    updateFaceButton();
+  }
+
+  function cancelMove() {
+    if (!pending) return;
+    const b = pending.base;
+    b.x = pending.start.x;
+    b.y = pending.start.y;
+    b.angle = pending.startAngle;
+    placeBase(b);
+    // Annule aussi la rotation « face à face » de l'adversaire
+    if (pending.faced) { pending.faced.other.angle = pending.faced.angle; placeBase(pending.faced.other); }
+    closePending();
+  }
+
+  // ---- Face à face (charge / mêlée) -----------------------------------------
+  // Règle : au début d'un échange de mêlée, les deux modèles sont tournés pour que leurs
+  // orientations soient alignées l'une sur l'autre (chacun pointe son avant vers le centre de l'autre).
+  const FACE_TYPES = ['charge', 'melee'];
+  const CONTACT_TOL = 0.02; // pouces : tolérance du contact socle à socle
+
+  // Socle au contact de b le plus proche (ou null)
+  function contactOf(b) {
+    let best = null, bestGap = Infinity;
+    for (const o of onTable()) {
+      if (o === b) continue;
+      const gap = Math.hypot(o.x - b.x, o.y - b.y) - b.r - o.r;
+      if (gap <= CONTACT_TOL && gap < bestGap) { best = o; bestGap = gap; }
+    }
+    return best;
+  }
+
+  const angleToward = (from, to) =>
+    ((Math.atan2(to.x - from.x, -(to.y - from.y)) * 180 / Math.PI) + 360) % 360;
+
+  function updateFaceButton() {
+    faceButton.hidden = !(pending && FACE_TYPES.includes(moveTypeSelect.value) && contactOf(pending.base));
+  }
+
+  function faceToFace() {
+    if (!pending) return;
+    const b = pending.base, o = contactOf(b);
+    if (!o) return;
+    // Mémorise l'orientation d'origine de l'adversaire (une seule fois) pour « Revenir »
+    if (!pending.faced || pending.faced.other !== o) {
+      if (pending.faced) { pending.faced.other.angle = pending.faced.angle; placeBase(pending.faced.other); }
+      pending.faced = { other: o, angle: o.angle };
+    }
+    b.angle = angleToward(b, o);
+    o.angle = angleToward(o, b);
+    placeBase(b);
+    placeBase(o);
+    renderMeasure();
+  }
+
+  // Boutons placés contre le bord droit du plateau (suivent le zoom / déplacement de la vue)
+  function positionConfirm() {
+    if (!pending) return;
+    const r = svg.getBoundingClientRect();
+    const w = confirmBox.offsetWidth, h = confirmBox.offsetHeight;
+    let x = view.tx + BOARD_SIZE * view.scale + 16;
+    let y = view.ty + BOARD_SIZE * view.scale / 2 - h / 2;
+    x = Math.max(8, Math.min(r.width - w - 8, x));
+    y = Math.max(8, Math.min(r.height - h - 8, y));
+    confirmBox.style.left = x + 'px';
+    confirmBox.style.top = y + 'px';
+  }
+
+  function flashConfirm() {
+    confirmBox.classList.remove('flash');
+    void confirmBox.offsetWidth; // relance l'animation
+    confirmBox.classList.add('flash');
+  }
+
+  // ---- Rotation (clic droit maintenu) ---------------------------------------
+  const pointerAngle = (b, e) => {
+    const w = toWorld(screenPoint(e));
+    return Math.atan2(w.y - b.y, w.x - b.x) * 180 / Math.PI;
+  };
+
+  function startRotate(e, base) {
+    e.stopPropagation();
+    e.preventDefault();
+    rot = { base, pointerId: e.pointerId, startAngle: base.angle, startPointer: pointerAngle(base, e) };
+    select(base);
+    baseLayer.appendChild(base.g);
+    svg.setPointerCapture(e.pointerId);
+    renderMeasure();
+  }
+
+  function moveRotate(e) {
+    const b = rot.base;
+    let a = rot.startAngle + (pointerAngle(b, e) - rot.startPointer);
+    if (e.shiftKey) a = Math.round(a / 10) * 10;
+    b.angle = ((a % 360) + 360) % 360;
+    placeBase(b);
+    renderMeasure();
+  }
+
+  // ---- Tir : ligne de vue (LdV), distance et couvert ----------------------------
+  // Mode « Tir » : comme une marche, et le modèle sélectionné affiche vers chaque ennemi la
+  // distance bord à bord la plus courte pour laquelle il y a une ligne de vue.
+  //  - La cible doit être dans l'arc avant du tireur (demi-plan devant son centre), 360° si Aware.
+  //  - Bloquent : les autres modèles et les décors Blocking, sauf s'ils sont plus petits que la cible
+  //    ou que le tireur ; un tireur sur un décor Enhancing ignore aussi ce qui est plus petit que ce décor.
+  //  - Couvert : cible à 1" ou moins d'un décor Obscuring traversé par une ligne de vue vers son socle,
+  //    ou d'un décor Blocking qui en cache une partie (une autre ligne restant dégagée).
+  // Calcul par échantillonnage du bord des deux socles (légère surestimation sur un tir rasant).
+  const SIZE_RANK = { Zero: 0, Tiny: 1, Small: 2, Medium: 3, Large: 4, Huge: 5 };
+  const LOS_SAMPLES = 48;
+  const COVER_RANGE = 1;
+  const baseSize = b => SIZE_RANK[BASE_SIZES[b.sizeMm]] ?? 2;
+  const decorSize = d => SIZE_RANK[d.taille] ?? 0;
+  const isShootMode = () => moveTypeSelect.value === 'tir';
+
+  const rimPoints = (b, n) => Array.from({ length: n }, (_, i) => {
+    const a = (2 * Math.PI * i) / n;
+    return { x: b.x + b.r * Math.cos(a), y: b.y + b.r * Math.sin(a) };
+  });
+
+  // Le point p est-il dans l'arc avant du tireur s ?
+  function inFacing(s, p) {
+    if (s.aware) return true;
+    const a = s.angle * Math.PI / 180, fx = Math.sin(a), fy = -Math.cos(a); // 0° = avant vers le haut
+    return (p.x - s.x) * fx + (p.y - s.y) * fy >= -1e-9;
+  }
+
+  // Décor Enhancing sous le centre du tireur (le plus grand), ou null
+  function enhancingUnder(s) {
+    let best = null;
+    for (const d of decors) {
+      if (d.visibilite !== 'Enhancing' || !insideShape(s, decorPoly(d), 0)) continue;
+      if (!best || decorSize(d) > decorSize(best)) best = d;
+    }
+    return best;
+  }
+
+  // Obstacles de LdV entre le tireur s et la cible t : { kind: 'base', b } ou { kind: 'decor', d, P }
+  function losBlockers(s, t) {
+    // Ignoré s'il est plus petit que la cible OU que le tireur, donc plus petit que le plus grand des deux
+    const lim = Math.max(baseSize(s), baseSize(t));
+    const high = enhancingUnder(s);
+    const ignore = size => size < lim || (high && size < decorSize(high));
+    const out = [];
+    for (const o of onTable()) {
+      if (o === s || o === t || ignore(baseSize(o))) continue;
+      out.push({ kind: 'base', b: o });
+    }
+    for (const d of decors) {
+      if (d.visibilite !== 'Blocking' || ignore(decorSize(d))) continue;
+      out.push({ kind: 'decor', d, P: decorPoly(d) });
+    }
+    return out;
+  }
+
+  const blockedBy = (p, q, k) => k.kind === 'base'
+    ? segPointDist(p, q, k.b) < k.b.r - 1e-3
+    : segHits(p, q, k.P);
+
+  // Résultat par ennemi : { target, visible, a, b, dist, cover }
+  function computeShots(s) {
+    const from = rimPoints(s, LOS_SAMPLES);
+    const obscuring = decors.filter(d => d.visibilite === 'Obscuring').map(d => ({ d, P: decorPoly(d) }));
+    return onTable().filter(t => t.list !== s.list).map(t => {
+      const to = rimPoints(t, LOS_SAMPLES).filter(p => inFacing(s, p));
+      const blockers = losBlockers(s, t);
+      const near = P => pointPolyDistance(t, P) - t.r <= COVER_RANGE + 1e-6;
+      const pairs = [];
+      for (const p of from) for (const q of to) pairs.push({ p, q, d: Math.hypot(q.x - p.x, q.y - p.y) });
+      pairs.sort((u, v) => u.d - v.d);
+      // Ligne de vue la plus courte
+      let best = null;
+      for (const pr of pairs) {
+        if (!blockers.some(k => blockedBy(pr.p, pr.q, k))) { best = pr; break; }
+      }
+      if (!best) return { target: t, visible: false };
+      // Couvert : lignes vers le socle de la cible (sous-échantillon des paires)
+      let cover = false;
+      const step = Math.max(1, Math.floor(pairs.length / 600));
+      for (let i = 0; i < pairs.length && !cover; i += step) {
+        const { p, q } = pairs[i];
+        const hit = blockers.filter(k => blockedBy(p, q, k));
+        if (hit.length) {
+          // Ligne coupée par un décor Blocking proche de la cible (alors qu'une autre ligne est dégagée)
+          cover = hit.every(k => k.kind === 'decor') && hit.some(k => near(k.P));
+        } else {
+          // Ligne dégagée qui traverse un décor Obscuring proche de la cible
+          cover = obscuring.some(o => segHits(p, q, o.P) && near(o.P));
+        }
+      }
+      return { target: t, visible: true, a: best.p, b: best.q, dist: best.d, cover };
+    });
+  }
+
+  // Le tireur est-il au contact d'un ennemi ou dans sa zone de contrôle ?
+  function shootForbidden(s) {
+    const foes = onTable().filter(o => o.list !== s.list);
+    // En déclarant l'action : Agile / Intangible ignorent le BtB, Evasive ignore les ZoC
+    if (!s.agile && !s.intangible
+      && foes.some(o => Math.hypot(o.x - s.x, o.y - s.y) - o.r - s.r <= CONTACT_TOL)) return 'au contact d\'un ennemi';
+    if (!s.evasive && foes.some(o => insideShape(s, zoneShape(o, s.r), 1e-6))) return 'dans la zone de contrôle d\'un ennemi';
+    return null;
+  }
+
+  function renderShots() {
+    if (!isShootMode() || !selected) return;
+    const s = selected;
+    for (const r of computeShots(s)) {
+      const t = r.target;
+      if (!r.visible) {
+        const c = toScreen(t);
+        const lbl = el('text', { class: 'measure-text', x: c.x, y: c.y + t.r * view.scale + 16,
+          'text-anchor': 'middle', fill: '#a0a3a8' }, overlay);
+        lbl.textContent = 'pas de LdV';
+        continue;
+      }
+      el('line', { x1: r.a.x, y1: r.a.y, x2: r.b.x, y2: r.b.y, stroke: '#4fd1ff', 'stroke-width': 2,
+        'stroke-dasharray': '6 4', 'vector-effect': 'non-scaling-stroke' }, trailLayer);
+      // Étiquette vers la cible (les lignes y sont plus écartées qu'au départ du tireur)
+      const m = toScreen({ x: r.a.x + (r.b.x - r.a.x) * 0.78, y: r.a.y + (r.b.y - r.a.y) * 0.78 });
+      const lbl = el('text', { class: 'measure-text', x: m.x, y: m.y - 8, 'text-anchor': 'middle',
+        fill: '#4fd1ff' }, overlay);
+      lbl.textContent = `${r.dist.toFixed(2)}"` + (r.cover ? ' · couvert' : '');
+    }
+    const why = shootForbidden(s);
+    if (why) {
+      const c = toScreen(s);
+      const lbl = el('text', { class: 'measure-text', x: c.x, y: c.y - s.r * view.scale - 28,
+        'text-anchor': 'middle', fill: '#ff7a70' }, overlay);
+      lbl.textContent = `Tir impossible : ${why}`;
+    }
+  }
+
+  // Portée maximale selon le type de mouvement choisi (marche ×1, course ×1,5, charge ×2)
+  // Move : distance choisie (indépendante du déplacement du modèle)
+  const maxMove = b => isMoveAction() ? Number(moveDistSelect.value) : b.move * MOVE_TYPES[moveTypeSelect.value];
+  const fmtInch = v => (Math.round(v * 100) / 100).toString();
+
+  // Cercle de portée autour de c : portée restante du centre + rayon du socle,
+  // c.-à-d. la limite que peut atteindre le bord du socle
+  function drawRange(layer, base, c, range) {
+    if (!(range > 1e-6)) return;
+    el('circle', { cx: c.x, cy: c.y, r: range + base.r, fill: 'rgba(255, 213, 74, 0.08)', stroke: '#ffd54a',
+      'stroke-width': 1.5, 'stroke-dasharray': '8 5', 'vector-effect': 'non-scaling-stroke' }, layer);
+  }
+
+  // Dessine : fantôme du socle au départ, segment départ→centre, distance en pouces.
+  // Placement : zone autorisée = tout ce qui est à moins de la distance de placement du socle
+  // d'origine (cercle de rayon r + distance) ; le nouveau socle doit la toucher.
+  function renderPlacement(layer, base, start, end) {
+    lastMove.blocked = false;
+    const D = placeDistance();
+    el('circle', { cx: start.x, cy: start.y, r: base.r + D, fill: 'rgba(79, 209, 255, 0.10)',
+      stroke: '#4fd1ff', 'stroke-width': 1.5, 'stroke-dasharray': '8 5',
+      'vector-effect': 'non-scaling-stroke' }, layer);
+    el('circle', { cx: start.x, cy: start.y, r: base.r, fill: 'none', stroke: '#fff',
+      'stroke-opacity': 0.6, 'stroke-width': 1.5, 'stroke-dasharray': '5 4',
+      'vector-effect': 'non-scaling-stroke' }, trailLayer);
+    const dc = Math.hypot(end.x - start.x, end.y - start.y);
+    if (dc > 1e-6) {
+      // Segment entre les points les plus proches des deux socles (l'écart mesuré)
+      const ux = (end.x - start.x) / dc, uy = (end.y - start.y) / dc;
+      const gap = placementGap(base, start, end);
+      if (gap > 1e-6) {
+        el('line', { x1: start.x + ux * base.r, y1: start.y + uy * base.r,
+          x2: end.x - ux * base.r, y2: end.y - uy * base.r, stroke: '#4fd1ff', 'stroke-width': 2,
+          'vector-effect': 'non-scaling-stroke' }, trailLayer);
+      }
+    }
+    const c = toScreen(end);
+    const t = el('text', { class: 'measure-text', x: c.x, y: c.y + base.r * view.scale + 18,
+      'text-anchor': 'middle', fill: '#4fd1ff' }, overlay);
+    t.textContent = `Placement : ${placementGap(base, start, end).toFixed(2)}" / ${D}"`;
+    updateStepButton();
+  }
+
+  function renderMeasure() {
+    trailLayer.replaceChildren();
+    overlay.replaceChildren();
+    if (rot) {
+      const b = rot.base;
+      const c = toScreen(b);
+      let delta = ((b.angle - rot.startAngle) % 360 + 540) % 360 - 180; // dans ]-180, 180]
+      const t = el('text', { class: 'measure-text', x: c.x, y: c.y - b.r * view.scale - 10,
+        'text-anchor': 'middle' }, overlay);
+      t.textContent = `${Math.round(b.angle)}° (${delta >= 0 ? '+' : ''}${Math.round(delta)}°)`;
+    }
+    renderShots();
+    // Arrivée par Flank : bord autorisé surligné, pas de mesure ni de portée
+    if (selected && selected.arriving) {
+      const e = edgeById(selected.flankEdge);
+      if (e) {
+        el('line', { x1: e.x0, y1: e.y0, x2: e.x1, y2: e.y1, stroke: '#c9a0ff', 'stroke-width': 8,
+          'stroke-opacity': 0.8, 'vector-effect': 'non-scaling-stroke' }, trailLayer);
+      }
+      // Étiquette côté intérieur de la table (sinon elle sortirait de l'écran au bord)
+      const c = toScreen(selected), off = selected.r * view.scale + 10, inw = e ? e.inward : { x: 0, y: 0 };
+      const t = el('text', { class: 'measure-text', x: c.x + inw.x * off, y: c.y + (inw.y ? inw.y * (off + 8) : 5),
+        'text-anchor': inw.x > 0 ? 'start' : inw.x < 0 ? 'end' : 'middle', fill: '#c9a0ff' }, overlay);
+      t.textContent = 'Arrivée par Flank : glisser le long du bord';
+      if (lastMove) { lastMove.blocked = false; updateStepButton(); }
+      return;
+    }
+    if (!lastMove) return;
+    const { base, start, waypoints, end, path } = lastMove;
+    const rangeLayer = el('g', {}, trailLayer); // sous les tracés
+    if (isPlacement()) { renderPlacement(rangeLayer, base, start, end); return; }
+    if (path < 1e-6) { drawRange(rangeLayer, base, start, maxMove(base)); return; }
+
+    // Origine → étapes intermédiaires → position actuelle ; une distance par étape
+    const pts = [start, ...waypoints, end];
+    let total = 0;
+    let doneBefore = 0; // coût des étapes déjà fixées (avant l'étape en cours)
+    let idealAll = false; // le mouvement passe-t-il sur un décor Ideal ?
+    pts.slice(0, -1).forEach((p, i) => {
+      el('circle', { cx: p.x, cy: p.y, r: base.r, fill: 'none', stroke: '#fff',
+        'stroke-opacity': i === 0 ? 0.6 : 0.4, 'stroke-width': 1.5, 'stroke-dasharray': '5 4',
+        'vector-effect': 'non-scaling-stroke' }, trailLayer);
+      el('circle', { cx: p.x, cy: p.y, r: 3 / view.scale, fill: '#fff' }, trailLayer);
+    });
+    lastMove.blocked = false;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = pts[i], q = pts[i + 1];
+      if (i === pts.length - 2) doneBefore = total;
+      if (Math.hypot(q.x - p.x, q.y - p.y) < 1e-6) continue;
+      // Distance minimale de l'étape : ligne droite, ou contournement des obstacles
+      const sp = shortestPath(base, p, q);
+      if (!sp) {
+        // Aucun chemin possible (socle enfermé) : on bloque la validation
+        lastMove.blocked = true;
+        el('line', { x1: p.x, y1: p.y, x2: q.x, y2: q.y, stroke: '#ff4d40', 'stroke-width': 2,
+          'stroke-dasharray': '6 4', 'vector-effect': 'non-scaling-stroke' }, trailLayer);
+        const a = toScreen(p), b = toScreen(q);
+        const t = el('text', { class: 'measure-text', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 10,
+          'text-anchor': 'middle', fill: '#ff7a70' }, overlay);
+        t.textContent = 'passage impossible';
+        continue;
+      }
+      total += sp.length;
+      idealAll = idealAll || sp.ideal;
+      el('polyline', { points: sp.points.map(v => `${v.x},${v.y}`).join(' '), fill: 'none',
+        stroke: '#fff', 'stroke-width': 2, 'stroke-linejoin': 'round',
+        'vector-effect': 'non-scaling-stroke' }, trailLayer);
+      // Étiquette en coordonnées écran (taille de texte constante quel que soit le zoom)
+      const m = toScreen(pointAlong(sp.points, sp.dist / 2));
+      const t = el('text', { class: 'measure-text', x: m.x, y: m.y - 10, 'text-anchor': 'middle' }, overlay);
+      // Coût de l'étape ; en terrain difficile, détail : distance réelle + pouces comptés double
+      t.textContent = sp.extra > 0.005
+        ? `${sp.length.toFixed(2)}" (${sp.dist.toFixed(2)}" dont ${sp.extra.toFixed(2)}" difficile ×2)`
+        : `${sp.length.toFixed(2)}"`;
+    }
+    updateStepButton();
+    // Portée restante (avec le bonus Ideal s'il est déjà acquis), centrée sur le départ de l'étape en cours
+    const bonusAll = idealBonus(base, idealAll);
+    drawRange(rangeLayer, base, pts[pts.length - 2], maxMove(base) + bonusAll - doneBefore);
+    if (waypoints.length || maxMove(base)) {
+      const c = toScreen(end);
+      const max = maxMove(base) + bonusAll;
+      const over = maxMove(base) && total > max + 1e-6;
+      const t = el('text', { class: 'measure-text', x: c.x, y: c.y + base.r * view.scale + 18,
+        'text-anchor': 'middle', fill: over ? '#ff7a70' : '#fff' }, overlay);
+      t.textContent = `Total : ${total.toFixed(2)}"`
+        + (maxMove(base) ? ` / ${fmtInch(max)}"` : '') + (bonusAll ? ` (dont +${IDEAL_BONUS}" idéal)` : '');
+    }
+    // Rappel (non bloquant) : quitter le contact socle à socle d'un ennemi demande un Disengage,
+    // sauf pour les traits Agile et Intangible (Cloudwalk ne suffit pas)
+    const left = meleeLeft(base, start, end);
+    if (left.length) {
+      const c = toScreen(end);
+      const t = el('text', { class: 'measure-text', x: c.x, y: c.y + base.r * view.scale + 36,
+        'text-anchor': 'middle', fill: '#ff7a70' }, overlay);
+      t.textContent = `Sortie de mêlée (${left.map(e => e.name || BASE_SIZES[e.sizeMm]).join(', ')}) : Disengage requis`;
+    }
+  }
+
+  // Ennemis au contact au départ du mouvement et plus au contact à l'arrivée
+  function meleeLeft(b, start, end) {
+    if (b.agile || b.intangible || isPlacement()) return [];
+    const gap = (o, p) => Math.hypot(o.x - p.x, o.y - p.y) - o.r - b.r;
+    return onTable().filter(o => o !== b && o.list !== b.list
+      && gap(o, start) <= CONTACT_TOL && gap(o, end) > CONTACT_TOL);
+  }
+
+  // ---- Événements -----------------------------------------------------------
+  // ---- Outil de mesure ------------------------------------------------------
+  // Mode activé par le bouton ou la touche M : le clic gauche (même sur un socle) trace une règle.
+  const rulerOverlay = document.getElementById('rulerOverlay');
+  const rulerBtn = document.getElementById('rulerBtn');
+  let measureMode = false;
+  let ruler = null; // { a, b, pointerId? } en coordonnées plateau (pouces)
+
+  function setMeasureMode(on) {
+    measureMode = on;
+    rulerBtn.classList.toggle('active', on);
+    svg.classList.toggle('measuring', on);
+    if (!on) { ruler = null; renderRuler(); }
+    rulerBtn.blur();
+  }
+
+  function renderRuler() {
+    rulerOverlay.replaceChildren();
+    if (!ruler) return;
+    const a = toScreen(ruler.a), b = toScreen(ruler.b);
+    const d = Math.hypot(ruler.b.x - ruler.a.x, ruler.b.y - ruler.a.y);
+    const line = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    el('line', { ...line, stroke: '#000', 'stroke-width': 4, 'stroke-opacity': 0.5 }, rulerOverlay);
+    el('line', { ...line, stroke: '#4fd1ff', 'stroke-width': 2 }, rulerOverlay);
+    for (const p of [a, b]) el('circle', { cx: p.x, cy: p.y, r: 4, fill: '#4fd1ff', stroke: '#000' }, rulerOverlay);
+    // Graduations tous les pouces
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len > 1) {
+      const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+      for (let i = 1; i < d; i++) {
+        const px = a.x + ux * i * view.scale, py = a.y + uy * i * view.scale;
+        el('line', { x1: px - uy * 5, y1: py + ux * 5, x2: px + uy * 5, y2: py - ux * 5,
+          stroke: '#4fd1ff', 'stroke-width': 1.5 }, rulerOverlay);
+      }
+    }
+    const t = el('text', { class: 'measure-text', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 12,
+      'text-anchor': 'middle', fill: '#4fd1ff' }, rulerOverlay);
+    t.textContent = `${d.toFixed(2)}"`;
+  }
+
+  // Phase de capture : passe avant les gestionnaires des socles
+  svg.addEventListener('pointerdown', e => {
+    if (!measureMode || e.button !== 0 || drag || rot) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const w = toWorld(screenPoint(e));
+    ruler = { a: w, b: w, pointerId: e.pointerId };
+    hideTooltip();
+    svg.setPointerCapture(e.pointerId);
+    renderRuler();
+  }, true);
+
+  svg.addEventListener('pointerdown', e => {
+    // Clic sur le fond : déplacer la vue (gauche, milieu ou droit)
+    if (drag || rot || decorDrag || decorRot) return;
+    select(null);
+    selectDecor(null);
+    pan = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
+    svg.classList.add('panning');
+    svg.setPointerCapture(e.pointerId);
+  });
+
+  svg.addEventListener('pointermove', e => {
+    if (ruler && e.pointerId === ruler.pointerId) { ruler.b = toWorld(screenPoint(e)); renderRuler(); }
+    else if (drag && e.pointerId === drag.pointerId) moveDrag(e);
+    else if (rot && e.pointerId === rot.pointerId) moveRotate(e);
+    else if ((decorDrag && e.pointerId === decorDrag.pointerId)
+      || (decorRot && e.pointerId === decorRot.pointerId)) moveDecorPointer(e);
+    else if (pan && e.pointerId === pan.pointerId) {
+      view.tx = pan.tx + (e.clientX - pan.x);
+      view.ty = pan.ty + (e.clientY - pan.y);
+      applyView();
+    }
+  });
+
+  const endPointer = e => {
+    if (ruler && e.pointerId === ruler.pointerId) ruler.pointerId = null; // la mesure reste affichée
+    if (drag && e.pointerId === drag.pointerId) endDrag();
+    if (rot && e.pointerId === rot.pointerId) { rot = null; renderMeasure(); }
+    if (decorDrag && e.pointerId === decorDrag.pointerId) { decorDrag = null; hideTooltip(); }
+    if (decorRot && e.pointerId === decorRot.pointerId) { decorRot = null; hideTooltip(); }
+    if (pan && e.pointerId === pan.pointerId) { pan = null; svg.classList.remove('panning'); }
+  };
+  svg.addEventListener('pointerup', endPointer);
+  svg.addEventListener('pointercancel', endPointer);
+  svg.addEventListener('contextmenu', e => e.preventDefault());
+
+  svg.addEventListener('wheel', e => {
+    e.preventDefault();
+    const p = screenPoint(e);
+    zoomAt(Math.exp(-e.deltaY * 0.0015), p.x, p.y);
+  }, { passive: false });
+
+  document.getElementById('zoomIn').addEventListener('click', () => zoomCenter(1.25));
+  document.getElementById('zoomOut').addEventListener('click', () => zoomCenter(1 / 1.25));
+  document.getElementById('zoomFit').addEventListener('click', fitView);
+  document.getElementById('confirmOk').addEventListener('click', validateMove);
+  document.getElementById('confirmCancel').addEventListener('click', cancelMove);
+  stepButton.addEventListener('click', addStep);
+  faceButton.addEventListener('click', faceToFace);
+  moveTypeSelect.addEventListener('change', () => {
+    document.getElementById('placeGroup').hidden = !isPlacement();
+    document.getElementById('moveDistGroup').hidden = !isMoveAction();
+    renderMeasure();
+    moveTypeSelect.blur(); // rend le clavier (Entrée / Échap / Suppr) au plateau
+  });
+  placeDistSelect.addEventListener('change', () => { renderMeasure(); placeDistSelect.blur(); });
+  moveDistSelect.addEventListener('change', () => { renderMeasure(); moveDistSelect.blur(); });
+  rulerBtn.addEventListener('click', () => setMeasureMode(!measureMode));
+  decorCatalog.addEventListener('change', () => { showCatalogInfo(); decorCatalog.blur(); });
+  document.getElementById('decorPlace').addEventListener('click', e => {
+    placeFromCatalog();
+    e.currentTarget.blur();
+  });
+  decorLock.addEventListener('change', () => { applyDecorLock(); decorLock.blur(); });
+  scenarioSelect.addEventListener('change', () => {
+    if (scen && !confirm('Changer de scénario ? Les objectifs, zones et compteurs actuels seront remis à zéro.')) {
+      scenarioSelect.value = scen.id;
+    } else {
+      applyScenario(scenarioSelect.value);
+    }
+    scenarioSelect.blur();
+  });
+  objSizeSelect.addEventListener('change', () => { resizeObjectives(); objSizeSelect.blur(); });
+  deploySelect.addEventListener('change', () => {
+    renderDeployment();
+    deploySelect.blur();
+    redeployBases(); // propose de replacer les socles dans les nouvelles zones
+  });
+  document.getElementById('redeployBtn').addEventListener('click', e => { e.currentTarget.blur(); redeployBases(); });
+  document.getElementById('setupNext').addEventListener('click', e => { e.currentTarget.blur(); nextPhase(); });
+  document.getElementById('setupPrev').addEventListener('click', e => { e.currentTarget.blur(); prevPhase(); });
+  document.getElementById('turnNext').addEventListener('click', e => { nextTurn(); e.currentTarget.blur(); });
+  document.getElementById('turnPrev').addEventListener('click', e => { prevTurn(); e.currentTarget.blur(); });
+  document.getElementById('rollD6').addEventListener('click', e => { rollEnd(); e.currentTarget.blur(); });
+
+  // ---- Enregistrer / charger une partie ----------------------------------------
+  // Fichier JSON téléchargé : état complet des socles et des décors (position, orientation,
+  // attributs), du scénario (objectifs = décors marqués objectif, zones, compteurs) et réglages.
+  // Version 1 : sans décors ; 2 : sans scénario ; 3 : sans déploiement (Baseline) ; 4 : sans étape de
+  // mise en place (chargée directement en partie) ; 5 : sans distance de Move (3") ;
+  // 6 : sans trait Aware ; 7 : sans PV / Ki ; 8 : sans activations ; 9 : sans traits Evasive /
+  // Intangible / Agile / Split Attack ; 10 : sans Flank ; 11 : sans bandes (bandes d'exemple) —
+  // 12 : sans main / dés (partie en ligne) — toutes lisibles (absents = false / null).
+  const SAVE_FORMAT = 'bushido-plateau';
+  const SAVE_VERSION = 13;
+
+  function saveGame() {
+    if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
+    const data = serializeGame();
+    const d = new Date(), pad = n => String(n).padStart(2, '0');
+    const fname = `partie-bushido-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+      + `-${pad(d.getHours())}h${pad(d.getMinutes())}.json`;
+    downloadJson(data, fname);
+  }
+
+  // État complet de la partie (fichier de sauvegarde et synchronisation en ligne)
+  function serializeGame({ withDate = true } = {}) {
+    return {
+      format: SAVE_FORMAT, version: SAVE_VERSION, date: withDate ? new Date().toISOString() : null,
+      main: net.hand, // joueur qui a la main (partie en ligne)
+      des: { j1: dice.j1, j2: dice.j2 }, // pools et résultats du simulateur de dés
+      moveType: moveTypeSelect.value, placeDist: placeDistSelect.value, moveDist: moveDistSelect.value,
+      deploiement: deploySelect.value,
+      etape: phase,
+      bandes: { j1: bandOf('j1'), j2: bandOf('j2') }, // bandes jouées (noms, couleurs, modèles)
+      socles: bases.map(b => ({
+        nom: b.name, liste: b.list, taille: b.sizeMm, couleur: b.color,
+        x: b.x, y: b.y, angle: b.angle,
+        deplacement: b.move, ...traitFlags(b), impassable: b.impassable,
+        vie: b.vie, vieMax: b.vieMax, ki: b.ki, kiMax: b.kiMax, act: b.act,
+        elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
+        srcIndex: b.srcIndex,
+      })),
+      decorsVerrouilles: decorLock.checked,
+      decors: decors.map(d => ({
+        nom: d.nom, passage: d.passage, visibilite: d.visibilite, taille: d.taille,
+        forme: d.forme, largeur: d.largeur, profondeur: d.profondeur, diametre: d.diametre,
+        couleur: d.couleur, role: d.role, restreint: d.restreint, x: d.x, y: d.y, angle: d.angle,
+        ...(d.objectif ? { objectif: true, align: d.align, objNum: d.objNum } : {}),
+      })),
+      scenario: scen ? {
+        id: scen.id, tailleObjectifs: objSizeSelect.value, tour: scen.tour, lastTurn: scen.lastTurn,
+        roll: scen.roll, notes: scen.notes, joueurs: scen.players,
+        zones: scenarioZones.map(z => z.align),
+      } : null,
+    };
+  }
+
+  // Vide le plateau (socles, décors, déplacement en attente, mesures)
+  function clearBoard() {
+    if (pending) cancelMove();
+    lastMove = null;
+    ruler = null;
+    select(null);
+    selectDecor(null);
+    hideTooltip();
+    for (const b of bases.slice()) removeBase(b);
+    for (const d of decors.slice()) removeDecor(d);
+    clearScenarioElements();
+    scen = null;
+    scenarioSelect.value = '';
+    renderTracker();
+    nextId = 1;
+    nextDecorId = 1;
+    renderMeasure();
+    renderRuler();
+  }
+
+  // remote = état reçu de l'adversaire (partie en ligne) : pas d'alerte, la vue (zoom) et la
+  // mesure en cours restent celles du joueur
+  function loadGame(data, { remote = false } = {}) {
+    if (!data || data.format !== SAVE_FORMAT || !Array.isArray(data.socles)) {
+      if (!remote) alert("Ce fichier n'est pas une partie enregistrée par cette application.");
+      return;
+    }
+    const keepRuler = ruler;
+    clearBoard();
+    if (remote) { ruler = keepRuler; renderRuler(); }
+    // Dés et main (partie en ligne)
+    if (data.des) for (const k of ['j1', 'j2']) if (data.des[k]) dice[k] = data.des[k];
+    if (remote && (data.main === 'j1' || data.main === 'j2')) net.hand = data.main;
+    restoreBands(data.bandes);
+    const perList = {};
+    for (const s of data.socles) {
+      if (BASE_SIZES[s.taille] === undefined) continue;
+      // 15 modèles maximum par liste
+      perList[s.liste] = (perList[s.liste] || 0) + 1;
+      if (perList[s.liste] > MAX_MODELS_PER_LIST) continue;
+      const b = createBase(s.taille, Number(s.x), Number(s.y), {
+        color: s.couleur, angle: Number(s.angle) || 0, name: s.nom || '', list: s.liste || null,
+        move: Number(s.deplacement) || 0, ...traitFlags(s),
+        // PV / Ki absents avant la version 8 : PV pleins, Ki à 0
+        vieMax: Number(s.vieMax) > 0 ? Number(s.vieMax) : DEFAULT_VIE,
+        kiMax: Number(s.kiMax) > 0 ? Number(s.kiMax) : DEFAULT_KI,
+        vie: Number.isFinite(Number(s.vie)) && s.vie !== undefined ? Number(s.vie) : null,
+        ki: Number(s.ki) || 0,
+        act: Number.isFinite(Number(s.act)) && s.act !== undefined ? Number(s.act) : MAX_ACTIVATIONS, // absent avant v9
+        // Flank (absent avant v11)
+        flankTurn: s.flankTurn ?? null, flankEdge: s.flankEdge ?? null, arriving: s.arriving === true,
+        srcIndex: s.srcIndex ?? null,
+      });
+      b.impassable = s.impassable !== false;
+      if (s.elsewhere === true) setElsewhere(b, true); // en Flank (hors de la table)
+    }
+    // Déploiement (absent avant la version 4 : Baseline)
+    deploySelect.value = ['baseline', 'cornerSquare', 'cornerEdge'].includes(data.deploiement)
+      ? data.deploiement : 'baseline';
+    renderDeployment();
+    // Scénario (absent avant la version 3) : zones et compteurs ; les objectifs suivent avec les décors
+    const sc = data.scenario;
+    if (sc && scenarioDef(sc.id)) {
+      scenarioSelect.value = sc.id;
+      if (OBJ_SIZES_MM[sc.tailleObjectifs]) objSizeSelect.value = sc.tailleObjectifs;
+      applyScenario(sc.id, { withObjectives: false, zoneAligns: Array.isArray(sc.zones) ? sc.zones : null });
+      scen.tour = Number(sc.tour) || 1;
+      scen.lastTurn = sc.lastTurn ?? null;
+      scen.roll = sc.roll ?? null;
+      scen.notes = Array.isArray(sc.notes) ? sc.notes : [];
+      for (const k of ['j1', 'j2']) Object.assign(scen.players[k], (sc.joueurs || {})[k] || {});
+    }
+    // Décors (absents des sauvegardes en version 1)
+    decorLock.checked = data.decorsVerrouilles === true;
+    for (const s of Array.isArray(data.decors) ? data.decors : []) {
+      // diametre est déjà en pouces dans la sauvegarde
+      const src = normalizeDecor({ ...s, diametreMm: undefined });
+      const extra = s.objectif ? { objectif: true, align: s.align || 'neutre', objNum: Number(s.objNum) || 1 } : {};
+      createDecor({ ...src, ...extra }, Number(s.x) || 0, Number(s.y) || 0, Number(s.angle) || 0);
+    }
+    applyDecorLock();
+    refreshAlignments();
+    renderTracker();
+    if (MOVE_TYPES[data.moveType] !== undefined) moveTypeSelect.value = data.moveType;
+    if (data.placeDist) placeDistSelect.value = String(data.placeDist);
+    moveDistSelect.value = String(data.moveDist || 3); // absent avant la version 6
+    document.getElementById('moveDistGroup').hidden = !isMoveAction();
+    document.getElementById('placeGroup').hidden = !isPlacement();
+    // Étape de mise en place (absente avant la version 5 : partie déjà en cours)
+    setPhase(PHASES.includes(data.etape) ? data.etape : 'jeu', { keepView: remote });
+    if (!document.getElementById('diceModal').hidden) renderDice();
+    refreshNetUi();
+  }
+
+  const loadFile = document.getElementById('loadFile');
+  document.getElementById('saveBtn').addEventListener('click', e => { saveGame(); e.currentTarget.blur(); });
+  document.getElementById('loadBtn').addEventListener('click', e => {
+    if (pending) { flashConfirm(); return; }
+    e.currentTarget.blur();
+    loadFile.value = '';
+    loadFile.click();
+  });
+  loadFile.addEventListener('change', () => {
+    const f = loadFile.files[0];
+    if (!f) return;
+    f.text().then(t => {
+      let data;
+      try { data = JSON.parse(t); } catch { alert('Fichier illisible (JSON invalide).'); return; }
+      loadGame(data);
+    });
+  });
+  document.getElementById('newBtn').addEventListener('click', e => {
+    e.currentTarget.blur();
+    if (!confirm('Recommencer une nouvelle partie ? Les positions actuelles seront perdues si elles ne sont pas enregistrées.')) return;
+    const scenarioId = scen ? scen.id : '';
+    clearBoard();
+    loadLists();
+    // Le scénario choisi est remis en place, compteurs à zéro
+    if (scenarioId) { scenarioSelect.value = scenarioId; applyScenario(scenarioId); }
+    setPhase('bandes'); // la mise en place recommence
+  });
+  // ---- Simulateur de dés -------------------------------------------------------
+  // Chaque joueur a un pool d'attaque et un pool de défense (D6). « Lancer » tire tous les dés ;
+  // on peut ensuite sélectionner des dés (clic) et les relancer. Aucune règle de jeu appliquée.
+  // État éphémère : non enregistré dans la sauvegarde.
+  const MAX_DICE = 10;
+  const dice = {
+    j1: { att: 3, def: 2, res: { att: [], def: [] } },
+    j2: { att: 3, def: 2, res: { att: [], def: [] } },
+  };
+  const d6 = () => 1 + Math.floor(Math.random() * 6);
+  const allDice = () => ['j1', 'j2'].flatMap(k => [...dice[k].res.att, ...dice[k].res.def]);
+
+  function rollDice() {
+    for (const k of ['j1', 'j2']) {
+      for (const pool of ['att', 'def']) {
+        dice[k].res[pool] = Array.from({ length: dice[k][pool] }, () => ({ v: d6(), sel: false, rerolled: false }));
+      }
+    }
+    renderDice();
+  }
+
+  function rerollSelected() {
+    for (const d of allDice()) if (d.sel) { d.v = d6(); d.sel = false; d.rerolled = true; }
+    renderDice();
+  }
+
+  function renderDice() {
+    const cols = ['j1', 'j2'].map(k => {
+      const col = elh('div', { className: 'dice-col' }, [elh('div', { className: 'pname', textContent: playerName(k) })]);
+      col.style.setProperty('--pc', alignColor(k));
+      for (const [pool, label] of [['att', 'Attaque'], ['def', 'Défense']]) {
+        // Changer le nombre de dés efface les résultats de ce pool
+        const setCount = n => { dice[k][pool] = Math.max(0, Math.min(MAX_DICE, n)); dice[k].res[pool] = []; renderDice(); };
+        const res = dice[k].res[pool];
+        const row = elh('div', { className: 'dice-row' }, res.length ? res.map(d => elh('button', {
+          className: 'die' + (d.sel ? ' sel' : '') + (d.rerolled ? ' rerolled' : ''), textContent: d.v,
+          title: d.sel ? 'Sélectionné pour la relance' : 'Cliquer pour sélectionner',
+          onclick: e => { e.currentTarget.blur(); d.sel = !d.sel; renderDice(); },
+        })) : [elh('span', { className: 'dice-empty', textContent: dice[k][pool] ? 'pas encore lancé' : 'aucun dé' })]);
+        col.append(elh('div', { className: 'dice-pool' }, [
+          elh('div', { className: 'ptitle' }, [
+            elh('span', { className: 'lbl', textContent: label }),
+            elh('button', { textContent: '−', disabled: dice[k][pool] <= 0, onclick: () => setCount(dice[k][pool] - 1) }),
+            elh('span', { className: 'val', textContent: dice[k][pool] }),
+            elh('button', { textContent: '+', disabled: dice[k][pool] >= MAX_DICE, onclick: () => setCount(dice[k][pool] + 1) }),
+            elh('span', { textContent: 'dés', style: 'color: var(--muted)' }),
+          ]),
+          row,
+        ]));
+      }
+      return col;
+    });
+    document.getElementById('diceCols').replaceChildren(...cols);
+    const nSel = allDice().filter(d => d.sel).length;
+    const reroll = document.getElementById('diceReroll');
+    reroll.disabled = nSel === 0;
+    reroll.textContent = `↻ Relancer la sélection${nSel ? ` (${nSel})` : ''}`;
+  }
+
+  document.getElementById('flankConfirm').addEventListener('click', e => { e.currentTarget.blur(); confirmFlankModal(); });
+
+  // ---- Partie en ligne (PeerJS : connexion directe entre les deux navigateurs) ----------
+  // L'hôte (Joueur 1) crée la partie et obtient un code ; l'invité (Joueur 2) le saisit.
+  // Seul le joueur qui a la main joue : son poste envoie l'état complet (serializeGame) dès qu'il
+  // change (vérifié toutes les NET_TICK ms) ; l'autre poste l'applique (loadGame remote) et reste
+  // en lecture seule. « Fin de mon tour ➜ » donne la main à l'adversaire.
+  const NET_TICK = 400;
+  const netEl = id => document.getElementById(id);
+  const netSeatName = s => s === 'j1' ? 'Joueur 1' : 'Joueur 2';
+
+  function refreshNetUi() {
+    document.body.classList.toggle('net-locked', netLocked());
+    const status = netEl('netStatus'), pass = netEl('netPassBtn');
+    status.hidden = !net.active;
+    pass.hidden = !(net.active && net.connected && !netLocked());
+    if (net.active) {
+      const who = `🌐 ${netSeatName(net.seat)} · `;
+      if (!net.connected) { status.textContent = who + (net.seat === 'j1' ? 'en attente de l\'adversaire' : 'connexion…'); status.className = 'off'; }
+      else if (netLocked()) { status.textContent = who + 'tour de l\'adversaire'; status.className = 'theirs'; }
+      else { status.textContent = who + 'à vous de jouer'; status.className = 'mine'; }
+    }
+    netEl('netIdle').hidden = net.active;
+    netEl('netActive').hidden = !net.active;
+    netEl('netCodeBox').hidden = !(net.active && net.seat === 'j1');
+    netEl('netCodeShow').textContent = net.code;
+    netEl('netInfo').textContent = !net.active ? ''
+      : net.connected ? `Connecté : vous jouez le ${netSeatName(net.seat)}.`
+      : net.seat === 'j1' ? 'Envoyez ce code à votre adversaire, puis attendez qu\'il rejoigne :'
+      : 'Connexion à la partie…';
+  }
+
+  const netError = msg => { netEl('netError').textContent = msg || ''; };
+
+  function netSend(force = false) {
+    if (!net.connected || !net.conn || netLocked()) return;
+    const data = serializeGame({ withDate: false });
+    const txt = JSON.stringify(data);
+    if (!force && txt === net.lastSent) return;
+    net.lastSent = txt;
+    try { net.conn.send({ type: 'state', data }); } catch (e) { netError('Envoi impossible : ' + e.message); }
+  }
+
+  function netReceive(msg) {
+    if (!msg || msg.type !== 'state' || !msg.data) return;
+    if (pending) cancelMove(); // ne devrait pas arriver : seul le joueur qui a la main joue
+    loadGame(msg.data, { remote: true });
+    net.lastSent = JSON.stringify(serializeGame({ withDate: false }));
+    refreshNetUi();
+  }
+
+  function netAttach(conn) {
+    net.conn = conn;
+    conn.on('open', () => {
+      net.connected = true;
+      netError('');
+      if (net.seat === 'j1') netSend(true); // l'hôte transmet la partie en cours au nouvel arrivant
+      refreshNetUi();
+    });
+    conn.on('data', netReceive);
+    conn.on('close', () => { net.connected = false; net.conn = null; netError('Connexion perdue.'); refreshNetUi(); });
+    conn.on('error', e => netError('Erreur de connexion : ' + (e.message || e.type)));
+  }
+
+  function netPeer(id) {
+    if (typeof window.Peer !== 'function') {
+      netError('Module réseau indisponible (pas d\'accès Internet ?).');
+      return null;
+    }
+    const peer = id ? new window.Peer(id) : new window.Peer();
+    peer.on('error', e => {
+      const msgs = { 'peer-unavailable': 'Code inconnu : vérifiez-le, ou demandez à l\'hôte de recréer la partie.',
+        'unavailable-id': 'Code déjà utilisé, réessayez.', network: 'Réseau indisponible.',
+        'server-error': 'Serveur de mise en relation indisponible.' };
+      netError(msgs[e.type] || ('Erreur : ' + (e.message || e.type)));
+      if (!net.connected) { netQuit(true); }
+    });
+    return peer;
+  }
+
+  function netHost() {
+    netError('');
+    const code = 'bushido-' + Math.random().toString(36).slice(2, 6);
+    const peer = netPeer(code);
+    if (!peer) return;
+    Object.assign(net, { peer, seat: 'j1', hand: 'j1', active: true, connected: false, code, lastSent: '' });
+    peer.on('connection', conn => {
+      if (net.conn) { conn.on('open', () => conn.close()); return; } // une seule adversaire
+      netAttach(conn);
+    });
+    refreshNetUi();
+  }
+
+  function netJoin() {
+    netError('');
+    const code = netEl('netCode').value.trim().toLowerCase();
+    if (!code) { netError('Saisissez le code reçu de l\'hôte.'); return; }
+    const peer = netPeer(null);
+    if (!peer) return;
+    Object.assign(net, { peer, seat: 'j2', hand: 'j1', active: true, connected: false, code, lastSent: '' });
+    peer.on('open', () => netAttach(peer.connect(code, { reliable: true })));
+    refreshNetUi();
+  }
+
+  function netQuit(silent = false) {
+    try { if (net.conn) net.conn.close(); } catch {}
+    try { if (net.peer) net.peer.destroy(); } catch {}
+    Object.assign(net, { peer: null, conn: null, seat: null, hand: 'j1', active: false, connected: false, code: '', lastSent: '' });
+    if (!silent) netError('');
+    refreshNetUi();
+  }
+
+  // « Fin de mon tour ➜ » : la main passe à l'adversaire (pas pendant un déplacement à valider)
+  function netPassHand() {
+    if (!net.connected || netLocked()) return;
+    if (pending) { flashConfirm(); return; }
+    net.hand = net.seat === 'j1' ? 'j2' : 'j1';
+    const data = serializeGame({ withDate: false });
+    net.lastSent = JSON.stringify(data);
+    try { net.conn.send({ type: 'state', data }); } catch (e) { netError('Envoi impossible : ' + e.message); }
+    select(null);
+    refreshNetUi();
+  }
+
+  netEl('netBtn').addEventListener('click', e => { e.currentTarget.blur(); refreshNetUi(); openModal(netEl('netModal')); });
+  netEl('netHost').addEventListener('click', e => { e.currentTarget.blur(); netHost(); });
+  netEl('netJoin').addEventListener('click', e => { e.currentTarget.blur(); netJoin(); });
+  netEl('netQuit').addEventListener('click', e => { e.currentTarget.blur(); netQuit(); });
+  netEl('netPassBtn').addEventListener('click', e => { e.currentTarget.blur(); netPassHand(); });
+  netEl('netCopy').addEventListener('click', e => {
+    e.currentTarget.blur();
+    try { navigator.clipboard.writeText(net.code); netError(''); } catch { /* copie manuelle */ }
+  });
+  setInterval(() => netSend(false), NET_TICK);
+
+  // ---- Bandes : étape de mise en place et éditeur ---------------------------
+  // Étape « Bandes » : une liste déroulante par joueur, aperçu, bouton ✎ Éditer
+  function renderBandSection() {
+    const box = document.getElementById('bandChoices');
+    box.replaceChildren(...['j1', 'j2'].map(key => {
+      const band = bandOf(key);
+      const sel = elh('select');
+      for (const b of bandLibrary) {
+        sel.append(elh('option', { value: b.id, selected: b.id === chosenBand[key],
+          textContent: b.nom + (b.exemple ? ' (exemple)' : '') }));
+      }
+      sel.addEventListener('change', () => { chosenBand[key] = sel.value; sel.blur(); bandChanged(); });
+      const card = elh('div', { className: 'band-pick' }, [
+        elh('div', { className: 'bp-title', textContent: key === 'j1' ? 'Joueur 1 (bord bas)' : 'Joueur 2 (bord haut)' }),
+        sel,
+        elh('div', { className: 'bp-info' }, [elh('span', { className: 'bp-dot' }),
+          elh('span', { textContent: band ? `${band.modeles.length} modèle(s)` : 'aucune bande' }),
+          elh('button', { textContent: '✎ Éditer', disabled: !band,
+            onclick: e => { e.currentTarget.blur(); openBandEditor(band, key); } })]),
+      ]);
+      card.style.setProperty('--pc', alignColor(key));
+      return card;
+    }));
+  }
+
+  // Chargement d'une partie : les bandes jouées redeviennent les bandes choisies (ajoutées à la
+  // bibliothèque si besoin) ; sauvegarde sans bandes (avant v12) → bandes d'exemple
+  function restoreBands(saved) {
+    let added = false;
+    for (const key of ['j1', 'j2']) {
+      const src = saved && saved[key];
+      if (!src) { chosenBand[key] = (bandLibrary.find(b => b.id === `exemple-liste${key === 'j1' ? 1 : 2}`) || bandLibrary[0] || {}).id; continue; }
+      const band = normalizeBand(src);
+      if (!bandLibrary.some(b => b.id === band.id)) { bandLibrary.push({ ...band, exemple: false }); added = true; }
+      chosenBand[key] = band.id;
+    }
+    if (added) persistBands();
+  }
+
+  // Une bande choisie / modifiée : les choix Flank liés à l'ancienne liste ne valent plus
+  function bandChanged() {
+    redeployAll();
+    renderBandSection();
+  }
+
+  // Éditeur : on travaille sur une copie (editBand) ; editFor = joueur qui a ouvert l'éditeur
+  let editBand = null, editFor = null;
+  const blankModel = () => ({ nom: '', taille: 30, deplacement: 4, vie: DEFAULT_VIE, ki: DEFAULT_KI, traits: traitFlags({}) });
+
+  function openBandEditor(band, forKey = null) {
+    editBand = band ? JSON.parse(JSON.stringify(band))
+      : { id: null, nom: '', couleur: '#3f8f5a', exemple: false, modeles: [blankModel()] };
+    editFor = forKey;
+    renderBandEditor();
+    openModal(document.getElementById('bandModal'));
+    document.getElementById('bandName').focus();
+  }
+
+  function renderBandEditor() {
+    const b = editBand;
+    document.getElementById('bandModalTitle').textContent = b.id ? (b.exemple ? 'Bande d\'exemple' : 'Modifier la bande') : 'Nouvelle bande';
+    const nameIn = document.getElementById('bandName'), colorIn = document.getElementById('bandColor');
+    nameIn.value = b.nom; colorIn.value = b.couleur;
+    nameIn.oninput = () => { b.nom = nameIn.value; };
+    colorIn.oninput = () => { b.couleur = colorIn.value; };
+    document.getElementById('bandCount').textContent = `${b.modeles.length}/${MAX_MODELS_PER_LIST} modèles`;
+    document.getElementById('bandNote').textContent = b.exemple
+      ? 'Bande d\'exemple (socles.js) : elle ne peut pas être modifiée, « Enregistrer » crée une copie.' : '';
+    document.getElementById('bandRows').replaceChildren(...b.modeles.map((m, i) => {
+      const num = (field, min = 1) => {
+        const inp = elh('input', { type: 'number', min, step: 1, value: m[field] });
+        inp.addEventListener('input', () => { m[field] = Number(inp.value); });
+        return inp;
+      };
+      const name = elh('input', { type: 'text', value: m.nom, placeholder: `Modèle ${i + 1}`, maxLength: 40 });
+      name.addEventListener('input', () => { m.nom = name.value; });
+      const size = elh('select');
+      for (const mm of Object.keys(BASE_SIZES)) {
+        size.append(elh('option', { value: mm, textContent: `${mm} mm`, selected: Number(mm) === m.taille }));
+      }
+      size.addEventListener('change', () => { m.taille = Number(size.value); });
+      const traits = elh('div', { className: 'traits' }, TRAITS.map(t => {
+        const cb = elh('input', { type: 'checkbox', checked: !!m.traits[t.key] });
+        cb.addEventListener('change', () => { m.traits[t.key] = cb.checked; });
+        return elh('label', {}, [cb, t.label]);
+      }));
+      const full = b.modeles.length >= MAX_MODELS_PER_LIST;
+      return elh('tr', {}, [
+        elh('td', {}, [name]), elh('td', {}, [size]), elh('td', {}, [num('deplacement')]),
+        elh('td', {}, [num('vie')]), elh('td', {}, [num('ki')]), elh('td', {}, [traits]),
+        elh('td', { className: 'acts' }, [
+          elh('button', { textContent: '⧉', title: 'Dupliquer ce modèle', disabled: full,
+            onclick: () => { b.modeles.splice(i + 1, 0, JSON.parse(JSON.stringify(m))); renderBandEditor(); } }),
+          elh('button', { textContent: '✕', title: 'Supprimer ce modèle',
+            onclick: () => { b.modeles.splice(i, 1); renderBandEditor(); } }),
+        ]),
+      ]);
+    }));
+    document.getElementById('bandAddRow').disabled = b.modeles.length >= MAX_MODELS_PER_LIST;
+    document.getElementById('bandSave').textContent = b.exemple ? '💾 Enregistrer une copie' : '💾 Enregistrer';
+    document.getElementById('bandDelete').disabled = !b.id || b.exemple;
+    document.getElementById('bandDup').disabled = !b.id;
+  }
+
+  // Validation : nom, au moins 1 modèle, valeurs strictement positives
+  function bandErrors(b) {
+    const errs = [];
+    if (!b.nom.trim()) errs.push('donnez un nom à la bande');
+    if (!b.modeles.length) errs.push('ajoutez au moins un modèle');
+    b.modeles.forEach((m, i) => {
+      for (const f of ['deplacement', 'vie', 'ki']) {
+        if (!(Number(m[f]) > 0)) errs.push(`modèle ${i + 1} : ${f === 'deplacement' ? 'déplacement' : f.toUpperCase() === 'VIE' ? 'PV' : 'Ki'} invalide`);
+      }
+    });
+    return errs;
+  }
+
+  function saveBandFromEditor() {
+    const errs = bandErrors(editBand);
+    if (errs.length) { alert('Impossible d\'enregistrer : ' + errs.join(' ; ') + '.'); return; }
+    const isCopy = editBand.exemple || !editBand.id;
+    const saved = normalizeBand({ ...editBand, exemple: false, nom: editBand.nom.trim(),
+      modeles: editBand.modeles.map((m, i) => ({ ...m, nom: m.nom.trim() || `Modèle ${i + 1}` })) },
+    isCopy ? newBandId() : editBand.id);
+    const idx = bandLibrary.findIndex(x => x.id === saved.id);
+    if (idx >= 0) bandLibrary[idx] = saved; else bandLibrary.push(saved);
+    persistBands();
+    // La bande éditée par un joueur devient sa bande ; une bande déjà jouée est remise à jour
+    if (editFor) chosenBand[editFor] = saved.id;
+    closeModal(document.getElementById('bandModal'));
+    const inPlay = chosenBand.j1 === saved.id || chosenBand.j2 === saved.id;
+    if (inPlay && phase !== 'jeu') bandChanged(); else renderBandSection();
+  }
+
+  function duplicateBand() {
+    editBand = { ...JSON.parse(JSON.stringify(editBand)), id: null, exemple: false, nom: `${editBand.nom} (copie)` };
+    editFor = null;
+    renderBandEditor();
+  }
+
+  function deleteBand() {
+    const b = editBand;
+    if (!b.id || b.exemple || !confirm(`Supprimer la bande « ${b.nom} » ?`)) return;
+    bandLibrary = bandLibrary.filter(x => x.id !== b.id);
+    persistBands();
+    closeModal(document.getElementById('bandModal'));
+    let changed = false;
+    for (const key of ['j1', 'j2']) {
+      if (chosenBand[key] === b.id) { chosenBand[key] = (bandLibrary[key === 'j1' ? 0 : 1] || bandLibrary[0]).id; changed = true; }
+    }
+    if (changed && phase !== 'jeu') bandChanged(); else renderBandSection();
+  }
+
+  function downloadJson(obj, fname) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportBand() {
+    const b = editBand;
+    const slug = (b.nom || 'bande').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+    const { id, exemple, ...data } = b;
+    downloadJson({ format: 'bushido-bande', ...data }, `bande-${slug || 'sans-nom'}.json`);
+  }
+
+  // Import d'un fichier .json : une bande, ou une liste de bandes
+  function importBands(text) {
+    let data;
+    try { data = JSON.parse(text); } catch { alert('Fichier illisible (JSON invalide).'); return; }
+    const list = (Array.isArray(data) ? data : [data]).filter(x => x && (Array.isArray(x.modeles) || Array.isArray(x.socles)));
+    if (!list.length) { alert('Ce fichier ne contient pas de bande.'); return; }
+    for (const src of list) bandLibrary.push(normalizeBand({ ...src, exemple: false }, newBandId()));
+    persistBands();
+    renderBandSection();
+    alert(`${list.length} bande(s) importée(s) : choisissez-la dans la liste d'un joueur.`);
+  }
+
+  document.getElementById('bandNew').addEventListener('click', e => { e.currentTarget.blur(); openBandEditor(null); });
+  document.getElementById('bandAddRow').addEventListener('click', e => {
+    e.currentTarget.blur();
+    if (editBand.modeles.length < MAX_MODELS_PER_LIST) { editBand.modeles.push(blankModel()); renderBandEditor(); }
+  });
+  document.getElementById('bandSave').addEventListener('click', e => { e.currentTarget.blur(); saveBandFromEditor(); });
+  document.getElementById('bandDup').addEventListener('click', e => { e.currentTarget.blur(); duplicateBand(); });
+  document.getElementById('bandDelete').addEventListener('click', e => { e.currentTarget.blur(); deleteBand(); });
+  document.getElementById('bandExport').addEventListener('click', e => { e.currentTarget.blur(); exportBand(); });
+  const bandFile = document.getElementById('bandFile');
+  document.getElementById('bandImport').addEventListener('click', e => { e.currentTarget.blur(); bandFile.value = ''; bandFile.click(); });
+  bandFile.addEventListener('change', () => { const f = bandFile.files[0]; if (f) f.text().then(importBands); });
+
+  document.getElementById('diceBtn').addEventListener('click', e => {
+    e.currentTarget.blur();
+    renderDice();
+    openModal(document.getElementById('diceModal'));
+  });
+  document.getElementById('diceRoll').addEventListener('click', e => { e.currentTarget.blur(); rollDice(); });
+  document.getElementById('diceReroll').addEventListener('click', e => { e.currentTarget.blur(); rerollSelected(); });
+  document.getElementById('diceClear').addEventListener('click', e => {
+    e.currentTarget.blur();
+    for (const k of ['j1', 'j2']) dice[k].res = { att: [], def: [] };
+    renderDice();
+  });
+
+  document.getElementById('helpBtn').addEventListener('click', e => {
+    e.currentTarget.blur();
+    openModal(document.getElementById('helpModal'));
+  });
+  document.getElementById('scenarioBtn').addEventListener('click', e => {
+    e.currentTarget.blur();
+    openModal(document.getElementById('scenarioModal'));
+  });
+
+  window.addEventListener('keydown', e => {
+    if (drag) return;
+    // Fenêtre ouverte : Échap la ferme, les raccourcis du plateau sont ignorés
+    const modal = openModalEl();
+    if (modal) { if (e.key === 'Escape') closeModal(modal); return; }
+    if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return; // saisie en cours
+    // Partie en ligne sans la main : seule la mesure (M / Échap) reste disponible
+    if (netLocked() && !(e.key === 'm' || e.key === 'M' || (e.key === 'Escape' && measureMode))) return;
+    if (e.key === 'm' || e.key === 'M') setMeasureMode(!measureMode);
+    else if (e.key === 'Escape' && measureMode) setMeasureMode(false);
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) removeBase(selected);
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedDecor && !decorLock.checked) {
+      if (pending) flashConfirm(); else removeDecor(selectedDecor);
+    }
+    else if (e.key === 'Enter' && pending) { e.preventDefault(); if (!okButton.disabled) validateMove(); }
+    else if (e.key === 'Escape' && pending) cancelMove();
+  });
+  window.addEventListener('resize', () => applyView());
+
+  // ---- Démarrage ------------------------------------------------------------
+  drawBoard();
+  fillCatalog();
+  fillScenarioSelect();
+  loadBandLibrary();
+  renderDeployment();
+  loadLists();
+  setPhase('bandes');
+  fitView();
+})();
+</script>
+</body>
+</html>
