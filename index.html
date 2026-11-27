@@ -499,6 +499,7 @@
       <li><b>Modèles</b> (sous chaque fiche joueur, 15 au maximum) : nom (clic = sélection), <b>PV</b> et <b>Ki</b> avec −/+ ; les PV partent pleins, le Ki à 0, sans jamais dépasser le maximum ; à 0 PV le modèle est grisé « hors de combat » mais reste sur la table</li>
       <li><b>Activations</b> : 2 pastilles sur chaque figurine (pleine = disponible, vide = utilisée) ; − / + (<b>Act</b>) dans la liste des modèles, <b>↺ Activations à 2</b> pour tout remettre à 2 ; rien n'est automatique, les joueurs gèrent</li>
       <li><b>📋 Scénario</b> : fiche complète, conditions de VP, alignement des objectifs et des zones</li>
+      <li><b>Decreasing</b> : notez les VP <b>avant</b> de cliquer sur Tour suivant ; si un seul joueur a marqué un VP pendant le tour, une fenêtre propose à l'autre joueur de retirer un objectif (ou aucun)</li>
       <li>Objectifs et zones posés sur la table (Joueur 1 = bord bas) ; objectifs fixes et impassables</li>
     </ul>
     <h3>Partie</h3>
@@ -634,6 +635,17 @@
       <button id="netQuit">Quitter la partie en ligne</button>
     </div>
     <p id="netError" class="net-error"></p>
+  </div>
+</div>
+
+<!-- Fenêtre : Decreasing (retrait d'un objectif en fin de tour) -->
+<div id="decModal" class="modal" hidden>
+  <div class="modal-box flank-box lockable">
+    <button class="modal-close" title="Fermer (Échap)">✕</button>
+    <h2 id="decTitle">Decreasing</h2>
+    <p id="decText" class="dice-hint"></p>
+    <div id="decList"></div>
+    <div class="dice-actions"><button id="decNone">Ne rien retirer</button></div>
   </div>
 </div>
 
@@ -1687,7 +1699,9 @@
 
   function newScenarioState(def) {
     const p = () => ({ sp: 0, vp: 0, prieres: def.prieres || 0, vim: '' });
-    return { id: def.id, tour: 1, lastTurn: null, roll: null, notes: [], players: { j1: p(), j2: p() } };
+    // vpStart : VP de chaque joueur au début du tour (pour savoir qui a marqué ce tour-ci — Decreasing)
+    return { id: def.id, tour: 1, lastTurn: null, roll: null, notes: [], players: { j1: p(), j2: p() },
+      vpStart: { j1: 0, j2: 0 } };
   }
 
   function fillScenarioSelect() {
@@ -1778,9 +1792,15 @@
   function nextTurn() {
     if (!scen || gameOver()) return;
     const def = scenarioDef(scen.id);
+    // Phase de fin du tour qui s'achève : qui a marqué un VP ce tour-ci ? (Decreasing)
+    const endedTurn = scen.tour;
+    const start = scen.vpStart || { j1: 0, j2: 0 };
+    const scorers = ['j1', 'j2'].filter(k => scen.players[k].vp > (start[k] || 0));
+    const vpDueEnded = def.vp.some(v => v.tour === endedTurn || (v.tour === 'dernier' && isLastTurn()));
     scen.tour++;
     scen.notes = [];
     scen.roll = null;
+    scen.vpStart = { j1: scen.players.j1.vp, j2: scen.players.j2.vp };
     if (gameOver()) { scen.notes.push('Partie terminée.'); renderTracker(); return; }
     if (def.resetSP.includes(scen.tour)) {
       scen.players.j1.sp = 0; scen.players.j2.sp = 0;
@@ -1803,7 +1823,52 @@
           + `arrive par le ${edgeLabel(b.flankEdge)} — bouton « Déployer » dans la liste des modèles.`);
       }
     }
+    // Decreasing : si un seul joueur a marqué un VP au tour qui s'achève, l'autre peut retirer un objectif
+    if (def.decreasing && scenarioObjectives().length) {
+      if (scorers.length === 1) {
+        const chooser = scorers[0] === 'j1' ? 'j2' : 'j1';
+        scen.notes.push(`Decreasing (fin du tour ${endedTurn}) : ${playerName(scorers[0])} a marqué un VP, `
+          + `${playerName(chooser)} peut retirer un objectif.`);
+        renderTracker();
+        openDecreasing(chooser, endedTurn);
+        return;
+      }
+      if (scorers.length === 2) {
+        scen.notes.push(`Decreasing (fin du tour ${endedTurn}) : les deux joueurs ont marqué, pas de retrait.`);
+      } else if (vpDueEnded) {
+        scen.notes.push(`Decreasing : aucun VP noté à la fin du tour ${endedTurn}. Si un VP a été marqué, `
+          + 'ajoutez-le puis retirez l\'objectif avec ✕ (📋 Scénario).');
+      }
+    }
     renderTracker();
+  }
+
+  // Fenêtre Decreasing : le joueur qui n'a pas marqué choisit un objectif à retirer (ou aucun)
+  function openDecreasing(chooser, endedTurn) {
+    document.getElementById('decTitle').textContent = `Decreasing — fin du tour ${endedTurn}`;
+    document.getElementById('decText').textContent =
+      `${playerName(chooser === 'j1' ? 'j2' : 'j1')} a marqué un VP : ${playerName(chooser)} peut retirer un objectif.`;
+    const pick = d => {
+      if (d) {
+        removeDecor(d);
+        scen.notes.push(`Decreasing : ${playerName(chooser)} a retiré l'${d.nom.toLowerCase()}.`);
+      } else {
+        scen.notes.push(`Decreasing : ${playerName(chooser)} ne retire aucun objectif.`);
+      }
+      closeModal(document.getElementById('decModal'));
+      refreshAlignments();
+      renderTracker();
+      renderMeasure();
+    };
+    document.getElementById('decList').replaceChildren(...scenarioObjectives().map(d => {
+      const dot = elh('span', { className: 'dot' });
+      dot.style.background = alignColor(d.align);
+      return elh('div', { className: 'orow' }, [dot,
+        elh('span', { className: 'oname', textContent: `${d.nom} — ${alignLabel(d.align)}` }),
+        elh('button', { textContent: 'Retirer', onclick: e => { e.currentTarget.blur(); pick(d); } })]);
+    }));
+    document.getElementById('decNone').onclick = e => { e.currentTarget.blur(); pick(null); };
+    openModal(document.getElementById('decModal'));
   }
 
   // Revenir au tour précédent (corrige une erreur ; les remises à zéro ne sont pas annulées)
@@ -3183,9 +3248,10 @@
   // mise en place (chargée directement en partie) ; 5 : sans distance de Move (3") ;
   // 6 : sans trait Aware ; 7 : sans PV / Ki ; 8 : sans activations ; 9 : sans traits Evasive /
   // Intangible / Agile / Split Attack ; 10 : sans Flank ; 11 : sans bandes (bandes d'exemple) —
-  // 12 : sans main / dés (partie en ligne) — toutes lisibles (absents = false / null).
+  // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
+  // toutes lisibles (absents = false / null).
   const SAVE_FORMAT = 'bushido-plateau';
-  const SAVE_VERSION = 13;
+  const SAVE_VERSION = 14;
 
   function saveGame() {
     if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -3223,7 +3289,7 @@
       })),
       scenario: scen ? {
         id: scen.id, tailleObjectifs: objSizeSelect.value, tour: scen.tour, lastTurn: scen.lastTurn,
-        roll: scen.roll, notes: scen.notes, joueurs: scen.players,
+        roll: scen.roll, notes: scen.notes, joueurs: scen.players, vpDebut: scen.vpStart,
         zones: scenarioZones.map(z => z.align),
       } : null,
     };
@@ -3300,6 +3366,8 @@
       scen.roll = sc.roll ?? null;
       scen.notes = Array.isArray(sc.notes) ? sc.notes : [];
       for (const k of ['j1', 'j2']) Object.assign(scen.players[k], (sc.joueurs || {})[k] || {});
+      // VP au début du tour (absent avant v14 : VP actuels, pour ne pas déclencher de Decreasing)
+      scen.vpStart = sc.vpDebut || { j1: scen.players.j1.vp, j2: scen.players.j2.vp };
     }
     // Décors (absents des sauvegardes en version 1)
     decorLock.checked = data.decorsVerrouilles === true;
