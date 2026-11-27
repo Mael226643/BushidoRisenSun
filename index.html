@@ -246,7 +246,10 @@
     padding: 3px 8px; font-size: 13px; white-space: nowrap; }
   #tooltip.visible { display: block; }
   .base { cursor: move; }
-  .base.selected .rim { stroke: #ffd54a; }  .measure-text { font: 600 14px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
+  .base.selected .rim { stroke: #ffd54a; }
+  .base-name { font: 600 12px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
+    paint-order: stroke; pointer-events: none; }
+  .base-name.ko { fill: #9a9a9a; }  .measure-text { font: 600 14px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
     paint-order: stroke; pointer-events: none; }
 </style>
 </head>
@@ -413,6 +416,7 @@
         <g id="zoneLayer"></g>
         <g id="baseLayer"></g>
       </g>
+      <g id="nameOverlay" pointer-events="none"></g>
       <g id="overlay"></g>
       <g id="rulerOverlay"></g>
     </svg>
@@ -755,6 +759,7 @@
     zoomLabel.textContent = Math.round(view.scale / view.fitScale * 100) + '%';
     renderMeasure();
     renderRuler();
+    renderNames();
     positionConfirm();
   }
 
@@ -869,6 +874,31 @@
     const t = `translate(${b.x} ${b.y}) rotate(${b.angle})`;
     b.g.setAttribute('transform', t);
     b.zone.setAttribute('transform', t);
+    scheduleNames(); // nom sous le socle (couche écran)
+  }
+
+  // ---- Noms des modèles sous les socles ------------------------------------------------
+  // Couche écran (#nameOverlay) : texte horizontal, taille constante quel que soit le zoom ;
+  // redessinée au plus une fois par image (scheduleNames) et à chaque changement de vue.
+  const NAME_MAX = 14;
+  let namesQueued = false;
+  function scheduleNames() {
+    if (namesQueued) return;
+    namesQueued = true;
+    requestAnimationFrame(() => { namesQueued = false; renderNames(); });
+  }
+
+  function renderNames() {
+    const layer = document.getElementById('nameOverlay');
+    layer.replaceChildren();
+    for (const b of bases) {
+      if (b.elsewhere) continue;
+      const full = b.name || BASE_SIZES[b.sizeMm];
+      const txt = full.length > NAME_MAX ? full.slice(0, NAME_MAX - 1).trimEnd() + '…' : full;
+      const c = toScreen(b);
+      el('text', { class: 'base-name' + (b.vie === 0 ? ' ko' : ''), x: c.x, y: c.y + b.r * view.scale + 13,
+        'text-anchor': 'middle' }, layer).textContent = txt;
+    }
   }
 
   // Garde le socle entièrement sur le plateau
@@ -1249,6 +1279,7 @@
     bases.splice(i, 1);
     b.g.remove();
     b.zone.remove();
+    scheduleNames();
     if (selected === b) selected = null;
     if (pending && pending.base === b) closePending();
     if (hovered === b) hideTooltip();
@@ -1280,6 +1311,7 @@
     const max = stat === 'vie' ? b.vieMax : stat === 'ki' ? b.kiMax : MAX_ACTIVATIONS;
     b[stat] = Math.max(0, Math.min(max, b[stat] + delta));
     b.g.classList.toggle('ko', b.vie === 0);
+    scheduleNames(); // nom grisé à 0 PV
     drawActivations(b);
     renderTracker();
   }
@@ -2418,6 +2450,7 @@
     b.elsewhere = on;
     b.g.style.display = on ? 'none' : '';
     b.zone.style.display = on ? 'none' : '';
+    scheduleNames();
     if (on) {
       b.act = 0; // pas de compteur d'activation Elsewhere
       b.arriving = false;
