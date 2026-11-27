@@ -379,7 +379,7 @@
           <li><kbd>Suppr</kbd> : retirer le décor sélectionné</li>
           <li>Les décors sont à au moins <b>3"</b> les uns des autres</li>
           <li>Un décor <b>restreint</b> (Impassable, mur…) ne peut être ni dans une zone de scénario ou de déploiement, ni à moins de 3" d'un objectif : zones <b style="color:#ff3b30">hachurées en rouge</b></li>
-          <li>Un décor qui enfreint ces règles est entouré de <b style="color:#ff3b30">rouge</b></li>
+          <li>Glissez le décor où vous voulez, même à travers une zone interdite : il est alors entouré de <b style="color:#ff3b30">rouge</b>, et au relâchement il se pose sur la place valide la plus proche (<b style="color:#46c86e">silhouette verte</b>)</li>
         </ul>
       </section>
       <div class="trow setup-nav">
@@ -470,6 +470,7 @@
       <li><b>Impassable</b> : ne peut pas être traversé ni occupé par un socle</li>
       <li><b>Difficult</b> : chaque pouce parcouru dès que le socle touche le décor compte double (sauf Cloudwalk)</li>
       <li><b>Ideal</b> : le traverser en marche, course ou charge donne +2" (sauf Cloudwalk)</li>
+      <li>Mise en place : un décor glissé peut traverser les zones interdites ; au relâchement il se pose sur la place valide la plus proche (silhouette verte), ou revient à son point de départ s'il n'y en a aucune</li>
     </ul>
     <h3>Mesurer</h3>
     <ul>
@@ -1522,6 +1523,23 @@
     }
   }
 
+  // Place valide la plus proche de p pour le décor d (orientation actuelle), en spirale ;
+  // d est laissé à sa position d'origine. Renvoie { x, y } ou null s'il n'y en a aucune.
+  function nearestValidSpot(d, p, maxR = BOARD_SIZE) {
+    const keep = { x: d.x, y: d.y };
+    let found = null;
+    const tryAt = q => { d.x = q.x; d.y = q.y; if (!decorViolations(d).length) found = { x: q.x, y: q.y }; };
+    tryAt(clampDecor(p.x, p.y));
+    for (let rad = 0.5; rad <= maxR && !found; rad += 0.5) {
+      for (let k = 0; k < 24 && !found; k++) {
+        const a = (2 * Math.PI * k) / 24;
+        tryAt(clampDecor(p.x + rad * Math.cos(a), p.y + rad * Math.sin(a)));
+      }
+    }
+    d.x = keep.x; d.y = keep.y;
+    return found;
+  }
+
   function placeFromCatalog() {
     const src = decorCatalogList[decorCatalog.value];
     if (!src) return;
@@ -1533,20 +1551,14 @@
     const d = createDecor(src, p.x, p.y);
     // Règles de placement non respectées au centre de la vue : place valide la plus proche
     if (decorViolations(d).length) {
-      let found = false;
-      for (let rad = 0.5; rad <= BOARD_SIZE && !found; rad += 0.5) {
-        for (let k = 0; k < 24 && !found; k++) {
-          const a = (2 * Math.PI * k) / 24, q = clampDecor(p.x + rad * Math.cos(a), p.y + rad * Math.sin(a));
-          d.x = q.x; d.y = q.y;
-          found = decorViolations(d).length === 0;
-        }
-      }
-      if (!found) {
+      const spot = nearestValidSpot(d, p);
+      if (!spot) {
         removeDecor(d);
         alert(`Pas de place libre pour ce décor : les décors doivent être à au moins ${DECOR_GAP}" les uns `
           + `des autres, et un décor restreint ne peut être ni dans une zone ni à moins de ${DECOR_GAP}" d'un objectif.`);
         return;
       }
+      d.x = spot.x; d.y = spot.y;
       placeDecor(d);
     }
     selectDecor(d);
@@ -1572,20 +1584,50 @@
     decorLayer.appendChild(d.g); // au premier plan des décors
     hideTooltip();
     const w = toWorld(screenPoint(e));
+    // État de départ : position / angle (retour si aucune place valide) et validité initiale
+    const from = { x: d.x, y: d.y, angle: d.angle, wasValid: decorViolations(d).length === 0 };
     if (e.button === 0) {
-      decorDrag = { d, pointerId: e.pointerId, offX: d.x - w.x, offY: d.y - w.y };
+      decorDrag = { d, pointerId: e.pointerId, offX: d.x - w.x, offY: d.y - w.y, from };
     } else {
       decorRot = { d, pointerId: e.pointerId, startAngle: d.angle,
-        startPointer: Math.atan2(w.y - d.y, w.x - d.x) * 180 / Math.PI };
+        startPointer: Math.atan2(w.y - d.y, w.x - d.x) * 180 / Math.PI, from };
     }
     svg.setPointerCapture(e.pointerId);
   }
 
+  // Silhouette verte de l'emprise du décor à sa place d'atterrissage (ou rien)
+  let landingCalcAt = 0;
+  const landingLayer = el('g', { 'pointer-events': 'none' }, world); // au-dessus des décors
+  function drawLanding(d, spot) {
+    document.getElementById('landingGhost')?.remove();
+    if (!spot) return;
+    const P = decorPoly({ ...d, x: spot.x, y: spot.y });
+    el('polygon', { id: 'landingGhost', points: P.pts.map(v => `${v.x},${v.y}`).join(' '), fill: 'rgba(70, 200, 110, 0.15)',
+      stroke: '#46c86e', 'stroke-width': 2, 'stroke-dasharray': '6 4', 'vector-effect': 'non-scaling-stroke',
+      'pointer-events': 'none' }, landingLayer);
+  }
+
+  // Relâchement : un décor valide au départ et lâché en position interdite va à la place valide
+  // la plus proche du point de relâchement ; s'il n'y en a aucune, il revient à son point de départ
+  function endDecorPointer() {
+    const st = decorDrag || decorRot;
+    decorDrag = null; decorRot = null;
+    document.getElementById('landingGhost')?.remove();
+    hideTooltip();
+    if (!st) return;
+    const d = st.d;
+    if (st.from.wasValid && decorViolations(d).length) {
+      const spot = nearestValidSpot(d, d);
+      if (spot) { d.x = spot.x; d.y = spot.y; }
+      else { d.x = st.from.x; d.y = st.from.y; d.angle = st.from.angle; }
+      placeDecor(d);
+    }
+    refreshDecorWarnings();
+  }
+
   function moveDecorPointer(e) {
     const w = toWorld(screenPoint(e));
-    const d = (decorDrag || decorRot).d;
-    const old = { x: d.x, y: d.y, angle: d.angle };
-    const wasInvalid = decorViolations(d).length > 0;
+    const st = decorDrag || decorRot, d = st.d;
     if (decorDrag) {
       const p = clampDecor(w.x + decorDrag.offX, w.y + decorDrag.offY);
       d.x = p.x; d.y = p.y;
@@ -1594,20 +1636,22 @@
       if (e.shiftKey) a = Math.round(a / 10) * 10;
       d.angle = ((a % 360) + 360) % 360;
     }
-    // Règles de placement : une position interdite est refusée (sauf pour un décor déjà en
-    // infraction, qu'on laisse bouger librement pour pouvoir le remettre en règle)
-    const bad = decorViolations(d);
-    if (!wasInvalid && bad.length) {
-      Object.assign(d, old);
-      // Explique pourquoi le décor ne va pas plus loin (info-bulle près du curseur)
-      tooltip.textContent = `Bloqué : ${bad.join(', ')}`;
-      tooltip.classList.add('visible');
-      moveTooltip(e);
-    } else if (!hovered) {
-      tooltip.classList.remove('visible');
-    }
+    // Le décor suit librement la souris (il peut traverser les zones interdites) ; les règles
+    // s'appliquent au relâchement. En position interdite : contour rouge, explication et
+    // silhouette verte de la place valide la plus proche (calcul limité à ~10 fois par seconde).
     placeDecor(d);
     refreshDecorWarnings();
+    const bad = decorViolations(d);
+    if (bad.length && st.from.wasValid) {
+      tooltip.textContent = `Position interdite : ${bad.join(', ')} — au relâchement, il ira à la place valide la plus proche`;
+      tooltip.classList.add('visible');
+      moveTooltip(e);
+      const now = performance.now();
+      if (now - landingCalcAt > 100) { landingCalcAt = now; drawLanding(d, nearestValidSpot(d, d)); }
+    } else {
+      if (!hovered) tooltip.classList.remove('visible');
+      drawLanding(d, null);
+    }
   }
 
   function showDecorTooltip(d, e) {
@@ -3184,8 +3228,7 @@
     if (ruler && e.pointerId === ruler.pointerId) ruler.pointerId = null; // la mesure reste affichée
     if (drag && e.pointerId === drag.pointerId) endDrag();
     if (rot && e.pointerId === rot.pointerId) { rot = null; renderMeasure(); }
-    if (decorDrag && e.pointerId === decorDrag.pointerId) { decorDrag = null; hideTooltip(); }
-    if (decorRot && e.pointerId === decorRot.pointerId) { decorRot = null; hideTooltip(); }
+    if ((decorDrag && e.pointerId === decorDrag.pointerId) || (decorRot && e.pointerId === decorRot.pointerId)) endDecorPointer();
     if (pan && e.pointerId === pan.pointerId) { pan = null; svg.classList.remove('panning'); }
   };
   svg.addEventListener('pointerup', endPointer);
