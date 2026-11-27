@@ -1643,7 +1643,7 @@
     refreshDecorWarnings();
     const bad = decorViolations(d);
     if (bad.length && st.from.wasValid) {
-      tooltip.textContent = `Position interdite : ${bad.join(', ')} — au relâchement, il ira à la place valide la plus proche`;
+      tooltip.textContent = `Interdit : ${bad.join(', ')} (relâcher = place verte)`;
       tooltip.classList.add('visible');
       moveTooltip(e);
       const now = performance.now();
