@@ -2868,21 +2868,27 @@
   // compteur d'activation. On note en secret un tour d'arrivée et un bord neutre ; au tour venu, on
   // la pose contre ce bord (hors zone de déploiement adverse) et elle reçoit 2 activations.
 
-  // Bords neutres du déploiement en cours ; inward = direction vers l'intérieur de la table
+  // Bords neutres du déploiement en cours : toujours deux choix, gauche ou droite (vus de l'écran).
+  // Chaque bord est fait d'un ou deux segments ; inward = direction vers l'intérieur de la table.
+  // Baseline : bords latéraux entiers ; coins : les 12" des deux bords autour du coin sans déploiement
+  // (gauche = coin haut-gauche, droite = coin bas-droite).
   function neutralEdges() {
     const B = BOARD_SIZE, N = NEUTRAL_EDGE;
     if (deploySelect.value === 'baseline') return [
-      { id: 'gauche', label: 'bord gauche', x0: 0, y0: 0, x1: 0, y1: B, inward: { x: 1, y: 0 } },
-      { id: 'droite', label: 'bord droit', x0: B, y0: 0, x1: B, y1: B, inward: { x: -1, y: 0 } },
+      { id: 'gauche', label: 'bord gauche', segs: [{ x0: 0, y0: 0, x1: 0, y1: B, inward: { x: 1, y: 0 } }] },
+      { id: 'droite', label: 'bord droit', segs: [{ x0: B, y0: 0, x1: B, y1: B, inward: { x: -1, y: 0 } }] },
     ];
     return [
-      { id: 'hautG', label: 'bord haut (coin haut-gauche)', x0: 0, y0: 0, x1: N, y1: 0, inward: { x: 0, y: 1 } },
-      { id: 'gaucheH', label: 'bord gauche (coin haut-gauche)', x0: 0, y0: 0, x1: 0, y1: N, inward: { x: 1, y: 0 } },
-      { id: 'basD', label: 'bord bas (coin bas-droite)', x0: B - N, y0: B, x1: B, y1: B, inward: { x: 0, y: -1 } },
-      { id: 'droiteB', label: 'bord droit (coin bas-droite)', x0: B, y0: B - N, x1: B, y1: B, inward: { x: -1, y: 0 } },
+      { id: 'gauche', label: 'bord gauche (coin haut-gauche)', segs: [
+        { x0: 0, y0: 0, x1: N, y1: 0, inward: { x: 0, y: 1 } }, { x0: 0, y0: 0, x1: 0, y1: N, inward: { x: 1, y: 0 } }] },
+      { id: 'droite', label: 'bord droit (coin bas-droite)', segs: [
+        { x0: B - N, y0: B, x1: B, y1: B, inward: { x: 0, y: -1 } }, { x0: B, y0: B - N, x1: B, y1: B, inward: { x: -1, y: 0 } }] },
     ];
   }
-  const edgeById = id => neutralEdges().find(e => e.id === id) || null;
+  // Anciennes sauvegardes (4 bords en déploiement de coin) : ramenées à gauche / droite
+  const LEGACY_EDGES = { hautG: 'gauche', gaucheH: 'gauche', basD: 'droite', droiteB: 'droite' };
+  const edgeById = id => neutralEdges().find(e => e.id === (LEGACY_EDGES[id] || id)) || null;
+  const inwardAngle = v => ((Math.atan2(v.x, -v.y) * 180 / Math.PI) + 360) % 360;
   const edgeLabel = id => (edgeById(id) || { label: 'bord ?' }).label;
 
   function setElsewhere(b, on) {
@@ -2909,16 +2915,18 @@
     const enemy = b.list === 'liste1' ? 'j2' : 'j1';
     const enemyPolys = deployRects(enemy).map(rectPoly);
     const blocking = blockingShapesFor(b);
-    const len = Math.hypot(e.x1 - e.x0, e.y1 - e.y0);
-    const ux = (e.x1 - e.x0) / len, uy = (e.y1 - e.y0) / len;
     const out = [];
-    for (let i = 0; i <= 200; i++) {
-      const s = b.r + (len - 2 * b.r) * i / 200;
-      const c = { x: e.x0 + ux * s + e.inward.x * b.r, y: e.y0 + uy * s + e.inward.y * b.r };
-      if (enemyPolys.some(P => pointPolyDistance(c, P) < b.r - 1e-6)) continue;
-      if (blocking.some(sh => insideShape(c, sh))) continue;
-      out.push(c);
-    }
+    e.segs.forEach((g, k) => {
+      const len = Math.hypot(g.x1 - g.x0, g.y1 - g.y0);
+      const ux = (g.x1 - g.x0) / len, uy = (g.y1 - g.y0) / len;
+      for (let i = 0; i <= 200; i++) {
+        const s = b.r + (len - 2 * b.r) * i / 200;
+        const c = { x: g.x0 + ux * s + g.inward.x * b.r, y: g.y0 + uy * s + g.inward.y * b.r, seg: k, inward: g.inward };
+        if (enemyPolys.some(P => pointPolyDistance(c, P) < b.r - 1e-6)) continue;
+        if (blocking.some(sh => insideShape(c, sh))) continue;
+        out.push(c);
+      }
+    });
     return out;
   }
 
@@ -2929,7 +2937,10 @@
   function edgeSlide(b, target) {
     const e = edgeById(b.flankEdge);
     const slot = e && nearestSlot(edgeSlots(b, e), target);
-    return slot || { x: b.x, y: b.y };
+    if (!slot) return { x: b.x, y: b.y };
+    // Passage d'un segment à l'autre (coin) : la figurine se tourne vers l'intérieur du nouveau bord
+    if (slot.seg !== b.flankSeg) { b.flankSeg = slot.seg; b.angle = inwardAngle(slot.inward); }
+    return slot;
   }
 
   // « Déployer » : pose la figurine au milieu du bord, tournée vers la table, avec 2 activations
@@ -2938,11 +2949,12 @@
     const e = edgeById(b.flankEdge) || neutralEdges()[0];
     b.flankEdge = e.id;
     const slots = edgeSlots(b, e);
-    const mid = { x: (e.x0 + e.x1) / 2, y: (e.y0 + e.y1) / 2 };
+    const g0 = e.segs[0], mid = { x: (g0.x0 + g0.x1) / 2, y: (g0.y0 + g0.y1) / 2 };
     const slot = nearestSlot(slots, mid);
     if (!slot) { alert(`Aucune place libre le long du ${e.label} : la figurine reste Elsewhere.`); return; }
     b.x = slot.x; b.y = slot.y;
-    b.angle = ((Math.atan2(e.inward.x, -e.inward.y) * 180 / Math.PI) + 360) % 360;
+    b.flankSeg = slot.seg;
+    b.angle = inwardAngle(slot.inward);
     setElsewhere(b, false);
     b.act = MAX_ACTIVATIONS;
     drawActivations(b);
@@ -3542,12 +3554,13 @@
     // Arrivée par Flank : bord autorisé surligné, pas de mesure ni de portée
     if (selected && selected.arriving) {
       const e = edgeById(selected.flankEdge);
-      if (e) {
-        el('line', { x1: e.x0, y1: e.y0, x2: e.x1, y2: e.y1, stroke: '#c9a0ff', 'stroke-width': 8,
+      for (const g of e ? e.segs : []) {
+        el('line', { x1: g.x0, y1: g.y0, x2: g.x1, y2: g.y1, stroke: '#c9a0ff', 'stroke-width': 8,
           'stroke-opacity': 0.8, 'vector-effect': 'non-scaling-stroke' }, trailLayer);
       }
       // Étiquette côté intérieur de la table (sinon elle sortirait de l'écran au bord)
-      const c = toScreen(selected), off = selected.r * view.scale + 10, inw = e ? e.inward : { x: 0, y: 0 };
+      const seg = e && (e.segs[selected.flankSeg] || e.segs[0]);
+      const c = toScreen(selected), off = selected.r * view.scale + 10, inw = seg ? seg.inward : { x: 0, y: 0 };
       const t = el('text', { class: 'measure-text', x: c.x + inw.x * off, y: c.y + (inw.y ? inw.y * (off + 8) : 5),
         'text-anchor': inw.x > 0 ? 'start' : inw.x < 0 ? 'end' : 'middle', fill: '#c9a0ff' }, overlay);
       t.textContent = 'Arrivée par Flank : glisser le long du bord';
