@@ -219,12 +219,35 @@
   const fmtCost = v => (v === null || v === undefined ? '—' : String(v));
 
   // Coût d'une carte choisie (profil : coût de la carte + figurines choisies)
+  // Coût variable écrit sur la carte : « X is equal to 3 per model bought on the Attached card »
+  const perModelCost = c => { const m = String(c.texte || '').match(/X is equal to (\d+) per model bought on the Attached card/i); return m ? Number(m[1]) : 0; };
+  // Carte achetable une fois par figurine de la carte ciblée (Fresh, Ijimyo's Masks…)
+  const perModelMax = c => /as many models as there are Wound Tracks|bought for as many models/i.test(String(c.texte || ''));
+  // Figurines choisies sur la carte de profil de la figurine ciblée par un Enhancement
+  function targetCardCount(it) {
+    const uid = String(it.cible || '').split(':')[0];
+    const t = state.items.find(x => String(x.uid) === uid);
+    return t && t.slots ? t.slots.filter(Boolean).length : 0;
+  }
+  // Modificateurs de coût répétés des données (Celestial : +1 par Celestial de la bande, Ton : -1 par Shamed)
+  function modsCost(c) {
+    if (!c.coutMods) return 0;
+    const models = chosenModels();
+    return c.coutMods.reduce((s, m) => {
+      const n = models.filter(x => termTrue(m.par, x) === true).length;
+      return s + m.delta * Math.floor(n / (m.tous || 1));
+    }, 0);
+  }
   function itemCost(it) {
     const c = card(it.id);
     if (!c) return 0;
-    if (c.genre !== 'profil') return Number(c.cout) || 0;
-    return (Number(c.cout) || 0) + c.figurines.reduce((s, f, i) => s + (it.slots[i] ? Number(f.cout) || 0 : 0), 0)
-      - themeDiscount(it);
+    if (c.genre !== 'profil') {
+      const per = perModelCost(c);
+      return per && it.cible ? per * Math.max(1, targetCardCount(it)) : Number(c.cout) || 0;
+    }
+    const raw = (Number(c.cout) || 0) + c.figurines.reduce((s, f, i) => s + (it.slots[i] ? Number(f.cout) || 0 : 0), 0);
+    const v = raw - themeDiscount(it) + modsCost(c);
+    return raw > 0 ? Math.max(1, v) : v; // jamais sous 1 riz (une carte gratuite reste gratuite)
   }
   // Réduction du thème (« X models cost -1 Rice ») : -1 par figurine concernée, sans descendre sous 1
   function themeDiscount(it) {
@@ -580,6 +603,20 @@
     for (const [id, n] of Object.entries(counts)) {
       const c = card(id);
       if (!c) continue;
+      if (perModelMax(c)) {
+        // Une par figurine de la carte ciblée : pas deux sur la même figurine, pas plus que de figurines
+        const its = state.items.filter(x => x.id === id && x.cible);
+        const keys = its.map(x => x.cible);
+        if (new Set(keys).size < keys.length) w.push(`${c.nom} : deux exemplaires sur la même figurine.`);
+        const byCard = {};
+        for (const x of its) { const u = x.cible.split(':')[0]; byCard[u] = (byCard[u] || 0) + 1; }
+        for (const [u, k] of Object.entries(byCard)) {
+          const t = state.items.find(x => String(x.uid) === u);
+          const slots = t && t.slots ? t.slots.filter(Boolean).length : 0;
+          if (k > slots) w.push(`${c.nom} : ${k} exemplaires pour ${slots} figurine(s) de ${t ? card(t.id).nom : '?'}.`);
+        }
+        continue;
+      }
       const max = c.genre === 'profil' ? 1 : (c.max || 1);
       if (n > max) w.push(`${c.nom} : ${n} exemplaires (Max ${max}).`);
     }
@@ -761,7 +798,7 @@
     const inBand = new Set(state.items.map(it => it.id));
     for (const c of list) {
       const used = state.items.filter(it => it.id === c.id).length;
-      const full = c.genre === 'profil' ? used >= 1 : used >= (c.max || 1);
+      const full = c.genre === 'profil' ? used >= 1 : perModelMax(c) ? false : used >= (c.max || 1);
       const open = expanded.has(c.id);
       const row = h('div', { class: 'card-row' + (inBand.has(c.id) ? ' in-band' : '') + (c.cout === null || c.cout === undefined ? ' blocked' : '') },
         h('div', { class: 'card-head' },
