@@ -363,14 +363,18 @@
         </div>
       </section>
       <section id="deploySection" class="setup-step">
-        <select id="deploySelect">
-          <option value="baseline" selected>Baseline (bords opposés)</option>
-          <option value="cornerSquare">Corner Square (carrés 6" × 6")</option>
-          <option value="cornerEdge">Corner Edge (bords, 8" d'un coin)</option>
-        </select>
-        <button id="redeployBtn" class="full">Replacer les socles dans les zones</button>
+        <button id="autoDeployBtn" class="full" title="Poser les figurines encore en réserve dans leur zone de déploiement">Déploiement automatique</button>
+        <button id="toReserveBtn" class="full" title="Remettre toutes les figurines posées dans la réserve de leur joueur">Tout remettre en réserve</button>
       </section>
       <section id="scenarioSetup" class="setup-step">
+        <div class="trow">
+          <label for="deploySelect">Déploiement :</label>
+          <select id="deploySelect">
+            <option value="baseline" selected>Baseline (bords opposés)</option>
+            <option value="cornerSquare">Corner Square (carrés 6" × 6")</option>
+            <option value="cornerEdge">Corner Edge (bords, 8" d'un coin)</option>
+          </select>
+        </div>
         <select id="scenarioSelect"><option value="">— Aucun scénario (partie libre) —</option></select>
         <div id="objSizeRow" class="trow" hidden>
           <label for="objSize">Taille des objectifs :</label>
@@ -421,12 +425,14 @@
       </defs>
       <g id="world">
         <g id="boardLayer"></g>
+        <g id="reserveLayer" pointer-events="none"></g>
         <g id="deployLayer" pointer-events="none"></g>
         <g id="decorLayer"></g>
         <g id="scenarioLayer"></g>
         <g id="forbidLayer" pointer-events="none"></g>
         <g id="trailLayer"></g>
         <g id="zoneLayer"></g>
+        <g id="deployGhostLayer" pointer-events="none"></g>
         <g id="baseLayer"></g>
       </g>
       <g id="nameOverlay" pointer-events="none"></g>
@@ -503,14 +509,16 @@
       <li>Les bandes sont enregistrées <b>dans ce navigateur</b> ; <b>⬇ Exporter</b> / <b>📂 Importer</b> un fichier <code>.json</code> pour les sauvegarder ou les partager</li>
       <li>Les deux bandes d'exemple (socles.js) ne se modifient pas : « Enregistrer une copie »</li>
       <li><b>⚙ Constructeur de bande</b> (lien de l'étape Bandes, nouvel onglet) : construire une bande à partir des vraies cartes (faction, Ronin, riz, Enhancements, Equipment, Events, terrains), puis <b>Exporter</b> et <b>📂 Importer</b> ici, ou directement <b>➜ Envoyer à l'application</b> (même navigateur : la bande apparaît aussitôt dans les listes, et une bande déjà envoyée est mise à jour)</li>
-      <li><b>Terrains de bande</b> : posés devant la zone de déploiement du joueur avec ses figurines (liseré à sa couleur) ; ils restent <b>déplaçables et orientables à tout moment</b>, sans règles de pose (le texte de la carte fait foi). En partie, <b>Poser</b> / <b>Retirer</b> dans la fiche du joueur</li>
+      <li><b>Terrains de bande</b> : posés devant la zone de déploiement du joueur (liseré à sa couleur) ; ils restent <b>déplaçables et orientables à tout moment</b>, sans règles de pose (le texte de la carte fait foi). En partie, <b>Poser</b> / <b>Retirer</b> dans la fiche du joueur</li>
       <li>Enhancements, Equipment et Events sont affichés pour information, sans effet dans l'application ; chaque Event a une case <b>joué</b> (barré une fois coché, enregistré avec la partie)</li>
       <li><b>Invocations</b> (fiche du joueur, en partie) : figurines que la bande peut invoquer (détectées par le constructeur) ; <b>Poser</b> la pose au centre de la vue (compteur posées / maximum), <b>✕ Retirer</b> dans la liste des modèles ; elles ne comptent pas dans la limite de 15</li>
       <li><b>Kami</b> (trait Kami, bandes du constructeur) : le Ki sert de points de vie — un seul compteur « Ki = PV », la figurine entre en jeu avec son Ki maximum et est hors de combat à 0 ; les <b>cartes communales</b> ont un compteur de Ki commun</li>
     </ul>
     <h3>Mise en place (panneau de gauche)</h3>
     <ul>
-      <li>Quatre étapes : <b>Bandes</b> → <b>Déploiement</b> → <b>Scénario</b> → <b>Décors</b>, puis <b>Commencer la partie</b></li>
+      <li>Quatre étapes : <b>Bandes</b> → <b>Scénario</b> (avec le type de déploiement) → <b>Décors</b> → <b>Déploiement</b>, puis <b>Commencer la partie</b></li>
+      <li><b>Réserve</b> : les figurines commencent à côté du plateau (Joueur 1 à gauche, Joueur 2 à droite). À l'étape <b>Déploiement</b>, glissez-les sur la table : elles se posent à la place libre la plus proche de <b>leur zone de déploiement</b> (silhouette verte), tournées vers l'adversaire ; lâchées hors du plateau ou sans place libre, elles retournent en réserve. Une figurine posée se déplace librement dans sa zone (ou se remet en réserve) pendant cette étape. <b>Déploiement automatique</b> pose celles qui restent, <b>Tout remettre en réserve</b> les ramène</li>
+      <li>Figurines encore en réserve au début de la partie : la réserve reste affichée et elles peuvent être glissées dans leur zone à tout moment (ou partir en <b>⤴ Flank</b>)</li>
       <li><b>◀ Retour</b> revient à l'étape précédente tant que la partie n'a pas commencé</li>
       <li>Une fois la partie commencée, les menus de mise en place disparaissent et les décors sont verrouillés</li>
       <li>Déploiement : zones (couleur du joueur), <b style="color:#e6c84a">bords neutres</b> (trait épais) et ligne centrale (tirets)</li>
@@ -783,7 +791,9 @@
 
   function fitView() {
     const r = svg.getBoundingClientRect();
-    view.fitScale = Math.max(MIN_SCALE, Math.min(r.width, r.height) * 0.92 / BOARD_SIZE);
+    // Réserves de figurines (mise en place, ou tant qu'il en reste) : de part et d'autre du plateau
+    const W = BOARD_SIZE + (reserveShown() ? 2 * (RES_GAP + RES_W) : 0);
+    view.fitScale = Math.max(MIN_SCALE, Math.min(r.width / W, r.height / BOARD_SIZE) * 0.92);
     view.scale = view.fitScale;
     view.tx = (r.width - BOARD_SIZE * view.scale) / 2;
     view.ty = (r.height - BOARD_SIZE * view.scale) / 2;
@@ -859,6 +869,8 @@
     // Figurine invoquée en partie (réserve « Invocations ») : hors limite de 15, invIdx = rang dans band.invocations
     base.invoque = opts.invoque === true;
     base.invIdx = Number.isInteger(opts.invIdx) ? opts.invIdx : null;
+    // En réserve (à côté du plateau, avant d'être déployée) : hors de la table
+    base.reserve = opts.reserve === true;
 
     const g = el('g', { class: 'base' }, baseLayer);
     el('circle', { class: 'body', r, fill: color, 'fill-opacity': 0.85 }, g);
@@ -887,6 +899,7 @@
       fill: color, 'fill-opacity': 0.45, stroke: '#fff', 'stroke-opacity': 0.9, 'stroke-width': 1.5,
       'stroke-dasharray': '5 3', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none',
     }, zoneLayer);
+    if (base.reserve) base.zone.style.display = 'none'; // pas de zone de contrôle en réserve
     g.addEventListener('pointerdown', e => startDrag(e, base));
     // Nom du modèle au survol
     g.addEventListener('pointerenter', e => showTooltip(base, e));
@@ -951,7 +964,7 @@
   // ---- Obstacles ------------------------------------------------------------
   // Objets qui bloquent le socle b : tous les autres objets impassables
   // Figurines sur la table (sans celles qui sont Elsewhere, en Flank)
-  const onTable = () => bases.filter(o => !o.elsewhere);
+  const onTable = () => bases.filter(o => !o.elsewhere && !o.reserve); // ni Elsewhere ni en réserve
   const obstaclesFor = b => onTable().filter(o => o !== b && o.impassable);
 
   // Zones de contrôle (FRONT_ZONE devant chaque socle) : bloquantes, sauf en mêlée et en charge
@@ -2064,13 +2077,13 @@
   // ---- Mise en place par étapes -----------------------------------------------
   // deploiement → scenario → decors → jeu. Chaque étape n'affiche que son menu ; une fois la
   // partie commencée (jeu), les menus de mise en place disparaissent et les décors sont verrouillés.
-  const PHASES = ['bandes', 'deploiement', 'scenario', 'decors', 'jeu'];
+  const PHASES = ['bandes', 'scenario', 'decors', 'deploiement', 'jeu'];
   const SETUP_STEPS = PHASES.length - 1;
   const PHASE_INFO = {
     bandes: { titre: 'Bandes', aide: 'Chaque joueur choisit sa bande. ✎ Éditer ou ＋ Nouvelle bande pour définir la liste des modèles.', suite: 'Étape suivante ▶' },
-    deploiement: { titre: 'Déploiement', aide: 'Choisissez le type de déploiement. Les socles peuvent être replacés dans les zones.', suite: 'Étape suivante ▶' },
-    scenario: { titre: 'Scénario', aide: 'Choisissez le scénario : ses objectifs et ses zones sont posés sur la table.', suite: 'Étape suivante ▶' },
-    decors: { titre: 'Décors', aide: 'Posez les décors avec le panneau de gauche. Les zones hachurées en rouge sont interdites aux décors restreints.', suite: 'Commencer la partie ▶' },
+    scenario: { titre: 'Scénario', aide: 'Choisissez le scénario (ses objectifs et ses zones sont posés sur la table) et le type de déploiement.', suite: 'Étape suivante ▶' },
+    decors: { titre: 'Décors', aide: 'Posez les décors avec le panneau de gauche. Les zones hachurées en rouge sont interdites aux décors restreints.', suite: 'Étape suivante ▶' },
+    deploiement: { titre: 'Déploiement', aide: 'Glissez les figurines de la réserve (à côté du plateau) dans votre zone de déploiement : elles se posent à la place libre la plus proche (silhouette verte). Lâchées hors de la zone, elles retournent en réserve.', suite: 'Commencer la partie ▶' },
   };
   let phase = 'bandes';
 
@@ -2103,6 +2116,7 @@
     decorLock.checked = phase !== 'decors';
     applyDecorLock();
     renderTracker();
+    renderReserve(); // réserves visibles pendant la mise en place (et en partie s'il en reste)
     // La place disponible pour le plateau a changé ; un état reçu en ligne garde le zoom du joueur
     if (keepView) applyView(); else fitView();
   }
@@ -2111,7 +2125,11 @@
     if (pending) { flashConfirm(); return; }
     if (phase === 'decors') {
       const bad = decors.filter(d => decorViolations(d).length);
-      if (bad.length && !confirm(`${bad.length} décor(s) ne respectent pas les règles de placement (entourés en rouge). Commencer quand même ?`)) return;
+      if (bad.length && !confirm(`${bad.length} décor(s) ne respectent pas les règles de placement (entourés en rouge). Continuer quand même ?`)) return;
+    }
+    if (phase === 'deploiement') {
+      const left = bases.filter(b => b.reserve).length;
+      if (left && !confirm(`${left} figurine(s) sont encore en réserve. Commencer quand même ? (elles pourront être posées pendant la partie)`)) return;
       if (!confirm('Commencer la partie ? Les menus de mise en place ne seront plus accessibles.')) return;
     }
     setPhase(PHASES[Math.min(PHASES.indexOf(phase) + 1, PHASES.length - 1)]);
@@ -2216,6 +2234,10 @@
         tag = elh('span', { className: 'flTag', textContent: 'arrivée par Flank' });
         action = elh('button', { className: 'flBtn', textContent: '✔ Arrivée', title: 'Terminer l\'arrivée (la figurine reste où elle est)',
           onclick: e => { e.currentTarget.blur(); finishFlankArrival(b); } });
+      } else if (b.reserve) {
+        tag = elh('span', { className: 'flTag', textContent: 'en réserve' });
+        action = elh('button', { className: 'flBtn', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
+          onclick: e => { e.currentTarget.blur(); openFlankModal(b); } });
       } else if (b.invoque) {
         tag = elh('span', { className: b.vie === 0 ? 'koTag' : 'flTag', textContent: b.vie === 0 ? 'invoqué · hors de combat' : 'invoqué' });
         action = elh('button', { className: 'flBtn', textContent: '✕ Retirer', title: 'Retirer la figurine invoquée de la table',
@@ -2449,16 +2471,11 @@
   // band : bande de la bibliothèque (modèles déjà validés, 15 au maximum)
   function deployList(band, key, player) {
     if (!band) return;
-    const items = band.modeles;
-    const mode = deploySelect.value;
-    const slots = mode === 'cornerSquare' ? slotsCornerSquare(items)
-      : mode === 'cornerEdge' ? slotsCornerEdge(items) : slotsBaseline(items);
-    items.forEach((s, i) => {
-      let { x, y, angle } = slots[i];
-      if (player === 'j2') { x = BOARD_SIZE - x; y = BOARD_SIZE - y; angle = (angle + 180) % 360; }
-      createBase(s.taille, x, y, {
-        srcIndex: i, // rang dans la bande (choix Flank de la mise en place)
-        color: alignColor(player), angle, name: s.nom, list: key,
+    // Les figurines commencent dans la réserve du joueur ; on les glisse sur la table au déploiement
+    band.modeles.forEach((s, i) => {
+      createBase(s.taille, 0, 0, {
+        srcIndex: i, reserve: true, // rang dans la bande (ordre de la réserve)
+        color: alignColor(player), angle: 0, name: s.nom, list: key,
         move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements, stats: s.stats,
         kami: s.kami === true, ...(s.kami ? { ki: s.ki } : {}),
       });
@@ -2605,6 +2622,7 @@
   function loadLists() {
     deployList(bandOf('j1'), 'liste1', 'j1');
     deployList(bandOf('j2'), 'liste2', 'j2');
+    layoutReserve();
   }
 
   // Remplace tous les socles par ceux des bandes choisies (mise en place uniquement)
@@ -2671,9 +2689,164 @@
     refreshDecorWarnings();
   }
 
+  // ---- Réserve de figurines (à côté du plateau) ------------------------------------
+  // Joueur 1 à gauche, Joueur 2 à droite. Les figurines y sont rangées dans l'ordre de la bande ;
+  // à l'étape Déploiement (ou en partie, s'il en reste) on les glisse sur la table : elles se posent
+  // à l'endroit libre le plus proche de leur zone de déploiement, sinon elles retournent en réserve.
+  const RES_GAP = 1, RES_W = 6; // pouces : écart au plateau, largeur d'une réserve
+  const reserveLayer = document.getElementById('reserveLayer');
+  const deployGhostLayer = document.getElementById('deployGhostLayer');
+  const playerOfList = l => (l === 'liste2' ? 'j2' : 'j1');
+  const reserveRect = p => (p === 'j1' ? [-RES_GAP - RES_W, 0, -RES_GAP, BOARD_SIZE]
+    : [BOARD_SIZE + RES_GAP, 0, BOARD_SIZE + RES_GAP + RES_W, BOARD_SIZE]);
+  const reserveShown = () => phase !== 'jeu' || bases.some(b => b.reserve);
+  // Orientation à la pose : vers l'adversaire (coins : vers le centre)
+  const deployAngle = p => ((deploySelect.value === 'baseline' ? 0 : 45) + (p === 'j2' ? 180 : 0)) % 360;
+  const bySrc = (a, b) => (a.srcIndex ?? 1e9) - (b.srcIndex ?? 1e9) || a.id - b.id;
+
+  function layoutReserve() {
+    for (const p of ['j1', 'j2']) {
+      const [x0, , x1] = reserveRect(p), M = 0.3;
+      let x = x0 + M, y = 1.4, rowH = 0;
+      for (const b of bases.filter(o => o.reserve && playerOfList(o.list) === p).sort(bySrc)) {
+        const d = 2 * b.r;
+        if (x > x0 + M && x + d > x1 - M) { x = x0 + M; y += rowH + 0.75; rowH = 0; } // place du nom dessous
+        b.x = x + b.r; b.y = y + b.r; b.angle = 0;
+        placeBase(b);
+        x += d + 0.35; rowH = Math.max(rowH, d);
+      }
+    }
+    renderReserve();
+  }
+
+  function renderReserve() {
+    reserveLayer.replaceChildren();
+    if (!reserveShown()) return;
+    for (const p of ['j1', 'j2']) {
+      const [x0, y0, x1, y1] = reserveRect(p);
+      el('rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 0.3, fill: alignColor(p), 'fill-opacity': 0.08,
+        stroke: alignColor(p), 'stroke-opacity': 0.7, 'stroke-width': 1.5, 'stroke-dasharray': '6 4',
+        'vector-effect': 'non-scaling-stroke' }, reserveLayer);
+      const title = `Réserve · ${playerName(p)}`;
+      el('text', { x: (x0 + x1) / 2, y: 0.85, 'text-anchor': 'middle', 'font-size': 0.45, fill: '#cfd2d6' },
+        reserveLayer).textContent = title.length > 24 ? title.slice(0, 23).trimEnd() + '…' : title;
+    }
+  }
+
+  function putInReserve(b) {
+    b.reserve = true;
+    b.zone.style.display = 'none';
+    b.arriving = false;
+  }
+
+  // Position libre la plus proche de p où le socle b est entièrement dans sa zone de déploiement,
+  // sans chevaucher un autre socle ni un décor Impassable ; null s'il n'y en a pas
+  function deploySpot(b, p) {
+    const shapes = blockingShapesFor(b);
+    let best = null, bd = Infinity;
+    const consider = c => {
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (d < bd && !shapes.some(sh => insideShape(c, sh))) { best = c; bd = d; }
+    };
+    const STEP = 0.1;
+    for (const [x0, y0, x1, y1] of deployRects(playerOfList(b.list))) {
+      const ax = x0 + b.r, ay = y0 + b.r, bx = x1 - b.r, by = y1 - b.r;
+      if (bx < ax - 1e-9 || by < ay - 1e-9) continue;
+      consider({ x: Math.min(bx, Math.max(ax, p.x)), y: Math.min(by, Math.max(ay, p.y)) }); // projection directe
+      for (let x = ax; x <= bx + 1e-9; x += STEP) for (let y = ay; y <= by + 1e-9; y += STEP) consider({ x, y });
+    }
+    return best;
+  }
+
+  function drawDeployGhost(b, spot) {
+    deployGhostLayer.replaceChildren();
+    if (!spot) return;
+    el('circle', { cx: spot.x, cy: spot.y, r: b.r, fill: '#5fd38a', 'fill-opacity': 0.3, stroke: '#5fd38a',
+      'stroke-width': 2, 'stroke-dasharray': '5 3', 'vector-effect': 'non-scaling-stroke' }, deployGhostLayer);
+  }
+
+  // Glisser de déploiement : la figurine suit le pointeur, sans mesure ni validation
+  function startDeployDrag(e, base) {
+    const w = toWorld(screenPoint(e));
+    drag = { base, pointerId: e.pointerId, offX: base.x - w.x, offY: base.y - w.y, deploy: true,
+      from: { x: base.x, y: base.y }, spot: null, moved: false };
+    lastMove = null;
+    select(base);
+    baseLayer.appendChild(base.g);
+    svg.setPointerCapture(e.pointerId);
+    renderMeasure();
+  }
+
+  function moveDeployDrag(e) {
+    const w = toWorld(screenPoint(e)), b = drag.base;
+    b.x = w.x + drag.offX; b.y = w.y + drag.offY;
+    drag.moved = true;
+    // Lâchée hors du plateau (réserve…) : retour en réserve ; sur le plateau : place la plus proche
+    const onBoard = w.x >= 0 && w.x <= BOARD_SIZE && w.y >= 0 && w.y <= BOARD_SIZE;
+    drag.spot = onBoard ? deploySpot(b, { x: b.x, y: b.y }) : null;
+    placeBase(b);
+    drawDeployGhost(b, drag.spot);
+  }
+
+  function endDeployDrag() {
+    const d = drag, b = d.base;
+    drag = null;
+    deployGhostLayer.replaceChildren();
+    if (!d.moved) return; // simple clic
+    if (d.spot) {
+      if (b.reserve) b.angle = deployAngle(playerOfList(b.list));
+      b.reserve = false;
+      b.x = d.spot.x; b.y = d.spot.y;
+      b.zone.style.display = '';
+      placeBase(b);
+    } else putInReserve(b);
+    layoutReserve();
+    renderTracker();
+    renderMeasure();
+  }
+
+  // « Déploiement automatique » : figurines restées en réserve posées comme l'ancien placement
+  // (rangées contre le bord / dans le coin), décalées vers la place libre la plus proche
+  function autoDeploy() {
+    if (pending) { flashConfirm(); return; }
+    for (const p of ['j1', 'j2']) {
+      const res = bases.filter(b => b.reserve && playerOfList(b.list) === p).sort(bySrc);
+      if (!res.length) continue;
+      const items = res.map(b => ({ taille: b.sizeMm })), mode = deploySelect.value;
+      const slots = mode === 'cornerSquare' ? slotsCornerSquare(items)
+        : mode === 'cornerEdge' ? slotsCornerEdge(items) : slotsBaseline(items);
+      res.forEach((b, i) => {
+        let { x, y, angle } = slots[i];
+        if (p === 'j2') { x = BOARD_SIZE - x; y = BOARD_SIZE - y; angle = (angle + 180) % 360; }
+        const spot = deploySpot(b, { x, y });
+        if (!spot) return; // plus de place : reste en réserve
+        b.reserve = false;
+        b.x = spot.x; b.y = spot.y; b.angle = angle;
+        b.zone.style.display = '';
+        placeBase(b);
+      });
+    }
+    layoutReserve();
+    renderTracker();
+    renderMeasure();
+  }
+
+  function allToReserve({ ask = true } = {}) {
+    if (pending) { flashConfirm(); return; }
+    const placed = bases.filter(b => !b.reserve && !b.elsewhere);
+    if (!placed.length) return;
+    if (ask && !confirm(`Remettre les ${placed.length} figurine(s) posée(s) dans la réserve ?`)) return;
+    placed.forEach(putInReserve);
+    layoutReserve();
+    renderTracker();
+    renderMeasure();
+  }
+
+  // Changement de type de déploiement : figurines recréées en réserve, terrains de bande replacés
   function redeployBases() {
     if (pending) { flashConfirm(); return; }
-    if (!confirm('Replacer tous les socles dans les zones de déploiement ? Leurs positions actuelles seront perdues.')) return;
+    const placed = bases.filter(b => !b.reserve && !b.elsewhere).length;
+    if (placed && !confirm(`Le déploiement a changé : remettre les ${placed} figurine(s) posée(s) en réserve et replacer les terrains de bande ?`)) return;
     select(null);
     for (const b of bases.slice()) removeBase(b);
     removeBandTerrains();
@@ -2705,6 +2878,7 @@
 
   function setElsewhere(b, on) {
     if (on && pending && pending.base === b) cancelMove();
+    if (on && b.reserve) { b.reserve = false; layoutReserve(); } // Flank depuis la réserve
     b.elsewhere = on;
     b.g.style.display = on ? 'none' : '';
     b.zone.style.display = on ? 'none' : '';
@@ -2809,10 +2983,18 @@
   // ---- Déplacement + mesure -------------------------------------------------
   function startDrag(e, base) {
     if (netLocked()) return; // partie en ligne : pas la main (le clic déplace la vue)
+    if (e.button === 2 && base.reserve) { e.stopPropagation(); e.preventDefault(); return; } // pas de rotation en réserve
     if (e.button === 2) return startRotate(e, base);
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
+    // Déploiement : depuis la réserve (étape Déploiement ou en partie), ou déplacement libre dans la zone
+    // pendant l'étape Déploiement
+    if (base.reserve || (phase === 'deploiement' && !base.elsewhere && !base.arriving)) {
+      if (pending) { flashConfirm(); return; }
+      if (base.reserve && phase !== 'deploiement' && phase !== 'jeu') { select(base); return; } // pose à l'étape Déploiement
+      return startDeployDrag(e, base);
+    }
     // Un déplacement attend validation : seul ce socle peut continuer à bouger
     if (pending && pending.base !== base) { flashConfirm(); return; }
     const w = toWorld(screenPoint(e));
@@ -2977,6 +3159,7 @@
   }
 
   function moveDrag(e) {
+    if (drag.deploy) return moveDeployDrag(e);
     const w = toWorld(screenPoint(e));
     const b = drag.base;
     let p;
@@ -3008,6 +3191,7 @@
   }
 
   function endDrag() {
+    if (drag.deploy) return endDeployDrag();
     const d = drag;
     drag = null;
     if (d.path > 1e-6) {
@@ -3262,7 +3446,7 @@
   }
 
   function renderShots() {
-    if (!isShootMode() || !selected) return;
+    if (!isShootMode() || !selected || selected.reserve) return;
     const s = selected;
     for (const r of computeShots(s)) {
       const t = r.target;
@@ -3568,7 +3752,8 @@
     deploySelect.blur();
     redeployBases(); // propose de replacer les socles dans les nouvelles zones
   });
-  document.getElementById('redeployBtn').addEventListener('click', e => { e.currentTarget.blur(); redeployBases(); });
+  document.getElementById('autoDeployBtn').addEventListener('click', e => { e.currentTarget.blur(); if (!netLocked()) autoDeploy(); });
+  document.getElementById('toReserveBtn').addEventListener('click', e => { e.currentTarget.blur(); if (!netLocked()) allToReserve(); });
   document.getElementById('setupNext').addEventListener('click', e => { e.currentTarget.blur(); nextPhase(); });
   document.getElementById('setupPrev').addEventListener('click', e => { e.currentTarget.blur(); prevPhase(); });
   document.getElementById('turnNext').addEventListener('click', e => { nextTurn(); e.currentTarget.blur(); });
@@ -3585,7 +3770,7 @@
   // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
   // toutes lisibles (absents = false / null).
   const SAVE_FORMAT = 'bushido-plateau';
-  const SAVE_VERSION = 17;
+  const SAVE_VERSION = 18; // v18 : figurines en réserve (socle reserve)
 
   function saveGame() {
     if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -3615,6 +3800,7 @@
         vie: b.vie, vieMax: b.vieMax, ki: b.ki, kiMax: b.kiMax, act: b.act,
         elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
         srcIndex: b.srcIndex, equipements: b.equipements, ...(b.stats ? { stats: b.stats } : {}), ...(b.kami ? { kami: true } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
+        ...(b.reserve ? { reserve: true } : {}), // en réserve (v18) ; position recalculée au chargement
       })),
       decorsVerrouilles: decorLock.checked,
       decors: decors.map(d => ({
@@ -3696,10 +3882,12 @@
         stats: s.stats || null, // absent avant v17 (aucune caractéristique affichée)
         kami: s.kami === true,
         invoque: s.invoque === true, invIdx: Number.isInteger(s.invIdx) ? s.invIdx : null, // absent avant v16
+        reserve: s.reserve === true && s.elsewhere !== true, // absent avant v18 : sur la table
       });
       b.impassable = s.impassable !== false;
       if (s.elsewhere === true) setElsewhere(b, true); // en Flank (hors de la table)
     }
+    layoutReserve();
     // Déploiement (absent avant la version 4 : Baseline)
     deploySelect.value = ['baseline', 'cornerSquare', 'cornerEdge'].includes(data.deploiement)
       ? data.deploiement : 'baseline';
