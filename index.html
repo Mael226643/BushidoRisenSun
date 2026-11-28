@@ -102,6 +102,7 @@
   .mrow .koTag { color: #ff7a70; font-size: 11px; }
   .mrow .mtraits { color: #4fd1ff; font-size: 11px; }
   .mrow .mequip { color: #e0b96a; font-size: 11px; }
+  .mrow .mstatsline { color: #cfd2d6; font-size: 11px; }
   /* Cartes de bande (constructeur) : Events, communales, terrains */
   .bandcards h3 { margin-top: 12px; }
   .bandcards .bcrow { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
@@ -850,6 +851,7 @@
       arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null });
     // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
     base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
+    base.stats = opts.stats ? normStats(opts.stats) : null; // Mêlée / Tir / Ki généré / Ki Boost (affichage)
     // Figurine invoquée en partie (réserve « Invocations ») : hors limite de 15, invIdx = rang dans band.invocations
     base.invoque = opts.invoque === true;
     base.invIdx = Number.isInteger(opts.invIdx) ? opts.invIdx : null;
@@ -1754,6 +1756,19 @@
   const userBands = () => bandLibrary.filter(b => !b.exemple);
 
   // Nettoie une bande (fichier importé, sauvegarde, ancien format socles.js)
+  // Caractéristiques du constructeur (affichage seulement) : Mêlée, Tir, Ki généré, coûts de Ki Boost
+  function normStats(st) {
+    const b = st && typeof st.boosts === 'object' && st.boosts ? st.boosts : {};
+    return { melee: String(st.melee ?? ''), tir: String(st.tir ?? ''), kiStat: Number(st.kiStat) || 0,
+      boosts: Object.fromEntries(['melee', 'tir', 'mv', 'ki'].filter(k => b[k] !== undefined && String(b[k]).trim()).map(k => [k, String(b[k])])) };
+  }
+  const BOOST_NAMES = { melee: 'Mêlée', tir: 'Tir', mv: 'Mv', ki: 'Ki' };
+  function statsText(st) {
+    if (!st) return '';
+    const boosts = Object.entries(st.boosts || {}).map(([k, v]) => `${BOOST_NAMES[k]} ${v}`).join(', ');
+    return `Mêlée ${st.melee || '—'} · Tir ${st.tir || '—'} · Ki +${st.kiStat}/tour` + (boosts ? ` · Boost : ${boosts}` : '');
+  }
+
   function normalizeBand(src, id) {
     const raw = Array.isArray(src.modeles) ? src.modeles : Array.isArray(src.socles) ? src.socles : [];
     const num = (v, d) => (Number(v) > 0 ? Number(v) : d);
@@ -1771,6 +1786,7 @@
         ...(m.carte ? { carte: String(m.carte) } : {}),
         ...(m.vim === true ? { vim: true } : {}), // éligible VIM (constructeur)
         equipements: strs(m.equipements), // Enhancements / Equipment (constructeur) : affichés seulement
+        ...(m.stats ? { stats: normStats(m.stats) } : {}),
       })),
       // Constructeur de bande : informations sans effet en jeu, et terrains de bande posés sur la table
       faction: src.faction ? String(src.faction) : '',
@@ -1784,7 +1800,7 @@
       invocations: (Array.isArray(src.invocations) ? src.invocations : []).filter(m => BASE_SIZES[m.taille] !== undefined).map(m => ({
         nom: String(m.nom || '?'), carte: String(m.carte || ''), taille: Number(m.taille),
         deplacement: num0(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num0(m.ki, DEFAULT_KI),
-        traits: traitFlags(m.traits || {}), max: Math.max(1, Number(m.max) || 1) })),
+        traits: traitFlags(m.traits || {}), max: Math.max(1, Number(m.max) || 1), ...(m.stats ? { stats: normStats(m.stats) } : {}) })),
       terrains: (Array.isArray(src.terrains) ? src.terrains : []).map(t => ({
         ...normalizeDecor(t), // diametreMm (constructeur) ou diametre en pouces (bande déjà normalisée)
         auDeploiement: t.auDeploiement !== false, destructible: t.destructible === true })),
@@ -2220,6 +2236,7 @@
         + (b.elsewhere ? ' elsewhere' : '') }, [
         elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '']),
         traitsOf(b).length ? elh('div', { className: 'mtraits', textContent: traitsOf(b).join(' · ') }) : '',
+        b.stats ? elh('div', { className: 'mstatsline', textContent: statsText(b.stats) }) : '',
         b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),
           title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
         flInfo,
@@ -2389,6 +2406,7 @@
     if (!b.name) return; // pas de nom défini : pas d'info-bulle
     hovered = b;
     tooltip.textContent = b.name + traitsOf(b).map(t => ' — ' + t).join('')
+      + (b.stats ? ` — ${statsText(b.stats)}` : '')
       + (b.equipements.length ? ` — ⚙ ${b.equipements.join(', ')}` : '')
       + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}/${MAX_ACTIVATIONS}` + (b.vie === 0 ? ' — hors de combat' : '');
     tooltip.classList.add('visible');
@@ -2422,7 +2440,7 @@
       createBase(s.taille, x, y, {
         srcIndex: i, // rang dans la bande (choix Flank de la mise en place)
         color: alignColor(player), angle, name: s.nom, list: key,
-        move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements,
+        move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements, stats: s.stats,
       });
     });
     deployBandTerrains(band, player);
@@ -2487,7 +2505,7 @@
     const c = clampDecor(w.x, w.y);
     const b = createBase(inv.taille, c.x, c.y, {
       color: alignColor(key), angle: key === 'j2' ? 180 : 0, name: inv.nom, list: key === 'j1' ? 'liste1' : 'liste2',
-      move: inv.deplacement, ...traitFlags(inv.traits), vieMax: inv.vie, kiMax: inv.ki, invoque: true, invIdx: idx,
+      move: inv.deplacement, ...traitFlags(inv.traits), vieMax: inv.vie, kiMax: inv.ki, invoque: true, invIdx: idx, stats: inv.stats,
     });
     select(b);
     renderTracker();
@@ -3574,7 +3592,7 @@
         deplacement: b.move, ...traitFlags(b), impassable: b.impassable,
         vie: b.vie, vieMax: b.vieMax, ki: b.ki, kiMax: b.kiMax, act: b.act,
         elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
-        srcIndex: b.srcIndex, equipements: b.equipements, ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
+        srcIndex: b.srcIndex, equipements: b.equipements, ...(b.stats ? { stats: b.stats } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
       })),
       decorsVerrouilles: decorLock.checked,
       decors: decors.map(d => ({
@@ -3650,6 +3668,7 @@
         flankTurn: s.flankTurn ?? null, flankEdge: s.flankEdge ?? null, arriving: s.arriving === true,
         srcIndex: s.srcIndex ?? null,
         equipements: s.equipements, // absent avant v15
+        stats: s.stats || null, // absent avant v17 (aucune caractéristique affichée)
         invoque: s.invoque === true, invIdx: Number.isInteger(s.invIdx) ? s.invIdx : null, // absent avant v16
       });
       b.impassable = s.impassable !== false;

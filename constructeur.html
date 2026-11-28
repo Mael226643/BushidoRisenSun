@@ -286,6 +286,8 @@
   const reserveItems = () => state.items.filter(it => it.reserve);
   const itemsOf = (...genres) => mainItems().filter(it => genres.includes(genreOf(it)));
   const isRonin = c => c.faction === 'Ronin';
+  // Caractéristiques affichées en jeu : Mêlée, Tir, Ki généré, coûts de Ki Boost
+  const statsOf = f => ({ melee: f.melee || '', tir: f.tir || '', kiStat: f.kiStat ?? 0, boosts: { ...(f.boosts || {}) } });
   // VIM (scénarios) : figurine Unique, ni Insignificant, ni Animal, ni Abomination
   const vimOk = (c, f) => c.genre === 'profil' && !!c.unique
     && !(c.types || []).some(t => t === 'Animal' || t === 'Abomination')
@@ -1134,6 +1136,7 @@
       theme: state.theme && card(state.theme) ? card(state.theme).nom : '',
       modeles: models.map(m => ({
         nom: m.nom, taille: m.taille, deplacement: m.f.deplacement, vie: m.f.vie, ki: m.f.ki, vim: vimOk(m.c, m.f),
+        stats: statsOf(m.f),
         traits: { ...(m.f.traits || {}) }, carte: m.c.nom, equipements: equips(m.key),
       })),
       evenements: itemsOf('evenement', 'autre').map(it => ({ nom: card(it.id).nom, cout: card(it.id).cout, texte: card(it.id).texte || '' })),
@@ -1190,7 +1193,7 @@
       }
       for (const [nom, { f, n }] of groups) {
         out.push({ nom: c.figurines.length === 1 ? c.nom : nom, carte: c.nom, taille: f.tailles[0], deplacement: f.deplacement,
-          vie: f.vie, ki: f.ki, traits: { ...(f.traits || {}) }, max: n });
+          vie: f.vie, ki: f.ki, traits: { ...(f.traits || {}) }, max: n, stats: statsOf(f) });
       }
     }
     return out;
