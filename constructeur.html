@@ -205,6 +205,7 @@
     <h3>Events</h3><div id="bandEvents"></div>
     <h3>Terrains de bande</h3><div id="bandTerrains"></div>
     <h3>Cartes communales</h3><div id="bandCommunal"></div>
+    <h3>Invocations</h3><div class="note">Figurines que la bande peut invoquer en partie (non comptées) : détectées dans le texte des cartes (« Summon … ») ou ajoutées depuis l'onglet Invocations.</div><div id="bandSummons"></div>
     <div id="reserveBox" hidden><h3>Réserve (sideboard)</h3><div class="note" id="reserveTotal"></div><div id="bandReserve"></div></div>
   </section>
 </main>
@@ -234,9 +235,10 @@
     { id: 'evenement', label: 'Events', genres: ['evenement', 'autre'] },
     { id: 'terrain', label: 'Terrains', genres: ['terrain'] },
     { id: 'communale', label: 'Communales', genres: ['communale'] },
+    { id: 'invocation', label: 'Invocations', genres: ['invocation'] },
   ];
   const GENRE_LABEL = { amelioration: 'Enhancement', equipement: 'Equipment', evenement: 'Event', autre: 'Autre',
-    terrain: 'Terrain', communale: 'Communale', theme: 'Thème', profil: 'Profil' };
+    terrain: 'Terrain', communale: 'Communale', theme: 'Thème', profil: 'Profil', invocation: 'Invocation' };
   const TRAIT_LABELS = { cloudwalk: 'Cloudwalk', intangible: 'Intangible', evasive: 'Evasive', agile: 'Agile',
     splitAttack: 'Split Attack', aware: 'Aware', flank: 'Flank' };
 
@@ -698,6 +700,7 @@
     for (const it of mainItems()) {
       const c = card(it.id);
       if (!c) { w.push(`Carte inconnue (${it.id}) : données mises à jour ?`); continue; }
+      if (c.genre === 'invocation') continue; // figurines invoquées : pas recrutées
       if (!allowed(it.id)) w.push(`${c.nom} n'est pas recrutable par ${faction().nom}${isRonin(c) ? ' (Ronin non autorisé)' : ''}.`);
       if (c.genre === 'profil' && !it.slots.some(Boolean)) w.push(`${c.nom} : aucune figurine choisie.`);
       if (c.genre === 'profil') for (const pb of linkProblems(c)) w.push(`${c.nom} : ${pb}.`);
@@ -1052,6 +1055,7 @@
           'poser sur la table au déploiement (sinon : bouton « Poser » en partie)')));
     }
     simpleList($('bandCommunal'), itemsOf('communale'));
+    renderSummons();
     renderReserve();
   }
 
@@ -1134,12 +1138,74 @@
       })),
       evenements: itemsOf('evenement', 'autre').map(it => ({ nom: card(it.id).nom, cout: card(it.id).cout, texte: card(it.id).texte || '' })),
       communales: itemsOf('communale').map(it => card(it.id).nom),
+      invocations: summonExport(),
       terrains: itemsOf('terrain').map(terrainOf),
       reserve: reserveItems().map(it => ({ nom: card(it.id).nom, genre: card(it.id).genre, cout: itemCost(it) })),
       constructeur: { version: 1, appId: state.appId, reserveLimite: Number(state.reserveLimite) || 0, hiredSwords: !!state.hiredSwords,
         faction: state.faction, limite: Number(state.limite), theme: state.theme,
         items: state.items.map(({ uid, ...rest }) => ({ uid, ...rest })) },
     };
+  }
+
+  // ---- Invocations -----------------------------------------------------------------------------
+  // Phrases « Summon … » des cartes de la bande (profils, Ki Feats, Enhancements, Events, terrains)
+  function summonSentences() {
+    const out = [];
+    for (const it of mainItems()) {
+      const c = card(it.id);
+      if (!c || c.genre === 'invocation') continue;
+      const texts = [c.texte || '', ...(c.kiFeats || []).map(k => k.texte || ''), ...(c.effets || []).map(e => e.texte),
+        ...(c.figurines || []).flatMap(f => [...(f.kiFeats || []).map(k => k.texte || ''), ...(f.effets || []).map(e => e.texte)])];
+      for (const t of texts) for (const sen of String(t).split(/(?<=[.!])\s+|\n/)) if (/summon/i.test(sen)) out.push(norm(sen));
+    }
+    return out;
+  }
+  const baseName = n => String(n).replace(/\s+([A-Z]|\d+)$/, '');
+  // Cartes invocables : détectées (invocation ou profil de la faction cité dans une phrase « Summon ») + ajout manuel
+  function summonables() {
+    const sens = summonSentences();
+    const pool = [...faction().cartes, ...(faction().conditionnelles || [])].map(card).filter(c => c && (c.genre === 'invocation' || c.genre === 'profil'));
+    const auto = sens.length ? pool.filter(c => {
+      const names = [...new Set([c.nom, ...c.figurines.map(f => baseName(f.nom))].map(norm))].filter(n => n.length > 3);
+      return names.some(n => sens.some(sen => sen.includes(n) || (n.endsWith('s') && sen.includes(n.slice(0, -1)))));
+    }) : [];
+    const manual = itemsOf('invocation').map(it => card(it.id));
+    const out = [];
+    // Une seule fois par nom (une même figurine existe parfois en carte de référence et en profil)
+    for (const c of [...manual, ...auto]) {
+      if (out.some(o => o.c === c || norm(o.c.nom) === norm(c.nom))) continue;
+      out.push({ c, auto: auto.includes(c) && !manual.includes(c), it: itemsOf('invocation').find(it => it.id === c.id) });
+    }
+    return out;
+  }
+  // Export : une entrée par figurine distincte, max = nombre de figurines identiques sur la carte
+  function summonExport() {
+    const out = [];
+    for (const { c } of summonables()) {
+      const groups = new Map();
+      for (const f of c.figurines) {
+        const k = baseName(f.nom);
+        if (!groups.has(k)) groups.set(k, { f, n: 0 });
+        groups.get(k).n++;
+      }
+      for (const [nom, { f, n }] of groups) {
+        out.push({ nom: c.figurines.length === 1 ? c.nom : nom, carte: c.nom, taille: f.tailles[0], deplacement: f.deplacement,
+          vie: f.vie, ki: f.ki, traits: { ...(f.traits || {}) }, max: n });
+      }
+    }
+    return out;
+  }
+  function renderSummons() {
+    const box = $('bandSummons');
+    box.textContent = '';
+    const list = summonables();
+    if (!list.length) box.append(h('div', { class: 'empty', text: 'Aucune.' }));
+    for (const { c, auto, it } of list) {
+      box.append(h('div', { class: 'bitem' }, h('div', { class: 'bhead' },
+        h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: auto ? 'auto' : 'ajoutée' }),
+          h('span', { class: 'note', text: ` ${c.figurines.length} fig. · ${c.figurines[0].tailles[0]} mm · Mv ${c.figurines[0].deplacement} · PV ${c.figurines[0].vie}` })),
+        it ? h('button', { class: 'small', title: 'Retirer', onclick: () => removeItem(it.uid) }, '✕') : null)));
+    }
   }
 
   // ---- Partage par lien : constructeur.html#b=<données> ----------------------------------------

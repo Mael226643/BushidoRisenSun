@@ -503,6 +503,7 @@
       <li><b>⚙ Constructeur de bande</b> (lien de l'étape Bandes, nouvel onglet) : construire une bande à partir des vraies cartes (faction, Ronin, riz, Enhancements, Equipment, Events, terrains), puis <b>Exporter</b> et <b>📂 Importer</b> ici, ou directement <b>➜ Envoyer à l'application</b> (même navigateur : la bande apparaît aussitôt dans les listes, et une bande déjà envoyée est mise à jour)</li>
       <li><b>Terrains de bande</b> : posés devant la zone de déploiement du joueur avec ses figurines (liseré à sa couleur) ; ils restent <b>déplaçables et orientables à tout moment</b>, sans règles de pose (le texte de la carte fait foi). En partie, <b>Poser</b> / <b>Retirer</b> dans la fiche du joueur</li>
       <li>Enhancements, Equipment et Events sont affichés pour information, sans effet dans l'application</li>
+      <li><b>Invocations</b> (fiche du joueur, en partie) : figurines que la bande peut invoquer (détectées par le constructeur) ; <b>Poser</b> la pose au centre de la vue (compteur posées / maximum), <b>✕ Retirer</b> dans la liste des modèles ; elles ne comptent pas dans la limite de 15</li>
     </ul>
     <h3>Mise en place (panneau de gauche)</h3>
     <ul>
@@ -848,6 +849,9 @@
       arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null });
     // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
     base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
+    // Figurine invoquée en partie (réserve « Invocations ») : hors limite de 15, invIdx = rang dans band.invocations
+    base.invoque = opts.invoque === true;
+    base.invIdx = Number.isInteger(opts.invIdx) ? opts.invIdx : null;
 
     const g = el('g', { class: 'base' }, baseLayer);
     el('circle', { class: 'body', r, fill: color, 'fill-opacity': 0.85 }, g);
@@ -1775,6 +1779,11 @@
       evenements: (Array.isArray(src.evenements) ? src.evenements : [])
         .map(e => ({ nom: String(e.nom || '?'), cout: e.cout ?? null, texte: String(e.texte || '') })),
       communales: strs(src.communales),
+      // Figurines invocables (constructeur) : posées en partie depuis la fiche du joueur
+      invocations: (Array.isArray(src.invocations) ? src.invocations : []).filter(m => BASE_SIZES[m.taille] !== undefined).map(m => ({
+        nom: String(m.nom || '?'), carte: String(m.carte || ''), taille: Number(m.taille),
+        deplacement: num0(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num0(m.ki, DEFAULT_KI),
+        traits: traitFlags(m.traits || {}), max: Math.max(1, Number(m.max) || 1) })),
       terrains: (Array.isArray(src.terrains) ? src.terrains : []).map(t => ({
         ...normalizeDecor(t), // diametreMm (constructeur) ou diametre en pouces (bande déjà normalisée)
         auDeploiement: t.auDeploiement !== false, destructible: t.destructible === true })),
@@ -2159,8 +2168,9 @@
   function modelList(key) {
     const listKey = key === 'j1' ? 'liste1' : 'liste2';
     const mine = bases.filter(b => b.list === listKey);
+    const recruited = mine.filter(b => !b.invoque).length;
     const box = elh('div', { className: 'models' }, [
-      elh('h3', { textContent: `Modèles (${mine.length}/${MAX_MODELS_PER_LIST})` }),
+      elh('h3', { textContent: `Modèles (${recruited}/${MAX_MODELS_PER_LIST})` + (recruited < mine.length ? ` + ${mine.length - recruited} invoqué(s)` : '') }),
       elh('button', { className: 'actReset', textContent: `↺ Activations à ${MAX_ACTIVATIONS}`,
         title: 'Remettre toutes les figurines de ce joueur à 2 activations',
         onclick: e => { e.currentTarget.blur(); resetActivations(listKey); } })]);
@@ -2182,6 +2192,10 @@
         tag = elh('span', { className: 'flTag', textContent: 'arrivée par Flank' });
         action = elh('button', { className: 'flBtn', textContent: '✔ Arrivée', title: 'Terminer l\'arrivée (la figurine reste où elle est)',
           onclick: e => { e.currentTarget.blur(); finishFlankArrival(b); } });
+      } else if (b.invoque) {
+        tag = elh('span', { className: b.vie === 0 ? 'koTag' : 'flTag', textContent: b.vie === 0 ? 'invoqué · hors de combat' : 'invoqué' });
+        action = elh('button', { className: 'flBtn', textContent: '✕ Retirer', title: 'Retirer la figurine invoquée de la table',
+          onclick: e => { e.currentTarget.blur(); if (netLocked()) return; if (pending) { flashConfirm(); return; } removeBase(b); renderTracker(); renderMeasure(); } });
       } else {
         if (b.vie === 0) tag = elh('span', { className: 'koTag', textContent: 'hors de combat' });
         action = elh('button', { className: 'flBtn', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
@@ -2235,6 +2249,18 @@
             onclick: e => { e.currentTarget.blur(); placeBandTerrain(key, i); } });
         box.append(elh('div', { className: 'bcrow', title: `${t.nom} ${decorTraits(t)} — ${decorDims(t)}${t.texte ? '\n' + t.texte : ''}` },
           [elh('span', { className: 'bcname', textContent: t.nom }), btn]));
+      });
+    }
+    if (band.invocations.length) {
+      const listKey = key === 'j1' ? 'liste1' : 'liste2';
+      box.append(elh('h3', { textContent: 'Invocations' }));
+      band.invocations.forEach((inv, i) => {
+        const n = bases.filter(b => b.list === listKey && b.invoque && b.invIdx === i).length;
+        box.append(elh('div', { className: 'bcrow', title: `${inv.nom} (${inv.carte}) — socle ${inv.taille} mm · Mv ${inv.deplacement} · PV ${inv.vie} · Ki ${inv.ki}` }, [
+          elh('span', { className: 'bcname', textContent: inv.nom }),
+          elh('span', { className: 'bccost', textContent: `${n}/${inv.max}` }),
+          elh('button', { textContent: 'Poser', disabled: n >= inv.max, title: 'Invoquer : poser la figurine au centre de la vue',
+            onclick: e => { e.currentTarget.blur(); summonBase(key, i); } })]));
       });
     }
     if (band.evenements.length) {
@@ -2438,6 +2464,23 @@
 
   const bandDecors = key => decors.filter(d => d.bande && (!key || d.owner === key));
   function removeBandTerrains() { for (const d of bandDecors()) removeDecor(d); }
+
+  // Invocation : la figurine est posée au centre de la vue (2 activations, PV pleins), à déplacer ensuite
+  function summonBase(key, idx) {
+    const inv = (bandOf(key)?.invocations || [])[idx];
+    if (!inv || netLocked()) return;
+    if (pending) { flashConfirm(); return; }
+    const r = svg.getBoundingClientRect();
+    const w = toWorld({ x: r.width / 2, y: r.height / 2 });
+    const c = clampDecor(w.x, w.y);
+    const b = createBase(inv.taille, c.x, c.y, {
+      color: alignColor(key), angle: key === 'j2' ? 180 : 0, name: inv.nom, list: key === 'j1' ? 'liste1' : 'liste2',
+      move: inv.deplacement, ...traitFlags(inv.traits), vieMax: inv.vie, kiMax: inv.ki, invoque: true, invIdx: idx,
+    });
+    select(b);
+    renderTracker();
+    renderMeasure();
+  }
 
   // « Poser » (fiche du joueur, en partie) : au centre de la vue
   function placeBandTerrain(key, idx) {
@@ -3491,7 +3534,7 @@
   // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
   // toutes lisibles (absents = false / null).
   const SAVE_FORMAT = 'bushido-plateau';
-  const SAVE_VERSION = 15;
+  const SAVE_VERSION = 16;
 
   function saveGame() {
     if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -3518,7 +3561,7 @@
         deplacement: b.move, ...traitFlags(b), impassable: b.impassable,
         vie: b.vie, vieMax: b.vieMax, ki: b.ki, kiMax: b.kiMax, act: b.act,
         elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
-        srcIndex: b.srcIndex, equipements: b.equipements,
+        srcIndex: b.srcIndex, equipements: b.equipements, ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
       })),
       decorsVerrouilles: decorLock.checked,
       decors: decors.map(d => ({
@@ -3573,9 +3616,11 @@
     const perList = {};
     for (const s of data.socles) {
       if (BASE_SIZES[s.taille] === undefined) continue;
-      // 15 modèles maximum par liste
-      perList[s.liste] = (perList[s.liste] || 0) + 1;
-      if (perList[s.liste] > MAX_MODELS_PER_LIST) continue;
+      // 15 modèles maximum par liste (les figurines invoquées ne comptent pas)
+      if (s.invoque !== true) {
+        perList[s.liste] = (perList[s.liste] || 0) + 1;
+        if (perList[s.liste] > MAX_MODELS_PER_LIST) continue;
+      }
       const b = createBase(s.taille, Number(s.x), Number(s.y), {
         color: s.couleur, angle: Number(s.angle) || 0, name: s.nom || '', list: s.liste || null,
         move: Number(s.deplacement) || 0, ...traitFlags(s),
@@ -3589,6 +3634,7 @@
         flankTurn: s.flankTurn ?? null, flankEdge: s.flankEdge ?? null, arriving: s.arriving === true,
         srcIndex: s.srcIndex ?? null,
         equipements: s.equipements, // absent avant v15
+        invoque: s.invoque === true, invIdx: Number.isInteger(s.invIdx) ? s.invIdx : null, // absent avant v16
       });
       b.impassable = s.impassable !== false;
       if (s.elsewhere === true) setElsewhere(b, true); // en Flank (hors de la table)
