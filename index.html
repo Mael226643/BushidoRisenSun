@@ -506,6 +506,7 @@
       <li><b>Terrains de bande</b> : posés devant la zone de déploiement du joueur avec ses figurines (liseré à sa couleur) ; ils restent <b>déplaçables et orientables à tout moment</b>, sans règles de pose (le texte de la carte fait foi). En partie, <b>Poser</b> / <b>Retirer</b> dans la fiche du joueur</li>
       <li>Enhancements, Equipment et Events sont affichés pour information, sans effet dans l'application ; chaque Event a une case <b>joué</b> (barré une fois coché, enregistré avec la partie)</li>
       <li><b>Invocations</b> (fiche du joueur, en partie) : figurines que la bande peut invoquer (détectées par le constructeur) ; <b>Poser</b> la pose au centre de la vue (compteur posées / maximum), <b>✕ Retirer</b> dans la liste des modèles ; elles ne comptent pas dans la limite de 15</li>
+      <li><b>Kami</b> (trait Kami, bandes du constructeur) : le Ki sert de points de vie — un seul compteur « Ki = PV », la figurine entre en jeu avec son Ki maximum et est hors de combat à 0 ; les <b>cartes communales</b> ont un compteur de Ki commun</li>
     </ul>
     <h3>Mise en place (panneau de gauche)</h3>
     <ul>
@@ -852,6 +853,9 @@
     // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
     base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
     base.stats = opts.stats ? normStats(opts.stats) : null; // Mêlée / Tir / Ki généré / Ki Boost (affichage)
+    // Trait Kami : le Ki tient lieu de points de vie (un seul compteur « Ki = PV », hors de combat à 0)
+    base.kami = opts.kami === true && base.kiMax > 0;
+    if (base.kami) { base.vieMax = base.kiMax; base.vie = base.ki; }
     // Figurine invoquée en partie (réserve « Invocations ») : hors limite de 15, invIdx = rang dans band.invocations
     base.invoque = opts.invoque === true;
     base.invIdx = Number.isInteger(opts.invIdx) ? opts.invIdx : null;
@@ -1336,6 +1340,7 @@
     if (netLocked()) return; // partie en ligne : pas la main
     const max = stat === 'vie' ? b.vieMax : stat === 'ki' ? b.kiMax : MAX_ACTIVATIONS;
     b[stat] = Math.max(0, Math.min(max, b[stat] + delta));
+    if (b.kami && stat === 'ki') b.vie = b.ki; // Kami : le Ki sert de PV
     b.g.classList.toggle('ko', b.vie === 0);
     scheduleNames(); // nom grisé à 0 PV
     drawActivations(b);
@@ -1787,6 +1792,7 @@
         ...(m.vim === true ? { vim: true } : {}), // éligible VIM (constructeur)
         equipements: strs(m.equipements), // Enhancements / Equipment (constructeur) : affichés seulement
         ...(m.stats ? { stats: normStats(m.stats) } : {}),
+        ...(m.kami === true ? { kami: true } : {}), // trait Kami : Ki = PV
       })),
       // Constructeur de bande : informations sans effet en jeu, et terrains de bande posés sur la table
       faction: src.faction ? String(src.faction) : '',
@@ -1800,7 +1806,8 @@
       invocations: (Array.isArray(src.invocations) ? src.invocations : []).filter(m => BASE_SIZES[m.taille] !== undefined).map(m => ({
         nom: String(m.nom || '?'), carte: String(m.carte || ''), taille: Number(m.taille),
         deplacement: num0(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num0(m.ki, DEFAULT_KI),
-        traits: traitFlags(m.traits || {}), max: Math.max(1, Number(m.max) || 1), ...(m.stats ? { stats: normStats(m.stats) } : {}) })),
+        traits: traitFlags(m.traits || {}), max: Math.max(1, Number(m.max) || 1), ...(m.stats ? { stats: normStats(m.stats) } : {}),
+        ...(m.kami === true ? { kami: true } : {}) })),
       terrains: (Array.isArray(src.terrains) ? src.terrains : []).map(t => ({
         ...normalizeDecor(t), // diametreMm (constructeur) ou diametre en pouces (bande déjà normalisée)
         auDeploiement: t.auDeploiement !== false, destructible: t.destructible === true })),
@@ -2240,7 +2247,8 @@
         b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),
           title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
         flInfo,
-        elh('div', { className: 'mstats' }, [stat('PV', 'vie', b.vieMax), stat('Ki', 'ki', b.kiMax), actStat]),
+        elh('div', { className: 'mstats' }, b.kami ? [stat('Ki = PV', 'ki', b.kiMax), actStat]
+          : [stat('PV', 'vie', b.vieMax), stat('Ki', 'ki', b.kiMax), actStat]),
       ]);
       box.append(row);
     }
@@ -2249,6 +2257,8 @@
 
   // Events joués (rang dans band.evenements), par joueur : état de partie (sauvegardé)
   let eventsPlayed = { j1: [], j2: [] };
+  // Ki de la réserve commune des cartes communales, par joueur : { j1: { nomCarte: n }, j2: … }
+  let kiCommun = { j1: {}, j2: {} };
 
   // Cartes du constructeur sous la liste des modèles : thème, Events, communales (pour information)
   // et terrains de bande (Poser / Retirer)
@@ -2301,7 +2311,16 @@
     }
     if (band.communales.length) {
       box.append(elh('h3', { textContent: 'Cartes communales' }));
-      for (const n of band.communales) box.append(elh('div', { className: 'bcrow' }, [elh('span', { className: 'bcname', textContent: n })]));
+      for (const n of band.communales) {
+        // Réserve de Ki commune de la carte (Ki des modèles de la communauté)
+        const v = (kiCommun[key] || {})[n] || 0;
+        const set = d => { if (netLocked()) return; kiCommun[key] = { ...(kiCommun[key] || {}), [n]: Math.max(0, v + d) }; renderTracker(); };
+        box.append(elh('div', { className: 'bcrow', title: 'Ki de la réserve commune de la carte' }, [
+          elh('span', { className: 'bcname', textContent: n }),
+          elh('button', { textContent: '−', disabled: v <= 0, onclick: () => set(-1) }),
+          elh('span', { className: 'bccost', textContent: `Ki ${v}` }),
+          elh('button', { textContent: '+', onclick: () => set(1) })]));
+      }
     }
     return box;
   }
@@ -2441,6 +2460,7 @@
         srcIndex: i, // rang dans la bande (choix Flank de la mise en place)
         color: alignColor(player), angle, name: s.nom, list: key,
         move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements, stats: s.stats,
+        kami: s.kami === true, ...(s.kami ? { ki: s.ki } : {}),
       });
     });
     deployBandTerrains(band, player);
@@ -2506,6 +2526,7 @@
     const b = createBase(inv.taille, c.x, c.y, {
       color: alignColor(key), angle: key === 'j2' ? 180 : 0, name: inv.nom, list: key === 'j1' ? 'liste1' : 'liste2',
       move: inv.deplacement, ...traitFlags(inv.traits), vieMax: inv.vie, kiMax: inv.ki, invoque: true, invIdx: idx, stats: inv.stats,
+      kami: inv.kami === true, ...(inv.kami ? { ki: inv.ki } : {}),
     });
     select(b);
     renderTracker();
@@ -3582,6 +3603,7 @@
       main: net.hand, // joueur qui a la main (partie en ligne)
       des: { j1: dice.j1, j2: dice.j2 }, // pools et résultats du simulateur de dés
       evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
+      kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
       moveType: moveTypeSelect.value, placeDist: placeDistSelect.value, moveDist: moveDistSelect.value,
       deploiement: deploySelect.value,
       etape: phase,
@@ -3592,7 +3614,7 @@
         deplacement: b.move, ...traitFlags(b), impassable: b.impassable,
         vie: b.vie, vieMax: b.vieMax, ki: b.ki, kiMax: b.kiMax, act: b.act,
         elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
-        srcIndex: b.srcIndex, equipements: b.equipements, ...(b.stats ? { stats: b.stats } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
+        srcIndex: b.srcIndex, equipements: b.equipements, ...(b.stats ? { stats: b.stats } : {}), ...(b.kami ? { kami: true } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
       })),
       decorsVerrouilles: decorLock.checked,
       decors: decors.map(d => ({
@@ -3614,6 +3636,7 @@
   function clearBoard() {
     if (pending) cancelMove();
     eventsPlayed = { j1: [], j2: [] }; // nouvelle partie / chargement
+    kiCommun = { j1: {}, j2: {} };
     lastMove = null;
     ruler = null;
     select(null);
@@ -3645,6 +3668,8 @@
     if (data.des) for (const k of ['j1', 'j2']) if (data.des[k]) dice[k] = data.des[k];
     const ej = data.evenementsJoues || {}; // absent avant v17
     eventsPlayed = { j1: Array.isArray(ej.j1) ? ej.j1.map(Number) : [], j2: Array.isArray(ej.j2) ? ej.j2.map(Number) : [] };
+    const kc = data.kiCommun || {};
+    kiCommun = { j1: { ...(kc.j1 || {}) }, j2: { ...(kc.j2 || {}) } };
     if (remote && (data.main === 'j1' || data.main === 'j2')) net.hand = data.main;
     restoreBands(data.bandes);
     const perList = {};
@@ -3669,6 +3694,7 @@
         srcIndex: s.srcIndex ?? null,
         equipements: s.equipements, // absent avant v15
         stats: s.stats || null, // absent avant v17 (aucune caractéristique affichée)
+        kami: s.kami === true,
         invoque: s.invoque === true, invIdx: Number.isInteger(s.invIdx) ? s.invIdx : null, // absent avant v16
       });
       b.impassable = s.impassable !== false;
@@ -3990,6 +4016,7 @@
   // Une bande choisie / modifiée : les choix Flank liés à l'ancienne liste ne valent plus
   function bandChanged() {
     eventsPlayed = { j1: [], j2: [] };
+    kiCommun = { j1: {}, j2: {} };
     redeployAll();
     renderBandSection();
   }
