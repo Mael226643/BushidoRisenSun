@@ -139,7 +139,7 @@
 
   <section class="col" id="catalog">
     <div class="tabs" id="tabs"></div>
-    <div class="search"><input type="search" id="search" placeholder="Rechercher : nom, type, trait, texte…"><label class="note"><input type="checkbox" id="showRonin" checked> Ronin</label></div>
+    <div class="search"><input type="search" id="search" placeholder="Rechercher : nom, type, trait, texte…"><label class="note"><input type="checkbox" id="showRonin" checked> Ronin</label><label class="note" title="Afficher aussi les profils que le thème choisi ne permet pas"><input type="checkbox" id="showOutTheme"> hors thème</label></div>
     <div class="count" id="catCount"></div>
     <div id="catList"></div>
   </section>
@@ -208,7 +208,11 @@
 
   const card = id => CARDS[id];
   const faction = () => DATA.factions.find(f => f.id === state.faction) || { cartes: [], nom: '?' };
-  const allowed = id => faction().cartes.includes(id);
+  // Cartes de la faction ; les cartes « conditionnelles » (masquées par défaut dans les données, ex.
+  // Hiroto avec le thème Brotherhood) sont autorisées quand le thème choisi les permet
+  const conditional = id => (faction().conditionnelles || []).includes(id);
+  const allowed = id => faction().cartes.includes(id)
+    || (conditional(id) && !!themeRules() && cardPermitted(card(id)) === true);
   const genreOf = it => (card(it.id) || {}).genre;
   const itemsOf = (...genres) => state.items.filter(it => genres.includes(genreOf(it)));
   const isRonin = c => c.faction === 'Ronin';
@@ -219,7 +223,22 @@
     const c = card(it.id);
     if (!c) return 0;
     if (c.genre !== 'profil') return Number(c.cout) || 0;
-    return (Number(c.cout) || 0) + c.figurines.reduce((s, f, i) => s + (it.slots[i] ? Number(f.cout) || 0 : 0), 0);
+    return (Number(c.cout) || 0) + c.figurines.reduce((s, f, i) => s + (it.slots[i] ? Number(f.cout) || 0 : 0), 0)
+      - themeDiscount(it);
+  }
+  // Réduction du thème (« X models cost -1 Rice ») : -1 par figurine concernée, sans descendre sous 1
+  function themeDiscount(it) {
+    const rules = themeRules();
+    const c = card(it.id);
+    if (!rules || !rules.reductions.length || !c || c.genre !== 'profil') return 0;
+    let d = 0;
+    c.figurines.forEach((f, i) => {
+      if (!it.slots[i]) return;
+      const m = { c, f, nom: c.figurines.length > 1 ? f.nom : c.nom };
+      const price = c.figurines.length > 1 ? Number(f.cout) || 0 : Number(c.cout) || 0;
+      if (price > 1 && rules.reductions.some(x => termTrue(x, m) === true)) d += 1;
+    });
+    return d;
   }
   function totalCost() {
     let t = state.items.reduce((s, it) => s + itemCost(it), 0);
@@ -377,6 +396,70 @@
     return out;
   }
 
+  // ---- Thème : Permitted / Exclusion, réductions de coût, recrutements obligatoires -----------
+  const themeCache = new Map();
+  function themeRules() {
+    const th = state.theme && card(state.theme);
+    if (!th) return null;
+    if (themeCache.has(th.id)) return themeCache.get(th.id);
+    const txt = String(th.texte || '');
+    const list = kw => {
+      const m = txt.match(new RegExp(`\\b${kw}\\b\\s*:?\\s*[\\[\\(]([^\\]\\)]*)[\\]\\)]`, 'i'));
+      return m ? m[1].split(',').map(x => x.trim()).filter(Boolean) : null;
+    };
+    const reductions = [];
+    for (const line of txt.split('\n')) {
+      const m = line.match(/^\s*-?\s*(?:all\s+)?(.+?)\s+(?:recruited into (?:this|the) warband\s+)?cost\s*(?:-\s*1|1 fewer)\s*(?:rice|rc)\b/i);
+      if (m && !/event|haiatake/i.test(m[1])) reductions.push(m[1].replace(/\b(models?|recruited into (this|the) warband)\b/gi, '').trim());
+    }
+    const must = [...txt.matchAll(/must recruit (?:an? )?([^.\n]+)/gi)].map(m => m[1].replace(/\s+into the warband/i, '').trim());
+    const rules = { nom: th.nom, ronin: isRonin(th), permitted: list('Permitted'), exclusion: list('Exclu(?:sion|ded)') || [], reductions, must };
+    themeCache.set(th.id, rules);
+    return rules;
+  }
+  // Terme de thème pour une figurine : « Ronin X » (Ronin seulement), « Jung models » (faction), pluriels
+  function themeTerm(term, m) {
+    let t = norm(term).replace(/^any\s+/, '').replace(/^up to \d+\s+/, '');
+    const ronin = /^ronin\b/.test(t);
+    if (ronin) t = t.replace(/^ronin\s*/, '');
+    if (ronin && !isRonin(m.c)) return false;
+    const core = t.replace(/\b(models?|profiles?)\b/g, '').trim();
+    if (!core) return ronin ? isRonin(m.c) : null;
+    const fac = norm(faction().nom);
+    if (fac.includes(core) || core.split(' ').every(w => fac.includes(w))) return !isRonin(m.c);
+    if (/\d\+|boost|without|other|than|more than/.test(core)) {
+      const w = core.match(/^(.*?)\s+with(?:out)?\b/);
+      return w ? (termTrue(w[1], m) === false ? false : null) : null;
+    }
+    for (const v of [core, core.replace(/men$/, 'man'), core.replace(/ies$/, 'y'), core.replace(/s$/, '')]) {
+      const r = termTrue(v, m);
+      if (r === true) return true;
+    }
+    return termTrue(core.replace(/s$/, ''), m);
+  }
+  // Figurine m permise par le thème ? true / false / null (non interprétable : pas d'avertissement)
+  function themePermits(m) {
+    const rules = themeRules();
+    if (!rules) return true;
+    for (const t of rules.exclusion) if (themeTerm(t, m) === true) return false;
+    if (!rules.permitted) return isRonin(m.c) ? rules.ronin : true;
+    let unknown = false;
+    for (const t of rules.permitted) {
+      const r = themeTerm(t, m);
+      // Thème de faction : un Ronin n'est permis que par un terme « Ronin … »
+      if (r === true && isRonin(m.c) && !rules.ronin && !/\bronin\b/i.test(t)) continue;
+      if (r === true) return true;
+      if (r === null) unknown = true;
+    }
+    return unknown ? null : false;
+  }
+  // Carte de profil permise (au moins une figurine) ?
+  function cardPermitted(c) {
+    if (!themeRules() || c.genre !== 'profil') return true;
+    const vals = c.figurines.map(f => themePermits({ c, f, nom: c.figurines.length > 1 ? f.nom : c.nom }));
+    return vals.includes(true) ? true : vals.includes(null) ? null : false;
+  }
+
   // ---- Avertissements (règles de base) -------------------------------------------------
   function warnings() {
     const w = [];
@@ -415,6 +498,18 @@
       if (eq.length > 1) w.push(`${m.label} : ${eq.length} Equipment (1 au plus).`);
     }
     if (state.theme && !allowed(state.theme)) w.push(`Le thème ${card(state.theme).nom} n'est pas disponible pour ${faction().nom}.`);
+    const rules = themeRules();
+    if (rules) {
+      for (const it of itemsOf('profil')) {
+        const c = card(it.id);
+        if (cardPermitted(c) === false) w.push(`${c.nom} n'est pas permis par le thème ${rules.nom}.`);
+      }
+      for (const x of rules.must) {
+        const ok = /curse card/i.test(x) ? itemsOf('autre').length > 0
+          : models.some(m => termTrue(x, m) === true);
+        if (!ok) w.push(`Thème ${rules.nom} : doit recruter ${x}.`);
+      }
+    }
     return [...new Set(w)];
   }
 
@@ -542,7 +637,7 @@
   function renderCatalog() {
     const tabsBox = $('tabs');
     tabsBox.textContent = '';
-    const ids = faction().cartes;
+    const ids = [...faction().cartes, ...(faction().conditionnelles || []).filter(id => $('showOutTheme').checked || allowed(id))];
     for (const t of TABS) {
       const n = ids.filter(id => card(id) && t.genres.includes(card(id).genre)).length;
       tabsBox.append(h('button', { class: t.id === tab ? 'active' : '', onclick: () => { tab = t.id; renderCatalog(); } }, `${t.label} (${n})`));
@@ -550,7 +645,9 @@
     const genres = TABS.find(t => t.id === tab).genres;
     const q = $('search').value.trim().toLowerCase();
     const ronin = $('showRonin').checked;
-    const list = ids.map(card).filter(c => c && genres.includes(c.genre) && (ronin || !isRonin(c)) && matches(c, q))
+    const outTheme = $('showOutTheme').checked;
+    const list = ids.map(card).filter(c => c && genres.includes(c.genre) && (ronin || !isRonin(c)) && matches(c, q)
+      && (outTheme || cardPermitted(c) !== false))
       .sort((a, b) => (isRonin(a) - isRonin(b)) || a.nom.localeCompare(b.nom));
     $('catCount').textContent = `${list.length} carte(s) — ${faction().nom}${ronin ? ' + Ronin' : ''}`;
     const box = $('catList');
@@ -567,7 +664,8 @@
             c.unique ? h('span', { class: 'tag unique', text: 'Unique' }) : null,
             isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
             c.genre === 'equipement' || c.genre === 'amelioration' ? h('span', { class: 'tag', text: GENRE_LABEL[c.genre] }) : null,
-            c.genre === 'terrain' && c.enJeu ? h('span', { class: 'tag', text: 'posé en partie' }) : null),
+            c.genre === 'terrain' && c.enJeu ? h('span', { class: 'tag', text: 'posé en partie' }) : null,
+            cardPermitted(c) === false ? h('span', { class: 'tag ronin', text: 'hors thème' }) : null),
           h('span', { class: 'cost', text: costLabel(c) }),
           h('button', { class: 'small', disabled: full, title: full ? 'Déjà dans la bande' : 'Ajouter à la bande', onclick: () => addCard(c.id) }, full ? '✓' : '＋')),
         statsLine(c),
@@ -601,7 +699,8 @@
       const c = card(it.id);
       const box = h('div', { class: 'bitem' + (it.slots.some(Boolean) && allowed(it.id) ? '' : ' warn') },
         h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null),
-          h('span', { class: 'cost', text: itemCost(it) }), removeBtn(it.uid)));
+          h('span', { class: 'cost', text: itemCost(it), title: themeDiscount(it) ? `dont −${themeDiscount(it)} riz (thème)` : null },
+            themeDiscount(it) ? h('span', { class: 'note', text: ` (−${themeDiscount(it)} thème)` }) : null), removeBtn(it.uid)));
       c.figurines.forEach((f, i) => {
         const multi = c.figurines.length > 1;
         const sizeSel = f.tailles.length > 1
@@ -810,6 +909,7 @@
   $('theme').addEventListener('change', e => { state.theme = e.target.value; changed(); });
   $('search').addEventListener('input', renderCatalog);
   $('showRonin').addEventListener('change', renderCatalog);
+  $('showOutTheme').addEventListener('change', renderCatalog);
   $('btnNew').addEventListener('click', () => {
     if (state.items.length && !confirm('Vider la bande en cours ?')) return;
     const f = state.faction;
