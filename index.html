@@ -410,6 +410,7 @@
           <li><kbd>Clic gauche</kbd> maintenu sur un décor : le déplacer</li>
           <li><kbd>Clic droit</kbd> maintenu : le tourner (<kbd>Maj</kbd> : par 10°)</li>
           <li><kbd>Suppr</kbd> : retirer le décor sélectionné</li>
+          <li>Pool limité : <b>2 décors au maximum</b> de chaque type sur la table (compte entre parenthèses)</li>
           <li>Les décors sont à au moins <b>3"</b> les uns des autres</li>
           <li>Un décor <b>restreint</b> (Impassable, mur…) ne peut être ni dans une zone de scénario ou de déploiement, ni à moins de 3" d'un objectif : zones <b style="color:#ff3b30">hachurées en rouge</b></li>
           <li>Glissez le décor où vous voulez, même à travers une zone interdite : il est alors entouré de <b style="color:#ff3b30">rouge</b>, et au relâchement il se pose sur la place valide la plus proche (<b style="color:#46c86e">silhouette verte</b>)</li>
@@ -508,6 +509,7 @@
       <li><b>Impassable</b> : ne peut pas être traversé ni occupé par un socle</li>
       <li><b>Difficult</b> : chaque pouce parcouru dès que le socle touche le décor compte double (sauf Cloudwalk)</li>
       <li><b>Ideal</b> : le traverser en marche, course ou charge donne +2" (sauf Cloudwalk)</li>
+      <li>Pool limité : 2 décors au maximum de chaque type sur la table (objectifs et terrains de bande non comptés)</li>
       <li>Mise en place : un décor glissé peut traverser les zones interdites ; au relâchement il se pose sur la place valide la plus proche (silhouette verte), ou revient à son point de départ s'il n'y en a aucune</li>
     </ul>
     <h3>Mesurer</h3>
@@ -1394,6 +1396,7 @@
   let decorDrag = null;   // { d, pointerId, offX, offY }
   let decorRot = null;    // { d, pointerId, startAngle, startPointer }
 
+  const DECOR_MAX_DEFAULT = 2; // pool limité : décors du même type au maximum sur la table
   // Décor du catalogue → objet normalisé (dimensions en pouces)
   function normalizeDecor(src) {
     const forme = src.forme === 'rond' ? 'rond' : 'rect';
@@ -1412,11 +1415,32 @@
       // restreint : une figurine ne peut pas y finir son mouvement (mur, Void Rift…) ; les
       // décors Impassable sont toujours restreints
       restreint: src.restreint === true,
+      max: Number(src.max) > 0 ? Number(src.max) : DECOR_MAX_DEFAULT, // pool limité par type
       texte: src.texte ? String(src.texte) : '', // texte de la carte (terrains de bande)
     };
   }
 
   const decorCatalogList = (Array.isArray(window.DECORS) ? window.DECORS : []).map(normalizeDecor);
+
+  // Pool de décors limité : nombre de décors d'un type (même nom) posés sur la table, pour les deux
+  // joueurs ensemble ; les objectifs de scénario et les terrains de bande ne comptent pas
+  const decorCount = nom => decors.filter(d => !d.objectif && !d.bande && d.nom === nom).length;
+
+  // Met à jour « Rocher (1/2) » dans la liste et le bouton « Poser sur la table »
+  function refreshCatalogCounts() {
+    if (!decorCatalogList.length) return;
+    decorCatalogList.forEach((d, i) => {
+      const o = decorCatalog.options[i];
+      if (!o) return;
+      const n = decorCount(d.nom);
+      o.textContent = `${d.nom} (${n}/${d.max})`;
+      o.disabled = n >= d.max && String(i) !== decorCatalog.value;
+      o.style.color = n > d.max ? '#ff3b30' : '';
+    });
+    const cur = decorCatalogList[decorCatalog.value];
+    document.getElementById('decorPlace').disabled = !cur || decorCount(cur.nom) >= cur.max;
+    showCatalogInfo();
+  }
 
   const decorDims = d => d.forme === 'rond'
     ? `rond, ${Math.round(d.diametre * MM_PER_INCH)} mm`
@@ -1437,7 +1461,7 @@
       decorCatalog.appendChild(o);
       document.getElementById('decorPlace').disabled = true;
     }
-    showCatalogInfo();
+    refreshCatalogCounts();
   }
 
   function showCatalogInfo() {
@@ -1453,6 +1477,9 @@
     add('Traits', decorTraits(d));
     add('Taille', decorDims(d));
     if (d.role) add('Rôle', d.role);
+    const n = decorCount(d.nom);
+    add('Sur la table', `${n} / ${d.max}` + (n >= d.max ? ' (maximum atteint)' : ''));
+    if (n > d.max) decorInfo.lastChild.querySelector('b').style.color = '#ff3b30';
   }
 
   // Crée et dessine un décor posé (x, y = centre, angle en degrés)
@@ -1493,6 +1520,7 @@
     g.addEventListener('pointerleave', () => { if (hovered === d) hideTooltip(); });
     decors.push(d);
     placeDecor(d);
+    refreshCatalogCounts();
     return d;
   }
 
@@ -1519,6 +1547,7 @@
     if (selectedDecor === d) selectedDecor = null;
     if (hovered === d) hideTooltip();
     refreshDecorWarnings();
+    refreshCatalogCounts();
   }
 
   // ---- Pas de superposition des décors Difficult ----------------------------
@@ -1644,6 +1673,10 @@
     const src = decorCatalogList[decorCatalog.value];
     if (!src) return;
     if (pending) { flashConfirm(); return; }
+    if (decorCount(src.nom) >= src.max) {
+      alert(`Pool de décors limité : ${src.max} « ${src.nom} » au maximum sur la table.`);
+      return;
+    }
     if (decorLock.checked) { decorLock.checked = false; applyDecorLock(); }
     const r = svg.getBoundingClientRect();
     const c = toWorld({ x: r.width / 2, y: r.height / 2 });
@@ -3772,7 +3805,7 @@
   placeDistSelect.addEventListener('change', () => { renderMeasure(); placeDistSelect.blur(); });
   moveDistSelect.addEventListener('change', () => { renderMeasure(); moveDistSelect.blur(); });
   rulerBtn.addEventListener('click', () => setMeasureMode(!measureMode));
-  decorCatalog.addEventListener('change', () => { showCatalogInfo(); decorCatalog.blur(); });
+  decorCatalog.addEventListener('change', () => { refreshCatalogCounts(); decorCatalog.blur(); });
   document.getElementById('decorPlace').addEventListener('click', e => {
     placeFromCatalog();
     e.currentTarget.blur();
