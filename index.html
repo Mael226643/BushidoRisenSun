@@ -500,7 +500,7 @@
       <li><b>✎ Éditer</b> / <b>＋ Nouvelle bande</b> : nom, couleur et jusqu'à 15 modèles (nom, socle, déplacement, PV, Ki, traits) ; ⧉ duplique, ✕ supprime un modèle</li>
       <li>Les bandes sont enregistrées <b>dans ce navigateur</b> ; <b>⬇ Exporter</b> / <b>📂 Importer</b> un fichier <code>.json</code> pour les sauvegarder ou les partager</li>
       <li>Les deux bandes d'exemple (socles.js) ne se modifient pas : « Enregistrer une copie »</li>
-      <li><b>⚙ Constructeur de bande</b> (lien de l'étape Bandes, nouvel onglet) : construire une bande à partir des vraies cartes (faction, Ronin, riz, Enhancements, Equipment, Events, terrains), puis <b>Exporter</b> et <b>📂 Importer</b> ici</li>
+      <li><b>⚙ Constructeur de bande</b> (lien de l'étape Bandes, nouvel onglet) : construire une bande à partir des vraies cartes (faction, Ronin, riz, Enhancements, Equipment, Events, terrains), puis <b>Exporter</b> et <b>📂 Importer</b> ici, ou directement <b>➜ Envoyer à l'application</b> (même navigateur : la bande apparaît aussitôt dans les listes, et une bande déjà envoyée est mise à jour)</li>
       <li><b>Terrains de bande</b> : posés devant la zone de déploiement du joueur avec ses figurines (liseré à sa couleur) ; ils restent <b>déplaçables et orientables à tout moment</b>, sans règles de pose (le texte de la carte fait foi). En partie, <b>Poser</b> / <b>Retirer</b> dans la fiche du joueur</li>
       <li>Enhancements, Equipment et Events sont affichés pour information, sans effet dans l'application</li>
     </ul>
@@ -1792,6 +1792,16 @@
     if (!bandOf('j1')) chosenBand.j1 = (bandLibrary[0] || {}).id || null;
     if (!bandOf('j2')) chosenBand.j2 = (bandLibrary[1] || bandLibrary[0] || {}).id || null;
   }
+
+  // Bandes ajoutées / mises à jour depuis un autre onglet (constructeur : « Envoyer à l'application ») :
+  // relecture de la bibliothèque ; une bande choisie modifiée est replacée à l'étape Bandes
+  function syncBandsFromStorage() {
+    const before = JSON.stringify([bandOf('j1'), bandOf('j2')]);
+    loadBandLibrary();
+    const changed = JSON.stringify([bandOf('j1'), bandOf('j2')]) !== before;
+    if (changed && phase === 'bandes' && !pending) bandChanged(); else renderBandSection();
+  }
+  window.addEventListener('storage', e => { if (e.key === BAND_STORE_KEY) syncBandsFromStorage(); });
 
   function persistBands() {
     try { localStorage.setItem(BAND_STORE_KEY, JSON.stringify(userBands())); }

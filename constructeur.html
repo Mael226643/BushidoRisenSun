@@ -111,6 +111,7 @@
   <button id="btnNew" title="Vider la bande">Nouvelle bande</button>
   <button id="btnOpen" title="Rouvrir une bande exportée par le constructeur">📂 Ouvrir</button>
   <input type="file" id="openFile" accept=".json,application/json" hidden>
+  <button id="btnSend" title="Ajouter (ou mettre à jour) cette bande dans la bibliothèque de l'application de jeu de ce navigateur">➜ Envoyer à l'application</button>
   <button id="btnExport" class="primary" title="Télécharger le fichier .json à importer dans l'application (étape Bandes → 📂 Importer)">⬇ Exporter la bande</button>
 </header>
 <main>
@@ -176,6 +177,10 @@
 
   // ---- État ---------------------------------------------------------------------------
   // items : cartes choisies — { uid, id, slots?: [bool], tailles?: [mm], cible?: 'uid:slot', auDeploiement? }
+  // Identifiant de la bande dans la bibliothèque de l'application (stable : un nouvel envoi la met à jour)
+  const newAppId = () => 'cb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+  const APP_STORE_KEY = 'bushido-bandes'; // bibliothèque de l'application (index.html, même navigateur)
+
   let state = blankState();
   let tab = 'profil';
   let expanded = new Set();
@@ -184,7 +189,7 @@
 
   function blankState() {
     return { nom: 'Nouvelle bande', couleur: '#4a78c2', faction: (DATA.factions[0] || {}).id || '',
-      limite: 100, theme: '', items: [] };
+      limite: 100, theme: '', items: [], appId: newAppId() };
   }
 
   const $ = id => document.getElementById(id);
@@ -707,7 +712,7 @@
       evenements: itemsOf('evenement', 'autre').map(it => ({ nom: card(it.id).nom, cout: card(it.id).cout, texte: card(it.id).texte || '' })),
       communales: itemsOf('communale').map(it => card(it.id).nom),
       terrains: itemsOf('terrain').map(terrainOf),
-      constructeur: { version: 1, faction: state.faction, limite: Number(state.limite), theme: state.theme,
+      constructeur: { version: 1, appId: state.appId, faction: state.faction, limite: Number(state.limite), theme: state.theme,
         items: state.items.map(({ uid, ...rest }) => ({ uid, ...rest })) },
     };
   }
@@ -728,6 +733,24 @@
     downloadJson(data, `bande-${slug || 'sans-nom'}.json`);
   }
 
+  // Envoi direct : la bande (format d'export) est écrite dans la bibliothèque de l'application
+  // (localStorage partagé par les pages du même site) ; l'application ouverte la relit aussitôt.
+  function sendToApp() {
+    const w = warnings();
+    if (w.length && !confirm(`La bande a ${w.length} avertissement(s). L'envoyer quand même ?`)) return false;
+    const data = { ...exportData(), id: state.appId, exemple: false };
+    delete data.format;
+    let lib = [];
+    try { lib = JSON.parse(localStorage.getItem(APP_STORE_KEY) || '[]'); } catch { lib = []; }
+    if (!Array.isArray(lib)) lib = [];
+    const i = lib.findIndex(b => b && b.id === data.id);
+    if (i >= 0) lib[i] = data; else lib.push(data);
+    try { localStorage.setItem(APP_STORE_KEY, JSON.stringify(lib)); }
+    catch { alert('Impossible d\'écrire dans le stockage du navigateur : utilisez « Exporter la bande ».'); return false; }
+    alert(`« ${data.nom} » ${i >= 0 ? 'mise à jour' : 'ajoutée'} dans l'application : choisissez-la à l'étape Bandes.`);
+    return true;
+  }
+
   function restore(data) {
     const k = data.constructeur;
     if (!k || !Array.isArray(k.items)) return false;
@@ -737,6 +760,7 @@
       limite: Number.isFinite(Number(k.limite)) ? Number(k.limite) : 100,
       theme: k.theme && card(k.theme) ? k.theme : '',
       items: [],
+      appId: typeof k.appId === 'string' && k.appId ? k.appId : newAppId(),
     };
     nextUid = 1;
     const uidMap = {};
@@ -796,6 +820,7 @@
   $('btnOpen').addEventListener('click', () => { $('openFile').value = ''; $('openFile').click(); });
   $('openFile').addEventListener('change', () => { const f = $('openFile').files[0]; if (f) f.text().then(openFile); });
   $('btnExport').addEventListener('click', exportBand);
+  $('btnSend').addEventListener('click', sendToApp);
 
   if (!DATA.factions.length) {
     document.querySelector('main').textContent = 'cartes.js est introuvable ou vide.';
