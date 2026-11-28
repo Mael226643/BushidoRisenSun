@@ -45,6 +45,8 @@
   .field label { display: block; color: var(--muted); margin-bottom: 3px; }
   .field select, .field input[type=text] { width: 100%; }
   .field .inline { display: flex; gap: 8px; align-items: center; }
+  .libactions { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+  #library { width: 100%; }
   .note { color: var(--muted); font-size: 12px; line-height: 1.4; }
   .theme-text { white-space: pre-wrap; background: #24262a; border-left: 3px solid var(--gold); padding: 6px 8px;
     color: #d8d8d8; font-size: 12px; line-height: 1.4; max-height: 220px; overflow-y: auto; }
@@ -122,6 +124,16 @@
 </header>
 <main>
   <section class="col" id="settings">
+    <h2>Mes bandes</h2>
+    <div class="field">
+      <select id="library" title="Bandes enregistrées dans ce navigateur"></select>
+      <div class="libactions">
+        <button id="libSave" class="small" title="Enregistrer la bande en cours dans « Mes bandes »">💾 Enregistrer</button>
+        <button id="libDup" class="small" title="Enregistrer une copie de la bande en cours">⧉ Dupliquer</button>
+        <button id="libDel" class="small" title="Supprimer la bande en cours de « Mes bandes »">🗑 Supprimer</button>
+      </div>
+      <div class="note" id="libState"></div>
+    </div>
     <h2>Bande</h2>
     <div class="field"><label for="bandName">Nom</label><input type="text" id="bandName" maxlength="40"></div>
     <div class="field"><label>Couleur</label><div class="inline"><input type="color" id="bandColor"><span class="note">couleur des socles sur la table</span></div></div>
@@ -1061,6 +1073,7 @@
   }
   function renderAll() {
     updateUndo();
+    renderLibrary();
     renderSettings();
     renderCatalog();
     renderBand();
@@ -1177,6 +1190,57 @@
     changed();
   }
 
+  // ---- Mes bandes : bibliothèque du constructeur (localStorage, par navigateur) ------------------
+  const LIB_KEY = 'bushido-constructeur-bandes';
+  function loadLib() {
+    try { const l = JSON.parse(localStorage.getItem(LIB_KEY) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
+  }
+  function saveLib(list) {
+    try { localStorage.setItem(LIB_KEY, JSON.stringify(list)); return true; }
+    catch { alert('Impossible d\'enregistrer dans le navigateur : utilisez « Exporter la bande ».'); return false; }
+  }
+  const libEntry = () => loadLib().find(b => b.constructeur && b.constructeur.appId === state.appId);
+  const isDirty = () => { const e = libEntry(); return !e || JSON.stringify(e) !== JSON.stringify(exportData()); };
+  function libSave() {
+    const list = loadLib().filter(b => !(b.constructeur && b.constructeur.appId === state.appId));
+    list.push(exportData());
+    list.sort((a, b) => String(a.nom).localeCompare(String(b.nom)));
+    if (saveLib(list)) renderLibrary();
+  }
+  function libSwitch(appId) {
+    if (state.items.length && isDirty() && confirm('Enregistrer les modifications de la bande en cours avant de changer ?')) libSave();
+    const e = loadLib().find(b => b.constructeur && b.constructeur.appId === appId);
+    if (e && restore(e)) changed(); else renderLibrary();
+  }
+  function libDuplicate() {
+    state.appId = newAppId();
+    state.nom = `${state.nom} (copie)`;
+    libSave();
+    changed();
+  }
+  function libDelete() {
+    if (!libEntry()) { alert('Cette bande n\'est pas enregistrée dans « Mes bandes ».'); return; }
+    if (!confirm(`Supprimer « ${state.nom} » de « Mes bandes » ?`)) return;
+    saveLib(loadLib().filter(b => !(b.constructeur && b.constructeur.appId === state.appId)));
+    const f = state.faction;
+    state = blankState(); state.faction = f;
+    changed();
+  }
+  function renderLibrary() {
+    const sel = $('library'), list = loadLib();
+    sel.textContent = '';
+    const cur = libEntry();
+    if (!cur) sel.append(h('option', { value: '', text: `${state.nom || 'Bande'} (non enregistrée)` }));
+    for (const b of list) {
+      const id = b.constructeur && b.constructeur.appId;
+      if (!id) continue;
+      sel.append(h('option', { value: id, text: `${b.nom} — ${b.faction || '?'} · ${b.coutTotal ?? '?'} riz` }));
+    }
+    sel.value = cur ? state.appId : '';
+    $('libState').textContent = !cur ? 'Pas encore enregistrée.' : isDirty() ? 'Modifiée depuis le dernier enregistrement.' : 'Enregistrée.';
+    $('libDel').disabled = !cur;
+  }
+
   // ---- Brouillon (confort, par navigateur) ------------------------------------------------
   function saveDraft() {
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(exportData())); } catch { /* stockage indisponible */ }
@@ -1200,8 +1264,13 @@
   $('showRonin').addEventListener('change', renderCatalog);
   $('showOutTheme').addEventListener('change', renderCatalog);
   for (const id of ['sortBy', 'fSize', 'fType', 'fUnique', 'fNonUnique', 'fFits']) $(id).addEventListener('change', renderCatalog);
+  $('library').addEventListener('change', e => { if (e.target.value) libSwitch(e.target.value); });
+  $('libSave').addEventListener('click', libSave);
+  $('libDup').addEventListener('click', libDuplicate);
+  $('libDel').addEventListener('click', libDelete);
   $('btnNew').addEventListener('click', () => {
-    if (state.items.length && !confirm('Vider la bande en cours ?')) return;
+    // Bande modifiée : proposer de l'enregistrer avant de la vider
+    if (state.items.length && isDirty() && confirm('Enregistrer la bande en cours dans « Mes bandes » avant d\'en commencer une nouvelle ?')) libSave();
     const f = state.faction;
     state = blankState();
     state.faction = f;
@@ -1219,7 +1288,7 @@
   $('btnUndo').addEventListener('click', () => travel(-1));
   $('btnRedo').addEventListener('click', () => travel(1));
   // Nom / couleur : enregistrés dans l'historique à la fin de la saisie
-  $('bandName').addEventListener('change', () => { record(); updateUndo(); });
+  $('bandName').addEventListener('change', () => { record(); updateUndo(); renderLibrary(); });
   $('bandColor').addEventListener('change', () => { record(); updateUndo(); });
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
