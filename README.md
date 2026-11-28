@@ -7,7 +7,7 @@ bandes, déploiements, scénarios, décors, mouvements mesurés, tir, compteurs 
 
 **Jouer en ligne :** 🌐 En ligne → *Créer une partie* (Joueur 1) et envoyer le code ;
 l'adversaire ouvre la même page → 🌐 En ligne → saisit le code → *Rejoindre* (Joueur 2).
-Seul le joueur qui a la main joue ; *Fin de mon tour ➜* la passe à l'adversaire.
+Seul le joueur qui a la main joue ; *Passer la main ➜* la passe à l'adversaire.
 
 **Construire une bande :** `constructeur.html` (lien « ⚙ Constructeur de bande » à l'étape Bandes) :
 choisir une faction, ses profils et les Ronin autorisés, Enhancements, Equipment, Events et terrains

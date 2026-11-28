@@ -440,7 +440,7 @@
     <div class="group">
       <button id="netBtn" title="Jouer en ligne avec un adversaire">🌐 En ligne</button>
       <span id="netStatus" hidden></span>
-      <button id="netPassBtn" class="net-pass" hidden title="Donner la main à l'adversaire">Fin de mon tour ➜</button>
+      <button id="netPassBtn" class="net-pass" hidden title="Donner la main à l'adversaire">Passer la main ➜</button>
       <button id="diceBtn" title="Simulateur de lancer de dés">🎲 Dés</button>
       <button id="helpBtn" title="Afficher les commandes">❓ Aide</button>
       <input type="file" id="loadFile" accept=".json,application/json" hidden>
@@ -697,7 +697,7 @@
       <li><b>🌐 En ligne</b> → <b>Créer une partie</b> : vous jouez le Joueur 1 et recevez un code (ex. <code>bushido-7f3k</code>) à envoyer à votre adversaire</li>
       <li>L'adversaire ouvre la même page, <b>🌐 En ligne</b> → saisit le code → <b>Rejoindre</b> : il joue le Joueur 2</li>
       <li>Seul le joueur qui a <b>la main</b> agit (mise en place comprise) ; l'autre voit la partie se mettre à jour en direct, en lecture seule (zoom, vue, mesure et aide restent libres)</li>
-      <li><b>Fin de mon tour ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider)</li>
+      <li><b>Passer la main ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider)</li>
       <li><b>Cartes</b> : cliquer sur une figurine, ou sur le nom du thème, d'une carte communale, d'un terrain de bande ou d'un Event dans la colonne d'un joueur (ou sur un terrain de bande posé), affiche sa carte au bord du plateau ; un second clic sur le même nom la ferme. Le thème et les cartes communales (avec leur réserve de Ki) sont en haut de la colonne</li>
       <li><b>Mouvement de l'adversaire</b> : en ligne, le joueur inactif voit le mouvement en cours du joueur actif (cercle de portée, tracé, distances, total, sortie de mêlée), jusqu'à Valider / Revenir</li>
       <li><b>Pas votre tour</b> : un clic sur n'importe quelle figurine (la vôtre ou une adverse) la sélectionne et affiche sa carte, sans la déplacer ; cliquer-glisser déplace la vue. La sélection reste quand l'adversaire joue</li>
@@ -793,7 +793,7 @@
     <h2>Jouer en ligne</h2>
     <div id="netIdle">
       <p class="dice-hint">Les deux navigateurs se connectent directement. Seul le joueur qui a <b>la main</b>
-        joue ; il la passe avec <b>Fin de mon tour ➜</b>.</p>
+        joue ; il la passe avec <b>Passer la main ➜</b>.</p>
       <div class="net-choice">
         <div>
           <h3>Créer une partie</h3>
@@ -5186,7 +5186,7 @@
   // L'hôte (Joueur 1) crée la partie et obtient un code ; l'invité (Joueur 2) le saisit.
   // Seul le joueur qui a la main joue : son poste envoie l'état complet (serializeGame) dès qu'il
   // change (vérifié toutes les NET_TICK ms) ; l'autre poste l'applique (loadGame remote) et reste
-  // en lecture seule. « Fin de mon tour ➜ » donne la main à l'adversaire.
+  // en lecture seule. « Passer la main ➜ » donne la main à l'adversaire.
   const NET_TICK = 400;
   const netEl = id => document.getElementById(id);
   const netSeatName = s => s === 'j1' ? 'Joueur 1' : 'Joueur 2';
@@ -5323,7 +5323,7 @@
     refreshNetUi();
   }
 
-  // « Fin de mon tour ➜ » : la main passe à l'adversaire (pas pendant un déplacement à valider)
+  // « Passer la main ➜ » : la main passe à l'adversaire (pas pendant un déplacement à valider)
   function netPassHand() {
     if (!net.connected || netLocked()) return;
     if (pending) { flashConfirm(); return; }
