@@ -4,6 +4,7 @@
 // n'applique aucune règle : les joueurs posent et retirent les marqueurs eux-mêmes ; le rappel est
 // affiché au survol pour information.
 //
+//   jeton : true pour les jetons qui ne sont pas des états (2e ligne de la palette) ; max : nombre maximum
 //   type : 'presence' (actif ou non) | 'nombre' (n marqueurs) | 'valeurs' (plusieurs marqueurs,
 //          chacun avec sa valeur, ex. Bleed X/Y = X marqueurs de valeur Y)
 window.ETATS = [
@@ -44,4 +45,16 @@ window.ETATS = [
   // Jetons qui ne sont pas des états (jeton: true), affichés de la même façon
   { id: 'virtue', nom: 'Vertu', nomEn: 'Virtue', icone: '🌸', type: 'presence', jeton: true,
     rappel: "Jeton de Vertu (pas un état) : un seul par modèle, dépensé comme un Instant Ki Feat." },
+  { id: 'ammo', nom: 'Munitions', nomEn: 'Ammo', icone: '🏹', type: 'nombre', jeton: true,
+    rappel: "Ammo (X) : -1 par Ranged Attack ; plus de tir possible à 0." },
+  { id: 'blood_of_orochi', nom: "Sang d'Orochi", nomEn: 'Blood of Orochi', icone: '🐍', type: 'nombre', max: 2, jeton: true,
+    rappel: "Ito Clan : 2 maximum par modèle, retirés en fin de tour." },
+  { id: 'luck', nom: 'Chance', nomEn: 'Luck', icone: '🍀', type: 'nombre', jeton: true,
+    rappel: "Zuba, Rakki, Kawa no Rojin : dépenser un jeton pour relancer un dé." },
+  { id: 'shame', nom: 'Honte', nomEn: 'Shame', icone: '😞', type: 'nombre', jeton: true,
+    rappel: "Thème Passing the Night." },
+  { id: 'mirror', nom: 'Miroir', nomEn: 'Mirror', icone: '🪞', type: 'presence', jeton: true,
+    rappel: "Kami of Reflection : renvoie le premier Ki Feat ennemi." },
+  { id: 'darkness', nom: 'Ténèbres', nomEn: 'Darkness Counter', icone: '🌑', type: 'nombre', jeton: true,
+    rappel: "Kokoro the Harvester : 7 blessures quand le dernier compteur est retiré." },
 ];
