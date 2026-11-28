@@ -112,6 +112,8 @@
   <h1>⚙ Constructeur de bande</h1>
   <a href="index.html">← Application de jeu</a>
   <span class="grow"></span>
+  <button id="btnUndo" title="Annuler (Ctrl+Z)" disabled>↶</button>
+  <button id="btnRedo" title="Rétablir (Ctrl+Y)" disabled>↷</button>
   <button id="btnNew" title="Vider la bande">Nouvelle bande</button>
   <button id="btnOpen" title="Rouvrir une bande exportée par le constructeur">📂 Ouvrir</button>
   <input type="file" id="openFile" accept=".json,application/json" hidden>
@@ -1027,11 +1029,38 @@
     for (const u of state.items) if (u.cible === key) u.cible = '';
   }
 
+  // ---- Annuler / rétablir : historique d'états (100 au plus) ---------------------------------
+  let history = [], hpos = -1;
+  const snapshot = () => JSON.stringify({ state, nextUid });
+  function record() {
+    const snap = snapshot();
+    if (history[hpos] === snap) return;
+    history = history.slice(0, hpos + 1);
+    history.push(snap);
+    if (history.length > 100) history.shift();
+    hpos = history.length - 1;
+  }
+  function travel(step) {
+    const i = hpos + step;
+    if (i < 0 || i >= history.length) return;
+    hpos = i;
+    const o = JSON.parse(history[hpos]);
+    state = o.state; nextUid = o.nextUid;
+    saveDraft();
+    renderAll();
+  }
+  function updateUndo() {
+    $('btnUndo').disabled = hpos <= 0;
+    $('btnRedo').disabled = hpos >= history.length - 1;
+  }
+
   function changed() {
+    record();
     saveDraft();
     renderAll();
   }
   function renderAll() {
+    updateUndo();
     renderSettings();
     renderCatalog();
     renderBand();
@@ -1187,7 +1216,20 @@
     document.querySelector('main').textContent = 'cartes.js est introuvable ou vide.';
     return;
   }
+  $('btnUndo').addEventListener('click', () => travel(-1));
+  $('btnRedo').addEventListener('click', () => travel(1));
+  // Nom / couleur : enregistrés dans l'historique à la fin de la saisie
+  $('bandName').addEventListener('change', () => { record(); updateUndo(); });
+  $('bandColor').addEventListener('change', () => { record(); updateUndo(); });
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); travel(-1); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); travel(1); }
+  });
+
   loadDraft();
+  record();
   renderAll();
 })();
 </script>
