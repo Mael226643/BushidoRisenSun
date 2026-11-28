@@ -947,9 +947,12 @@
     const minCost = c => c.genre === 'profil'
       ? (Number(c.cout) || 0) + Math.min(...c.figurines.map(f => Number(f.cout) || 0)) : Number(c.cout) || 0;
     const sizeOf = c => (c.genre === 'profil' ? Math.min(...c.figurines.flatMap(f => f.tailles)) : 0);
-    const keep = c => (!fSize || (c.genre === 'profil' && c.figurines.some(f => f.tailles.includes(fSize))))
-      && (!fType || (c.types || []).includes(fType))
-      && (!fUnique || c.unique) && (!fNon || (c.genre === 'profil' && !c.unique))
+    // Socle et Type ne concernent que les cartes de figurines (profils, invocations) : ils ne
+    // vident pas les onglets Enhancements, Events, Terrains… quand ils restent réglés
+    const hasFigs = c => Array.isArray(c.figurines) && c.figurines.length > 0;
+    const keep = c => (!fSize || !hasFigs(c) || c.figurines.some(f => f.tailles.includes(fSize)))
+      && (!fType || !hasFigs(c) || (c.types || []).includes(fType))
+      && (!fUnique || c.unique) && (!fNon || !c.unique)
       && (!fFits || minCost(c) <= left);
     const sorts = {
       nom: (a, b) => a.nom.localeCompare(b.nom),
