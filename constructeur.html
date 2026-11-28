@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constructeur de bande</title>
+<style>
+  :root {
+    --bg: #1e1f22;
+    --panel: #2b2d31;
+    --row: #33363b;
+    --text: #e8e8e8;
+    --muted: #a0a3a8;
+    --accent: #d9463b;
+    --gold: #ffd54a;
+    --warn: #ff9b70;
+    --ok: #7fd18b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; }
+  body { display: flex; flex-direction: column; }
+  button { background: #3a3d43; color: var(--text); border: 1px solid #555; border-radius: 4px;
+    padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  button:hover:not(:disabled) { background: #474b52; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: #2f5d3a; border-color: #4f8a5c; }
+  button.primary:hover { background: #3a6f46; }
+  button.small { padding: 1px 7px; font-size: 12px; }
+  select, input[type=text], input[type=search] { background: #3a3d43; color: var(--text); border: 1px solid #555;
+    border-radius: 4px; padding: 4px 6px; font-size: 13px; }
+  input[type=color] { width: 44px; height: 28px; padding: 0 2px; background: #3a3d43; border: 1px solid #555; border-radius: 4px; }
+  a { color: #8fc2ff; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px;
+    background: var(--panel); border-bottom: 1px solid #000; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
+  header .grow { flex: 1; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px minmax(320px, 1fr) 380px; }
+  .col { overflow-y: auto; padding: 12px 14px; min-height: 0; }
+  .col + .col { border-left: 1px solid #000; }
+  #settings, #band { background: var(--panel); }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gold); }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; color: var(--muted); margin-bottom: 3px; }
+  .field select, .field input[type=text] { width: 100%; }
+  .field .inline { display: flex; gap: 8px; align-items: center; }
+  .note { color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .theme-text { white-space: pre-wrap; background: #24262a; border-left: 3px solid var(--gold); padding: 6px 8px;
+    color: #d8d8d8; font-size: 12px; line-height: 1.4; max-height: 220px; overflow-y: auto; }
+  #warnings ul { margin: 0; padding-left: 18px; }
+  #warnings li { margin: 3px 0; color: var(--warn); }
+  #warnings .none { color: var(--ok); }
+  /* Catalogue */
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .tabs button.active { background: #5a4a1e; border-color: var(--gold); }
+  .search { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .search input { flex: 1; }
+  .card-row { background: var(--row); border: 1px solid #44474d; border-radius: 6px; padding: 6px 8px; margin-bottom: 5px; }
+  .card-row.in-band { border-color: #4f8a5c; }
+  .card-row.blocked { opacity: 0.55; }
+  .card-head { display: flex; align-items: center; gap: 8px; }
+  .card-head .name { font-weight: 600; flex: 1; cursor: pointer; }
+  .card-head .name:hover { text-decoration: underline; }
+  .tag { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 3px; background: #44474d; color: #ddd; margin-left: 4px; font-weight: 400; }
+  .tag.ronin { background: #5a2b2b; }
+  .tag.unique { background: #5a4a1e; color: var(--gold); }
+  .cost { font-weight: 700; color: var(--gold); white-space: nowrap; }
+  .stats { color: #cfd2d6; font-size: 12px; margin-top: 2px; }
+  .stats b { color: var(--text); }
+  .types { color: var(--muted); font-size: 12px; }
+  .details { margin-top: 6px; font-size: 12px; line-height: 1.4; color: #d8d8d8; white-space: pre-wrap; border-top: 1px dashed #555; padding-top: 5px; }
+  .count { color: var(--muted); margin-bottom: 6px; }
+  /* Bande */
+  .totals { display: flex; gap: 14px; align-items: baseline; background: #24262a; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; }
+  .totals .big { font-size: 20px; font-weight: 700; }
+  .totals .over { color: var(--warn); }
+  .bitem { background: var(--row); border: 1px solid #44474d; border-radius: 6px; padding: 6px 8px; margin-bottom: 5px; }
+  .bitem.warn { border-color: var(--warn); }
+  .bhead { display: flex; align-items: center; gap: 8px; }
+  .bhead .name { flex: 1; font-weight: 600; }
+  .slot { display: flex; align-items: center; gap: 6px; margin: 3px 0 0 4px; font-size: 12px; }
+  .slot .sname { flex: 1; }
+  .slot select { padding: 1px 4px; font-size: 12px; }
+  .bsub { margin-top: 4px; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .bsub select { flex: 1; min-width: 0; font-size: 12px; padding: 2px 4px; }
+  .empty { color: var(--muted); font-style: italic; margin: 2px 0 6px; }
+  @media (max-width: 1100px) {
+    main { grid-template-columns: 1fr; }
+    .col + .col { border-left: none; border-top: 1px solid #000; }
+    body { height: auto; }
+    html, body { height: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚙ Constructeur de bande</h1>
+  <a href="index.html">← Application de jeu</a>
+  <span class="grow"></span>
+  <button id="btnNew" title="Vider la bande">Nouvelle bande</button>
+  <button id="btnOpen" title="Rouvrir une bande exportée par le constructeur">📂 Ouvrir</button>
+  <input type="file" id="openFile" accept=".json,application/json" hidden>
+  <button id="btnExport" class="primary" title="Télécharger le fichier .json à importer dans l'application (étape Bandes → 📂 Importer)">⬇ Exporter la bande</button>
+</header>
+<main>
+  <section class="col" id="settings">
+    <h2>Bande</h2>
+    <div class="field"><label for="bandName">Nom</label><input type="text" id="bandName" maxlength="40"></div>
+    <div class="field"><label>Couleur</label><div class="inline"><input type="color" id="bandColor"><span class="note">couleur des socles sur la table</span></div></div>
+    <div class="field"><label for="faction">Faction</label><select id="faction"></select></div>
+    <div class="field"><label for="limit">Limite de riz</label>
+      <select id="limit">
+        <option value="40">40 (petite partie)</option>
+        <option value="70">70</option>
+        <option value="75">75</option>
+        <option value="100">100 (standard)</option>
+        <option value="0">Libre</option>
+      </select>
+    </div>
+    <div class="field"><label for="theme">Thème (facultatif)</label><select id="theme"></select></div>
+    <div id="themeText" class="theme-text" hidden></div>
+    <h3>Avertissements</h3>
+    <div id="warnings"></div>
+    <p class="note" style="margin-top:14px">Le constructeur contrôle les règles de base : limite de riz, cartes de la faction et Ronin autorisés, une carte de chaque, nombre de figurines, Max des cartes spéciales, un Equipment par figurine, 15 figurines au plus. Les thèmes, les Requirement et les coûts modifiés ne sont pas contrôlés : le texte des cartes fait foi.</p>
+    <p class="note">Données : <a href="https://github.com/GCT-Studios/bushido-data" target="_blank" rel="noopener">GCT-Studios/bushido-data</a>.</p>
+  </section>
+
+  <section class="col" id="catalog">
+    <div class="tabs" id="tabs"></div>
+    <div class="search"><input type="search" id="search" placeholder="Rechercher : nom, type, trait, texte…"><label class="note"><input type="checkbox" id="showRonin" checked> Ronin</label></div>
+    <div class="count" id="catCount"></div>
+    <div id="catList"></div>
+  </section>
+
+  <section class="col" id="band">
+    <div class="totals"><div><span class="big" id="riceTotal">0</span> <span id="riceLimit" class="note"></span></div>
+      <div><span class="big" id="modelCount">0</span><span class="note"> / 15 figurines</span></div></div>
+    <h3>Profils</h3><div id="bandProfiles"></div>
+    <h3>Enhancements &amp; Equipment</h3><div id="bandUpgrades"></div>
+    <h3>Events</h3><div id="bandEvents"></div>
+    <h3>Terrains de bande</h3><div id="bandTerrains"></div>
+    <h3>Cartes communales</h3><div id="bandCommunal"></div>
+  </section>
+</main>
+
+<script src="cartes.js"></script>
+<script>
+(() => {
+  'use strict';
+  const DATA = window.CARTES || { factions: [], cartes: {} };
+  const CARDS = DATA.cartes;
+  const MAX_MODELS = 15;
+  const DRAFT_KEY = 'bushido-constructeur-brouillon';
+  const TABS = [
+    { id: 'profil', label: 'Profils', genres: ['profil'] },
+    { id: 'upgrade', label: 'Enhancements & Equipment', genres: ['amelioration', 'equipement'] },
+    { id: 'evenement', label: 'Events', genres: ['evenement', 'autre'] },
+    { id: 'terrain', label: 'Terrains', genres: ['terrain'] },
+    { id: 'communale', label: 'Communales', genres: ['communale'] },
+  ];
+  const GENRE_LABEL = { amelioration: 'Enhancement', equipement: 'Equipment', evenement: 'Event', autre: 'Autre',
+    terrain: 'Terrain', communale: 'Communale', theme: 'Thème', profil: 'Profil' };
+  const TRAIT_LABELS = { cloudwalk: 'Cloudwalk', intangible: 'Intangible', evasive: 'Evasive', agile: 'Agile',
+    splitAttack: 'Split Attack', aware: 'Aware', flank: 'Flank' };
+
+  // ---- État ---------------------------------------------------------------------------
+  // items : cartes choisies — { uid, id, slots?: [bool], tailles?: [mm], cible?: 'uid:slot', auDeploiement? }
+  let state = blankState();
+  let tab = 'profil';
+  let expanded = new Set();
+  let nextUid = 1;
+
+  function blankState() {
+    return { nom: 'Nouvelle bande', couleur: '#4a78c2', faction: (DATA.factions[0] || {}).id || '',
+      limite: 100, theme: '', items: [] };
+  }
+
+  const $ = id => document.getElementById(id);
+  function h(tag, attrs = {}, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'text') e.textContent = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k);
+    return e;
+  }
+
+  const card = id => CARDS[id];
+  const faction = () => DATA.factions.find(f => f.id === state.faction) || { cartes: [], nom: '?' };
+  const allowed = id => faction().cartes.includes(id);
+  const genreOf = it => (card(it.id) || {}).genre;
+  const itemsOf = (...genres) => state.items.filter(it => genres.includes(genreOf(it)));
+  const isRonin = c => c.faction === 'Ronin';
+  const fmtCost = v => (v === null || v === undefined ? '—' : String(v));
+
+  // Coût d'une carte choisie (profil : coût de la carte + figurines choisies)
+  function itemCost(it) {
+    const c = card(it.id);
+    if (!c) return 0;
+    if (c.genre !== 'profil') return Number(c.cout) || 0;
+    return (Number(c.cout) || 0) + c.figurines.reduce((s, f, i) => s + (it.slots[i] ? Number(f.cout) || 0 : 0), 0);
+  }
+  function totalCost() {
+    let t = state.items.reduce((s, it) => s + itemCost(it), 0);
+    if (state.theme && card(state.theme)) t += Number(card(state.theme).cout) || 0;
+    return t;
+  }
+
+  // Figurines choisies : { key: 'uid:i', it, c, f, i, taille, label }
+  function chosenModels() {
+    const out = [];
+    for (const it of itemsOf('profil')) {
+      const c = card(it.id);
+      c.figurines.forEach((f, i) => {
+        if (!it.slots[i]) return;
+        const label = c.figurines.length > 1 ? `${f.nom} (${c.nom})` : c.nom;
+        out.push({ key: `${it.uid}:${i}`, it, c, f, i, taille: it.tailles[i] || f.tailles[0], label,
+          nom: c.figurines.length > 1 ? f.nom : c.nom });
+      });
+    }
+    return out;
+  }
+
+  // ---- Ajout / retrait ----------------------------------------------------------------
+  function addCard(id) {
+    const c = card(id);
+    if (!c) return;
+    const it = { uid: nextUid++, id };
+    if (c.genre === 'profil') {
+      let first = true;
+      it.slots = c.figurines.map(f => { const on = f.obligatoire || first; first = false; return on; });
+      it.tailles = c.figurines.map(f => f.tailles[0]);
+    }
+    if (c.genre === 'amelioration' || c.genre === 'equipement') it.cible = '';
+    if (c.genre === 'terrain') it.auDeploiement = !c.enJeu;
+    state.items.push(it);
+    changed();
+  }
+  function removeItem(uid) {
+    const it = state.items.find(x => x.uid === uid);
+    state.items = state.items.filter(x => x.uid !== uid);
+    // Détache les Enhancements rattachés aux figurines de ce profil
+    if (it && genreOf(it) === 'profil') {
+      for (const u of state.items) if (u.cible && u.cible.startsWith(uid + ':')) u.cible = '';
+    }
+    changed();
+  }
+
+  // ---- Avertissements (règles de base) -------------------------------------------------
+  function warnings() {
+    const w = [];
+    const lim = Number(state.limite);
+    const tot = totalCost();
+    if (lim > 0 && tot > lim) w.push(`Total de riz ${tot} supérieur à la limite (${lim}).`);
+    const models = chosenModels();
+    if (models.length > MAX_MODELS) w.push(`${models.length} figurines : 15 au plus (les suivantes seront ignorées par l'application).`);
+    if (!models.length) w.push('Aucune figurine dans la bande.');
+    // Chaque carte une fois (profils) / Max (cartes spéciales)
+    const counts = {};
+    for (const it of state.items) counts[it.id] = (counts[it.id] || 0) + 1;
+    for (const [id, n] of Object.entries(counts)) {
+      const c = card(id);
+      if (!c) continue;
+      const max = c.genre === 'profil' ? 1 : (c.max || 1);
+      if (n > max) w.push(`${c.nom} : ${n} exemplaires (Max ${max}).`);
+    }
+    for (const it of state.items) {
+      const c = card(it.id);
+      if (!c) { w.push(`Carte inconnue (${it.id}) : données mises à jour ?`); continue; }
+      if (!allowed(it.id)) w.push(`${c.nom} n'est pas recrutable par ${faction().nom}${isRonin(c) ? ' (Ronin non autorisé)' : ''}.`);
+      if (c.genre === 'profil' && !it.slots.some(Boolean)) w.push(`${c.nom} : aucune figurine choisie.`);
+      if ((c.genre === 'amelioration' || c.genre === 'equipement')) {
+        const target = models.find(m => m.key === it.cible);
+        if (!target) w.push(`${c.nom} : à rattacher à une figurine.`);
+        else if (c.reserveA && !c.reserveA.includes(target.c.nom)) w.push(`${c.nom} : réservé à ${c.reserveA.join(', ')}.`);
+      }
+      if (c.cout === null || c.cout === undefined) w.push(`${c.nom} : pas de coût en riz (Su / Sp), non recrutable directement.`);
+    }
+    // Un Equipment par figurine
+    for (const m of models) {
+      const eq = state.items.filter(it => genreOf(it) === 'equipement' && it.cible === m.key);
+      if (eq.length > 1) w.push(`${m.label} : ${eq.length} Equipment (1 au plus).`);
+    }
+    if (state.theme && !allowed(state.theme)) w.push(`Le thème ${card(state.theme).nom} n'est pas disponible pour ${faction().nom}.`);
+    return [...new Set(w)];
+  }
+
+  // ---- Rendu ----------------------------------------------------------------------------
+  function renderSettings() {
+    $('bandName').value = state.nom;
+    $('bandColor').value = state.couleur;
+    $('limit').value = String(state.limite);
+    const fsel = $('faction');
+    if (!fsel.options.length) {
+      for (const f of DATA.factions) fsel.append(h('option', { value: f.id, text: f.nom }));
+    }
+    fsel.value = state.faction;
+    const tsel = $('theme');
+    tsel.textContent = '';
+    tsel.append(h('option', { value: '', text: '(aucun)' }));
+    const themes = faction().cartes.map(card).filter(c => c && c.genre === 'theme')
+      .sort((a, b) => (isRonin(a) - isRonin(b)) || a.nom.localeCompare(b.nom));
+    for (const c of themes) tsel.append(h('option', { value: c.id, text: c.nom + (isRonin(c) ? ' (Ronin)' : '') }));
+    if (state.theme && !themes.some(c => c.id === state.theme) && card(state.theme)) {
+      tsel.append(h('option', { value: state.theme, text: card(state.theme).nom + ' (hors faction)' }));
+    }
+    tsel.value = state.theme || '';
+    const tt = $('themeText');
+    const th = state.theme && card(state.theme);
+    tt.hidden = !th;
+    tt.textContent = th ? (th.texte || '(pas de texte)') : '';
+  }
+
+  function renderWarnings() {
+    const w = warnings();
+    const box = $('warnings');
+    box.textContent = '';
+    if (!w.length) box.append(h('div', { class: 'none', text: '✔ Aucun problème détecté.' }));
+    else box.append(h('ul', {}, w.map(t => h('li', { text: t }))));
+  }
+
+  function matches(c, q) {
+    if (!q) return true;
+    const hay = [c.nom, c.texte, (c.types || []).join(' '), ...(c.figurines || []).map(f => f.nom + ' ' + (f.traitsTexte || ''))]
+      .join(' ').toLowerCase();
+    return q.split(/\s+/).every(w => hay.includes(w));
+  }
+
+  function statsLine(c) {
+    if (c.genre === 'profil') {
+      const f = c.figurines[0];
+      const tailles = [...new Set(c.figurines.flatMap(x => x.tailles))].map(t => t + ' mm').join(' / ');
+      return h('div', { class: 'stats' },
+        `Socle ${tailles} · Mv `, h('b', { text: f.deplacement }), ' · Ki ', h('b', { text: `${f.kiStat}/${f.ki}` }),
+        ' · PV ', h('b', { text: f.vie }), ` · Mêlée ${f.melee || '—'} · Tir ${f.tir || '—'}`);
+    }
+    if (c.genre === 'terrain') {
+      const dims = c.forme === 'rond' ? `socle ${c.diametreMm} mm` : `gabarit ${c.largeur}" × ${c.profondeur}"`;
+      return h('div', { class: 'stats', text: `[${c.passage}, ${c.visibilite}, ${c.taille}]${c.destructible ? ' [Destructible]' : ''} · ${dims} · Max ${c.max || 1}` });
+    }
+    return h('div', { class: 'stats', text: `${GENRE_LABEL[c.genre] || c.genre} · Max ${c.max || 1}` });
+  }
+
+  function costLabel(c) {
+    if (c.genre === 'profil' && c.figurines.length > 1) {
+      const costs = [...new Set(c.figurines.map(f => f.cout))];
+      const base = Number(c.cout) || 0;
+      return (base ? `${base} + ` : '') + (costs.length === 1 ? `${costs[0]} / fig. (×${c.figurines.length})` : costs.join(' / ') + ' / fig.');
+    }
+    return fmtCost(c.cout);
+  }
+
+  function detailsOf(c) {
+    if (c.genre === 'profil') {
+      return c.figurines.map(f => (c.figurines.length > 1 ? `${f.nom} (${f.cout} riz) : ` : '') + (f.traitsTexte || '(pas de traits)')).join('\n');
+    }
+    let t = c.texte || '(pas de texte)';
+    if (c.reserveA) t += `\n\nRéservé à : ${c.reserveA.join(', ')}`;
+    return t;
+  }
+
+  function renderCatalog() {
+    const tabsBox = $('tabs');
+    tabsBox.textContent = '';
+    const ids = faction().cartes;
+    for (const t of TABS) {
+      const n = ids.filter(id => card(id) && t.genres.includes(card(id).genre)).length;
+      tabsBox.append(h('button', { class: t.id === tab ? 'active' : '', onclick: () => { tab = t.id; renderCatalog(); } }, `${t.label} (${n})`));
+    }
+    const genres = TABS.find(t => t.id === tab).genres;
+    const q = $('search').value.trim().toLowerCase();
+    const ronin = $('showRonin').checked;
+    const list = ids.map(card).filter(c => c && genres.includes(c.genre) && (ronin || !isRonin(c)) && matches(c, q))
+      .sort((a, b) => (isRonin(a) - isRonin(b)) || a.nom.localeCompare(b.nom));
+    $('catCount').textContent = `${list.length} carte(s) — ${faction().nom}${ronin ? ' + Ronin' : ''}`;
+    const box = $('catList');
+    box.textContent = '';
+    const inBand = new Set(state.items.map(it => it.id));
+    for (const c of list) {
+      const used = state.items.filter(it => it.id === c.id).length;
+      const full = c.genre === 'profil' ? used >= 1 : used >= (c.max || 1);
+      const open = expanded.has(c.id);
+      const row = h('div', { class: 'card-row' + (inBand.has(c.id) ? ' in-band' : '') + (c.cout === null || c.cout === undefined ? ' blocked' : '') },
+        h('div', { class: 'card-head' },
+          h('span', { class: 'name', title: 'Afficher / masquer le détail', onclick: () => { open ? expanded.delete(c.id) : expanded.add(c.id); renderCatalog(); } },
+            c.nom,
+            c.unique ? h('span', { class: 'tag unique', text: 'Unique' }) : null,
+            isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
+            c.genre === 'equipement' || c.genre === 'amelioration' ? h('span', { class: 'tag', text: GENRE_LABEL[c.genre] }) : null,
+            c.genre === 'terrain' && c.enJeu ? h('span', { class: 'tag', text: 'posé en partie' }) : null),
+          h('span', { class: 'cost', text: costLabel(c) }),
+          h('button', { class: 'small', disabled: full, title: full ? 'Déjà dans la bande' : 'Ajouter à la bande', onclick: () => addCard(c.id) }, full ? '✓' : '＋')),
+        statsLine(c),
+        c.types && c.types.length ? h('div', { class: 'types', text: c.types.join(', ') }) : null,
+        open ? h('div', { class: 'details', text: detailsOf(c) }) : null);
+      box.append(row);
+    }
+    if (!list.length) box.append(h('div', { class: 'empty', text: 'Aucune carte.' }));
+  }
+
+  function removeBtn(uid) {
+    return h('button', { class: 'small', title: 'Retirer de la bande', onclick: () => removeItem(uid) }, '✕');
+  }
+
+  function renderBand() {
+    const tot = totalCost();
+    const lim = Number(state.limite);
+    $('riceTotal').textContent = tot;
+    $('riceTotal').className = 'big' + (lim > 0 && tot > lim ? ' over' : '');
+    $('riceLimit').textContent = lim > 0 ? `/ ${lim} riz` : 'riz (limite libre)';
+    const models = chosenModels();
+    $('modelCount').textContent = models.length;
+    $('modelCount').className = 'big' + (models.length > MAX_MODELS ? ' over' : '');
+
+    // Profils
+    const pbox = $('bandProfiles');
+    pbox.textContent = '';
+    const profs = itemsOf('profil');
+    if (!profs.length) pbox.append(h('div', { class: 'empty', text: 'Ajoutez des profils depuis le catalogue.' }));
+    for (const it of profs) {
+      const c = card(it.id);
+      const box = h('div', { class: 'bitem' + (it.slots.some(Boolean) && allowed(it.id) ? '' : ' warn') },
+        h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null),
+          h('span', { class: 'cost', text: itemCost(it) }), removeBtn(it.uid)));
+      c.figurines.forEach((f, i) => {
+        const multi = c.figurines.length > 1;
+        const sizeSel = f.tailles.length > 1
+          ? h('select', { title: 'Socle', onchange: e => { it.tailles[i] = Number(e.target.value); changed(); } },
+            f.tailles.map(t => { const o = h('option', { value: t, text: t + ' mm' }); if (t === it.tailles[i]) o.selected = true; return o; }))
+          : h('span', { class: 'note', text: f.tailles[0] + ' mm' });
+        const flags = Object.keys(f.traits || {}).map(k => TRAIT_LABELS[k]).filter(Boolean).join(', ');
+        const cb = multi ? h('input', { type: 'checkbox', checked: it.slots[i], title: 'Recruter cette figurine',
+          onchange: e => { it.slots[i] = e.target.checked; if (!e.target.checked) detach(`${it.uid}:${i}`); changed(); } }) : null;
+        box.append(h('div', { class: 'slot' }, cb,
+          h('span', { class: 'sname', text: (multi ? `${f.nom} · ${f.cout} riz` : `Mv ${f.deplacement} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? ` · ${flags}` : '') }),
+          sizeSel));
+      });
+      pbox.append(box);
+    }
+
+    // Enhancements & Equipment
+    const ubox = $('bandUpgrades');
+    ubox.textContent = '';
+    const ups = itemsOf('amelioration', 'equipement');
+    if (!ups.length) ubox.append(h('div', { class: 'empty', text: 'Aucune.' }));
+    for (const it of ups) {
+      const c = card(it.id);
+      const sel = h('select', { onchange: e => { it.cible = e.target.value; changed(); } },
+        h('option', { value: '', text: '— rattacher à… —' }),
+        models.map(m => { const o = h('option', { value: m.key, text: m.label }); if (m.key === it.cible) o.selected = true; return o; }));
+      const ok = models.some(m => m.key === it.cible);
+      ubox.append(h('div', { class: 'bitem' + (ok ? '' : ' warn') },
+        h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: GENRE_LABEL[c.genre] })),
+          h('span', { class: 'cost', text: fmtCost(c.cout) }), removeBtn(it.uid)),
+        h('div', { class: 'bsub' }, 'Figurine :', sel)));
+    }
+
+    // Events
+    simpleList($('bandEvents'), itemsOf('evenement', 'autre'));
+    // Terrains
+    const tbox = $('bandTerrains');
+    tbox.textContent = '';
+    const ters = itemsOf('terrain');
+    if (!ters.length) tbox.append(h('div', { class: 'empty', text: 'Aucun.' }));
+    for (const it of ters) {
+      const c = card(it.id);
+      tbox.append(h('div', { class: 'bitem' },
+        h('div', { class: 'bhead' }, h('span', { class: 'name', text: c.nom }), h('span', { class: 'cost', text: fmtCost(c.cout) }), removeBtn(it.uid)),
+        h('label', { class: 'bsub' }, h('input', { type: 'checkbox', checked: it.auDeploiement,
+          onchange: e => { it.auDeploiement = e.target.checked; changed(); } }),
+          'poser sur la table au déploiement (sinon : bouton « Poser » en partie)')));
+    }
+    simpleList($('bandCommunal'), itemsOf('communale'));
+  }
+
+  function simpleList(box, items) {
+    box.textContent = '';
+    if (!items.length) box.append(h('div', { class: 'empty', text: 'Aucune.' }));
+    for (const it of items) {
+      const c = card(it.id);
+      box.append(h('div', { class: 'bitem' },
+        h('div', { class: 'bhead' }, h('span', { class: 'name', text: c.nom }), h('span', { class: 'cost', text: fmtCost(c.cout) }), removeBtn(it.uid))));
+    }
+  }
+
+  function detach(key) {
+    for (const u of state.items) if (u.cible === key) u.cible = '';
+  }
+
+  function changed() {
+    saveDraft();
+    renderAll();
+  }
+  function renderAll() {
+    renderSettings();
+    renderCatalog();
+    renderBand();
+    renderWarnings();
+  }
+
+  // ---- Export / ouverture -----------------------------------------------------------------
+  function exportData() {
+    const models = chosenModels();
+    const equips = key => state.items.filter(it => ['amelioration', 'equipement'].includes(genreOf(it)) && it.cible === key)
+      .map(it => card(it.id).nom);
+    const terrainOf = it => {
+      const c = card(it.id);
+      const t = { nom: c.nom, passage: c.passage, visibilite: c.visibilite, taille: c.taille, forme: c.forme,
+        texte: c.texte || '', destructible: !!c.destructible, auDeploiement: !!it.auDeploiement };
+      if (c.forme === 'rond') t.diametreMm = c.diametreMm; else { t.largeur = c.largeur; t.profondeur = c.profondeur; }
+      return t;
+    };
+    return {
+      format: 'bushido-bande',
+      nom: state.nom.trim() || 'Bande sans nom',
+      couleur: state.couleur,
+      faction: faction().nom,
+      limiteRiz: Number(state.limite) || null,
+      coutTotal: totalCost(),
+      theme: state.theme && card(state.theme) ? card(state.theme).nom : '',
+      modeles: models.map(m => ({
+        nom: m.nom, taille: m.taille, deplacement: m.f.deplacement, vie: m.f.vie, ki: m.f.ki,
+        traits: { ...(m.f.traits || {}) }, carte: m.c.nom, equipements: equips(m.key),
+      })),
+      evenements: itemsOf('evenement', 'autre').map(it => ({ nom: card(it.id).nom, cout: card(it.id).cout, texte: card(it.id).texte || '' })),
+      communales: itemsOf('communale').map(it => card(it.id).nom),
+      terrains: itemsOf('terrain').map(terrainOf),
+      constructeur: { version: 1, faction: state.faction, limite: Number(state.limite), theme: state.theme,
+        items: state.items.map(({ uid, ...rest }) => ({ uid, ...rest })) },
+    };
+  }
+
+  function downloadJson(obj, name) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: name });
+    document.body.append(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  }
+
+  function exportBand() {
+    const w = warnings();
+    if (w.length && !confirm(`La bande a ${w.length} avertissement(s) :\n\n- ${w.slice(0, 8).join('\n- ')}${w.length > 8 ? '\n…' : ''}\n\nExporter quand même ?`)) return;
+    const data = exportData();
+    const slug = data.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '');
+    downloadJson(data, `bande-${slug || 'sans-nom'}.json`);
+  }
+
+  function restore(data) {
+    const k = data.constructeur;
+    if (!k || !Array.isArray(k.items)) return false;
+    state = {
+      nom: String(data.nom || 'Bande'), couleur: /^#[0-9a-f]{6}$/i.test(data.couleur) ? data.couleur : '#4a78c2',
+      faction: DATA.factions.some(f => f.id === k.faction) ? k.faction : state.faction,
+      limite: Number.isFinite(Number(k.limite)) ? Number(k.limite) : 100,
+      theme: k.theme && card(k.theme) ? k.theme : '',
+      items: [],
+    };
+    nextUid = 1;
+    const uidMap = {};
+    for (const src of k.items) {
+      const c = card(src.id);
+      if (!c) continue;
+      const it = { ...src, uid: nextUid++ };
+      uidMap[src.uid] = it.uid;
+      if (c.genre === 'profil') {
+        it.slots = c.figurines.map((f, i) => !!(src.slots || [])[i]);
+        it.tailles = c.figurines.map((f, i) => f.tailles.includes((src.tailles || [])[i]) ? src.tailles[i] : f.tailles[0]);
+      }
+      state.items.push(it);
+    }
+    for (const it of state.items) {
+      if (it.cible) {
+        const [u, i] = String(it.cible).split(':');
+        it.cible = uidMap[u] ? `${uidMap[u]}:${i}` : '';
+      }
+    }
+    return true;
+  }
+
+  function openFile(text) {
+    let data;
+    try { data = JSON.parse(text); } catch { alert('Fichier illisible (JSON invalide).'); return; }
+    if (!restore(data)) { alert('Ce fichier n\'a pas été créé par le constructeur : il ne peut pas être rouvert ici (importez-le directement dans l\'application).'); return; }
+    changed();
+  }
+
+  // ---- Brouillon (confort, par navigateur) ------------------------------------------------
+  function saveDraft() {
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(exportData())); } catch { /* stockage indisponible */ }
+  }
+  function loadDraft() {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (raw) restore(JSON.parse(raw));
+    } catch { /* brouillon illisible : on repart de zéro */ }
+  }
+
+  // ---- Événements -------------------------------------------------------------------------
+  $('bandName').addEventListener('input', e => { state.nom = e.target.value; saveDraft(); });
+  $('bandColor').addEventListener('input', e => { state.couleur = e.target.value; saveDraft(); });
+  $('faction').addEventListener('change', e => { state.faction = e.target.value; if (state.theme && !allowed(state.theme)) state.theme = ''; changed(); });
+  $('limit').addEventListener('change', e => { state.limite = Number(e.target.value); changed(); });
+  $('theme').addEventListener('change', e => { state.theme = e.target.value; changed(); });
+  $('search').addEventListener('input', renderCatalog);
+  $('showRonin').addEventListener('change', renderCatalog);
+  $('btnNew').addEventListener('click', () => {
+    if (state.items.length && !confirm('Vider la bande en cours ?')) return;
+    const f = state.faction;
+    state = blankState();
+    state.faction = f;
+    changed();
+  });
+  $('btnOpen').addEventListener('click', () => { $('openFile').value = ''; $('openFile').click(); });
+  $('openFile').addEventListener('change', () => { const f = $('openFile').files[0]; if (f) f.text().then(openFile); });
+  $('btnExport').addEventListener('click', exportBand);
+
+  if (!DATA.factions.length) {
+    document.querySelector('main').textContent = 'cartes.js est introuvable ou vide.';
+    return;
+  }
+  loadDraft();
+  renderAll();
+})();
+</script>
+</body>
+</html>

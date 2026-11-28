@@ -11,3 +11,5 @@
 !/Scenario/
 /Scenario/*
 !/Scenario/scenarios.js
+!/constructeur.html
+!/cartes.js

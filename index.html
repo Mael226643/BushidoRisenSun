@@ -101,6 +101,16 @@
   .mrow .mname:hover { text-decoration: underline; background: none; }
   .mrow .koTag { color: #ff7a70; font-size: 11px; }
   .mrow .mtraits { color: #4fd1ff; font-size: 11px; }
+  .mrow .mequip { color: #e0b96a; font-size: 11px; }
+  /* Cartes de bande (constructeur) : Events, communales, terrains */
+  .bandcards h3 { margin-top: 12px; }
+  .bandcards .bcrow { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+  .bandcards .bcrow .bcname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bandcards .bcrow .bccost { color: #ffd54a; font-size: 12px; }
+  .bandcards .bcrow button { padding: 1px 7px; font-size: 12px; }
+  .bandcards .bcinfo { color: var(--muted); font-size: 12px; }
+  .band-pick .bp-cards { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .band-actions a { display: inline-block; margin-top: 6px; color: #8fc2ff; font-size: 13px; }
   .mrow .mstats { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; }
   .models .actReset { width: 100%; margin-bottom: 4px; font-size: 12px; padding: 3px 6px; }
   .mrow .stat { display: flex; align-items: center; gap: 3px; }
@@ -347,6 +357,7 @@
           <button id="bandNew">＋ Nouvelle bande</button>
           <button id="bandImport">📂 Importer</button>
           <input type="file" id="bandFile" accept=".json,application/json" hidden>
+          <a href="constructeur.html" target="_blank" rel="noopener" title="Construire une bande à partir des cartes Bushido (nouvel onglet), puis l'exporter et l'importer ici">⚙ Constructeur de bande (cartes)</a>
         </div>
       </section>
       <section id="deploySection" class="setup-step">
@@ -489,6 +500,9 @@
       <li><b>✎ Éditer</b> / <b>＋ Nouvelle bande</b> : nom, couleur et jusqu'à 15 modèles (nom, socle, déplacement, PV, Ki, traits) ; ⧉ duplique, ✕ supprime un modèle</li>
       <li>Les bandes sont enregistrées <b>dans ce navigateur</b> ; <b>⬇ Exporter</b> / <b>📂 Importer</b> un fichier <code>.json</code> pour les sauvegarder ou les partager</li>
       <li>Les deux bandes d'exemple (socles.js) ne se modifient pas : « Enregistrer une copie »</li>
+      <li><b>⚙ Constructeur de bande</b> (lien de l'étape Bandes, nouvel onglet) : construire une bande à partir des vraies cartes (faction, Ronin, riz, Enhancements, Equipment, Events, terrains), puis <b>Exporter</b> et <b>📂 Importer</b> ici</li>
+      <li><b>Terrains de bande</b> : posés devant la zone de déploiement du joueur avec ses figurines (liseré à sa couleur) ; ils restent <b>déplaçables et orientables à tout moment</b>, sans règles de pose (le texte de la carte fait foi). En partie, <b>Poser</b> / <b>Retirer</b> dans la fiche du joueur</li>
+      <li>Enhancements, Equipment et Events sont affichés pour information, sans effet dans l'application</li>
     </ul>
     <h3>Mise en place (panneau de gauche)</h3>
     <ul>
@@ -832,6 +846,8 @@
     // arriving = en cours de pose le long du bord ; srcIndex = rang dans la liste de socles.js
     Object.assign(base, { elsewhere: false, flankTurn: opts.flankTurn ?? null, flankEdge: opts.flankEdge ?? null,
       arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null });
+    // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
+    base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
 
     const g = el('g', { class: 'base' }, baseLayer);
     el('circle', { class: 'body', r, fill: color, 'fill-opacity': 0.85 }, g);
@@ -1351,6 +1367,7 @@
       // restreint : une figurine ne peut pas y finir son mouvement (mur, Void Rift…) ; les
       // décors Impassable sont toujours restreints
       restreint: src.restreint === true,
+      texte: src.texte ? String(src.texte) : '', // texte de la carte (terrains de bande)
     };
   }
 
@@ -1396,7 +1413,7 @@
   // Crée et dessine un décor posé (x, y = centre, angle en degrés)
   function createDecor(src, x, y, angle = 0) {
     const d = { ...src, id: nextDecorId++, x, y, angle, impassable: src.passage === 'Impassable' };
-    const g = el('g', { class: 'decor' + (decorLock.checked ? ' locked' : '') }, decorLayer);
+    const g = el('g', { class: 'decor' + (decorLock.checked && !d.bande ? ' locked' : '') + (d.bande ? ' band-terrain' : '') }, decorLayer);
     const op = VIS_OPACITY[d.visibilite] ?? 0.6;
     const shape = (attrs) => d.forme === 'rond'
       ? el('circle', { r: d.diametre / 2, ...attrs }, g)
@@ -1417,6 +1434,9 @@
     shape({ class: 'decor-outline', fill: 'none', stroke: d.passage === 'Impassable' ? '#1a1a1a' : '#000',
       'stroke-opacity': 0.8, 'stroke-width': d.passage === 'Impassable' ? 3 : 1.5,
       'stroke-dasharray': dash, 'vector-effect': 'non-scaling-stroke' });
+    // Terrain de bande : liseré de la couleur du joueur
+    if (d.bande) d.ownerEl = shape({ fill: 'none', stroke: playerColor(d.owner), 'stroke-width': 3,
+      'stroke-opacity': 0.9, 'stroke-dasharray': '2 2', 'vector-effect': 'non-scaling-stroke' });
     const label = el('text', { class: 'decor-label', 'text-anchor': 'middle', 'dominant-baseline': 'middle',
       'font-size': 0.38 }, g);
     label.textContent = d.objectif ? String(d.objNum) : d.nom; // objectif : numéro seulement
@@ -1515,9 +1535,9 @@
 
   // Liste des règles de placement que le décor d enfreint (vide = placement valide)
   function decorViolations(d) {
-    if (d.objectif) return [];
+    if (d.objectif || d.bande) return []; // terrains de bande : pas de règles de pose
     const out = [], P = decorPoly(d);
-    const near = decors.find(o => o !== d && !o.objectif && polyDistance(P, decorPoly(o)) < DECOR_GAP - 1e-6);
+    const near = decors.find(o => o !== d && !o.objectif && !o.bande && polyDistance(P, decorPoly(o)) < DECOR_GAP - 1e-6);
     if (near) out.push(`à moins de ${DECOR_GAP}" du décor « ${near.nom} »`);
     if (isRestricted(d)) {
       const obj = decors.find(o => o.objectif && polyDistance(P, decorPoly(o)) < DECOR_GAP - 1e-6);
@@ -1601,14 +1621,14 @@
   }
 
   function applyDecorLock() {
-    for (const d of decors) d.g.classList.toggle('locked', decorLock.checked);
-    if (decorLock.checked) selectDecor(null);
+    for (const d of decors) d.g.classList.toggle('locked', decorLock.checked && !d.bande);
+    if (decorLock.checked && !(selectedDecor && selectedDecor.bande)) selectDecor(null);
     renderForbidden();
   }
 
   function startDecorPointer(e, d) {
     if (netLocked()) return; // partie en ligne : pas la main (le clic déplace la vue)
-    if (decorLock.checked) return; // verrouillé : le clic passe au fond (déplacement de la vue)
+    if (decorLock.checked && !d.bande) return; // verrouillé : le clic passe au fond (déplacement de la vue) ; terrain de bande : toujours libre
     if (d.objectif) return;        // objectifs de scénario : fixes, gérés dans le panneau Scénario
     if (e.button !== 0 && e.button !== 2) return;
     e.stopPropagation();
@@ -1696,6 +1716,8 @@
     tooltip.textContent = `${d.nom} ${decorTraits(d)} — ${decorDims(d)}`
       + (isRestricted(d) && !d.objectif ? ' — restreint' : '')
       + (d.objectif ? ` — ${alignLabel(d.align)}` : '')
+      + (d.bande ? ` — terrain de bande (${playerName(d.owner)})${d.destructible ? ' [Destructible]' : ''}` : '')
+      + (d.texte ? ` — ${d.texte.length > 220 ? d.texte.slice(0, 220) + '…' : d.texte}` : '')
       + (bad.length ? ` — ⚠ ${bad.join(', ')}` : '');
     tooltip.classList.add('visible');
     moveTooltip(e);
@@ -1730,6 +1752,8 @@
   function normalizeBand(src, id) {
     const raw = Array.isArray(src.modeles) ? src.modeles : Array.isArray(src.socles) ? src.socles : [];
     const num = (v, d) => (Number(v) > 0 ? Number(v) : d);
+    const num0 = (v, d) => (v !== undefined && v !== null && v !== '' && Number(v) >= 0 ? Number(v) : d); // 0 permis
+    const strs = a => (Array.isArray(a) ? a.map(String) : []);
     return {
       id: id || src.id || newBandId(),
       nom: String(src.nom || 'Bande sans nom'),
@@ -1737,9 +1761,23 @@
       exemple: src.exemple === true,
       modeles: raw.filter(m => BASE_SIZES[m.taille] !== undefined).slice(0, MAX_MODELS_PER_LIST).map(m => ({
         nom: String(m.nom || ''), taille: Number(m.taille),
-        deplacement: num(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num(m.ki, DEFAULT_KI),
+        deplacement: num0(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num0(m.ki, DEFAULT_KI),
         traits: traitFlags(m.traits || m), // nouveau format (traits: {…}) ou ancien (booléens à plat)
+        ...(m.carte ? { carte: String(m.carte) } : {}),
+        equipements: strs(m.equipements), // Enhancements / Equipment (constructeur) : affichés seulement
       })),
+      // Constructeur de bande : informations sans effet en jeu, et terrains de bande posés sur la table
+      faction: src.faction ? String(src.faction) : '',
+      theme: src.theme ? String(src.theme) : '',
+      limiteRiz: Number(src.limiteRiz) || null,
+      coutTotal: Number.isFinite(Number(src.coutTotal)) && src.coutTotal !== null ? Number(src.coutTotal) : null,
+      evenements: (Array.isArray(src.evenements) ? src.evenements : [])
+        .map(e => ({ nom: String(e.nom || '?'), cout: e.cout ?? null, texte: String(e.texte || '') })),
+      communales: strs(src.communales),
+      terrains: (Array.isArray(src.terrains) ? src.terrains : []).map(t => ({
+        ...normalizeDecor(t), // diametreMm (constructeur) ou diametre en pouces (bande déjà normalisée)
+        auDeploiement: t.auDeploiement !== false, destructible: t.destructible === true })),
+      ...(src.constructeur ? { constructeur: src.constructeur } : {}),
     };
   }
 
@@ -2156,10 +2194,48 @@
         + (b.elsewhere ? ' elsewhere' : '') }, [
         elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '']),
         traitsOf(b).length ? elh('div', { className: 'mtraits', textContent: traitsOf(b).join(' · ') }) : '',
+        b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),
+          title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
         flInfo,
         elh('div', { className: 'mstats' }, [stat('PV', 'vie', b.vieMax), stat('Ki', 'ki', b.kiMax), actStat]),
       ]);
       box.append(row);
+    }
+    return box;
+  }
+
+  // Cartes du constructeur sous la liste des modèles : thème, Events, communales (pour information)
+  // et terrains de bande (Poser / Retirer)
+  function bandCardsList(key) {
+    const band = bandOf(key);
+    const box = elh('div', { className: 'bandcards' });
+    if (!band) return box;
+    if (band.theme || band.faction) {
+      box.append(elh('div', { className: 'bcinfo', textContent: [band.faction, band.theme && `thème ${band.theme}`].filter(Boolean).join(' · ') }));
+    }
+    if (band.terrains.length) {
+      box.append(elh('h3', { textContent: 'Terrains de bande' }));
+      band.terrains.forEach((t, i) => {
+        const onTable = decors.find(d => d.bande && d.owner === key && d.bandIdx === i);
+        const btn = onTable
+          ? elh('button', { textContent: 'Retirer', title: 'Retirer ce terrain de la table',
+            onclick: e => { e.currentTarget.blur(); if (netLocked()) return; if (pending) { flashConfirm(); return; } removeDecor(onTable); renderTracker(); renderMeasure(); } })
+          : elh('button', { textContent: 'Poser', title: 'Poser ce terrain au centre de la vue',
+            onclick: e => { e.currentTarget.blur(); placeBandTerrain(key, i); } });
+        box.append(elh('div', { className: 'bcrow', title: `${t.nom} ${decorTraits(t)} — ${decorDims(t)}${t.texte ? '\n' + t.texte : ''}` },
+          [elh('span', { className: 'bcname', textContent: t.nom }), btn]));
+      });
+    }
+    if (band.evenements.length) {
+      box.append(elh('h3', { textContent: 'Events' }));
+      for (const ev of band.evenements) {
+        box.append(elh('div', { className: 'bcrow', title: ev.texte || ev.nom },
+          [elh('span', { className: 'bcname', textContent: ev.nom }), elh('span', { className: 'bccost', textContent: ev.cout ?? '' })]));
+      }
+    }
+    if (band.communales.length) {
+      box.append(elh('h3', { textContent: 'Cartes communales' }));
+      for (const n of band.communales) box.append(elh('div', { className: 'bcrow' }, [elh('span', { className: 'bcname', textContent: n })]));
     }
     return box;
   }
@@ -2169,7 +2245,7 @@
     const card = elh('div', { className: 'pcard' });
     card.style.setProperty('--pc', alignColor(key));
     card.append(elh('div', { className: 'pname', textContent: playerName(key) }));
-    container.replaceChildren(card, modelList(key));
+    container.replaceChildren(card, modelList(key), bandCardsList(key));
     if (!def) { card.append(elh('div', { textContent: 'Partie libre', style: 'color: var(--muted)' })); return; }
     const pl = scen.players[key];
     const counter = (label, value, onMinus, onPlus, extra = []) => elh('div', { className: 'counter' }, [
@@ -2256,6 +2332,7 @@
     if (!b.name) return; // pas de nom défini : pas d'info-bulle
     hovered = b;
     tooltip.textContent = b.name + traitsOf(b).map(t => ' — ' + t).join('')
+      + (b.equipements.length ? ` — ⚙ ${b.equipements.join(', ')}` : '')
       + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}/${MAX_ACTIVATIONS}` + (b.vie === 0 ? ' — hors de combat' : '');
     tooltip.classList.add('visible');
     moveTooltip(e);
@@ -2288,9 +2365,72 @@
       createBase(s.taille, x, y, {
         srcIndex: i, // rang dans la bande (choix Flank de la mise en place)
         color: alignColor(player), angle, name: s.nom, list: key,
-        move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki,
+        move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements,
       });
     });
+    deployBandTerrains(band, player);
+  }
+
+  // ---- Terrains de bande (constructeur) ----------------------------------------
+  // Posés au déploiement devant la zone du joueur (ceux marqués auDeploiement), ou en partie par
+  // « Poser » dans la fiche du joueur. Libres : déplaçables / orientables à toutes les étapes,
+  // sans règles de pose (le texte de la carte fait foi). bandIdx = rang dans band.terrains.
+  const bandTerrainSize = t => (t.forme === 'rond' ? { w: t.diametre, h: t.diametre } : { w: t.largeur, h: t.profondeur });
+
+  function deployBandTerrains(band, player) {
+    const list = (band.terrains || []).map((t, i) => ({ t, i })).filter(o => o.t.auDeploiement);
+    if (!list.length) return;
+    // Rangées devant la zone du Joueur 1 (bas), puis symétrie centrale pour le Joueur 2
+    // Coins : juste au-delà de la zone (carré 6" ou bandes de bord), à partir du coin
+    const corner = deploySelect.value !== 'baseline';
+    const extent = deploySelect.value === 'cornerSquare' ? CORNER_SQUARE : DEPLOY_DEPTH;
+    let rowY = BOARD_SIZE - (corner ? extent : DEPLOY_DEPTH) - 1;
+    const startX = corner ? extent + 1 : null;
+    const room = corner ? BOARD_SIZE - startX - 1 : BOARD_SIZE - 2;
+    const gap = DEPLOY_GAP * 2;
+    const rows = [[]];
+    let used = 0;
+    for (const o of list) {
+      const { w } = bandTerrainSize(o.t);
+      if (rows[rows.length - 1].length && used + w > room) { rows.push([]); used = 0; }
+      rows[rows.length - 1].push(o);
+      used += w + gap;
+    }
+    for (const row of rows) {
+      const width = row.reduce((a, o) => a + bandTerrainSize(o.t).w, 0) + gap * (row.length - 1);
+      const depth = Math.max(...row.map(o => bandTerrainSize(o.t).h));
+      let x = startX ?? (BOARD_SIZE - width) / 2;
+      for (const o of row) {
+        const { w } = bandTerrainSize(o.t);
+        let px = x + w / 2, py = rowY - depth / 2, angle = 0;
+        if (player === 'j2') { px = BOARD_SIZE - px; py = BOARD_SIZE - py; } // pas de rotation : nom lisible
+        createBandTerrain(o.t, player, o.i, px, py, angle);
+        x += w + gap;
+      }
+      rowY -= depth + gap;
+    }
+  }
+
+  function createBandTerrain(t, player, idx, x, y, angle = 0) {
+    const { auDeploiement, ...src } = t;
+    const p = clampDecor(x, y);
+    return createDecor({ ...src, bande: true, owner: player, bandIdx: idx }, p.x, p.y, angle);
+  }
+
+  const bandDecors = key => decors.filter(d => d.bande && (!key || d.owner === key));
+  function removeBandTerrains() { for (const d of bandDecors()) removeDecor(d); }
+
+  // « Poser » (fiche du joueur, en partie) : au centre de la vue
+  function placeBandTerrain(key, idx) {
+    const t = (bandOf(key)?.terrains || [])[idx];
+    if (!t || netLocked()) return;
+    if (pending) { flashConfirm(); return; }
+    const r = svg.getBoundingClientRect();
+    const c = toWorld({ x: r.width / 2, y: r.height / 2 });
+    const d = createBandTerrain(t, key, idx, c.x, c.y, 0);
+    selectDecor(d);
+    renderTracker();
+    renderMeasure();
   }
 
   const diamOf = s => s.taille / MM_PER_INCH;
@@ -2359,6 +2499,7 @@
     if (pending) cancelMove();
     select(null);
     for (const b of bases.slice()) removeBase(b);
+    removeBandTerrains();
     loadLists();
     renderDeployment();
     refreshAlignments();
@@ -2422,6 +2563,7 @@
     if (!confirm('Replacer tous les socles dans les zones de déploiement ? Leurs positions actuelles seront perdues.')) return;
     select(null);
     for (const b of bases.slice()) removeBase(b);
+    removeBandTerrains();
     loadLists();
     renderMeasure();
   }
@@ -3330,7 +3472,7 @@
   // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
   // toutes lisibles (absents = false / null).
   const SAVE_FORMAT = 'bushido-plateau';
-  const SAVE_VERSION = 14;
+  const SAVE_VERSION = 15;
 
   function saveGame() {
     if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -3357,7 +3499,7 @@
         deplacement: b.move, ...traitFlags(b), impassable: b.impassable,
         vie: b.vie, vieMax: b.vieMax, ki: b.ki, kiMax: b.kiMax, act: b.act,
         elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
-        srcIndex: b.srcIndex,
+        srcIndex: b.srcIndex, equipements: b.equipements,
       })),
       decorsVerrouilles: decorLock.checked,
       decors: decors.map(d => ({
@@ -3365,6 +3507,7 @@
         forme: d.forme, largeur: d.largeur, profondeur: d.profondeur, diametre: d.diametre,
         couleur: d.couleur, role: d.role, restreint: d.restreint, x: d.x, y: d.y, angle: d.angle,
         ...(d.objectif ? { objectif: true, align: d.align, objNum: d.objNum } : {}),
+        ...(d.bande ? { bande: true, owner: d.owner, bandIdx: d.bandIdx, texte: d.texte, destructible: d.destructible === true } : {}),
       })),
       scenario: scen ? {
         id: scen.id, tailleObjectifs: objSizeSelect.value, tour: scen.tour, lastTurn: scen.lastTurn,
@@ -3419,13 +3562,14 @@
         move: Number(s.deplacement) || 0, ...traitFlags(s),
         // PV / Ki absents avant la version 8 : PV pleins, Ki à 0
         vieMax: Number(s.vieMax) > 0 ? Number(s.vieMax) : DEFAULT_VIE,
-        kiMax: Number(s.kiMax) > 0 ? Number(s.kiMax) : DEFAULT_KI,
+        kiMax: s.kiMax !== undefined && Number(s.kiMax) >= 0 ? Number(s.kiMax) : DEFAULT_KI, // Ki max 0 permis
         vie: Number.isFinite(Number(s.vie)) && s.vie !== undefined ? Number(s.vie) : null,
         ki: Number(s.ki) || 0,
         act: Number.isFinite(Number(s.act)) && s.act !== undefined ? Number(s.act) : MAX_ACTIVATIONS, // absent avant v9
         // Flank (absent avant v11)
         flankTurn: s.flankTurn ?? null, flankEdge: s.flankEdge ?? null, arriving: s.arriving === true,
         srcIndex: s.srcIndex ?? null,
+        equipements: s.equipements, // absent avant v15
       });
       b.impassable = s.impassable !== false;
       if (s.elsewhere === true) setElsewhere(b, true); // en Flank (hors de la table)
@@ -3453,7 +3597,9 @@
     for (const s of Array.isArray(data.decors) ? data.decors : []) {
       // diametre est déjà en pouces dans la sauvegarde
       const src = normalizeDecor({ ...s, diametreMm: undefined });
-      const extra = s.objectif ? { objectif: true, align: s.align || 'neutre', objNum: Number(s.objNum) || 1 } : {};
+      const extra = s.objectif ? { objectif: true, align: s.align || 'neutre', objNum: Number(s.objNum) || 1 }
+        : s.bande && (s.owner === 'j1' || s.owner === 'j2') // terrain de bande (absent avant v15)
+          ? { bande: true, owner: s.owner, bandIdx: Number(s.bandIdx) || 0, destructible: s.destructible === true } : {};
       createDecor({ ...src, ...extra }, Number(s.x) || 0, Number(s.y) || 0, Number(s.angle) || 0);
     }
     applyDecorLock();
@@ -3710,10 +3856,21 @@
           elh('span', { textContent: band ? `${band.modeles.length} modèle(s)` : 'aucune bande' }),
           elh('button', { textContent: '✎ Éditer', disabled: !band,
             onclick: e => { e.currentTarget.blur(); openBandEditor(band, key); } })]),
+        band && bandCardsSummary(band) ? elh('div', { className: 'bp-cards', textContent: bandCardsSummary(band) }) : '',
       ]);
       card.style.setProperty('--pc', alignColor(key));
       return card;
     }));
+  }
+
+  // Résumé des cartes du constructeur : faction, riz, terrains, Events
+  function bandCardsSummary(band) {
+    const parts = [];
+    if (band.faction) parts.push(band.faction);
+    if (band.coutTotal !== null && band.coutTotal !== undefined) parts.push(`${band.coutTotal}${band.limiteRiz ? '/' + band.limiteRiz : ''} riz`);
+    if (band.terrains.length) parts.push(`${band.terrains.length} terrain(s)`);
+    if (band.evenements.length) parts.push(`${band.evenements.length} event(s)`);
+    return parts.join(' · ');
   }
 
   // Chargement d'une partie : les bandes jouées redeviennent les bandes choisies (ajoutées à la
@@ -3760,7 +3917,7 @@
     document.getElementById('bandNote').textContent = b.exemple
       ? 'Bande d\'exemple (socles.js) : elle ne peut pas être modifiée, « Enregistrer » crée une copie.' : '';
     document.getElementById('bandRows').replaceChildren(...b.modeles.map((m, i) => {
-      const num = (field, min = 1) => {
+      const num = (field, min = field === 'vie' ? 1 : 0) => {
         const inp = elh('input', { type: 'number', min, step: 1, value: m[field] });
         inp.addEventListener('input', () => { m[field] = Number(inp.value); });
         return inp;
@@ -3795,14 +3952,14 @@
     document.getElementById('bandDup').disabled = !b.id;
   }
 
-  // Validation : nom, au moins 1 modèle, valeurs strictement positives
+  // Validation : nom, au moins 1 modèle, PV > 0, déplacement et Ki ≥ 0
   function bandErrors(b) {
     const errs = [];
     if (!b.nom.trim()) errs.push('donnez un nom à la bande');
     if (!b.modeles.length) errs.push('ajoutez au moins un modèle');
     b.modeles.forEach((m, i) => {
       for (const f of ['deplacement', 'vie', 'ki']) {
-        if (!(Number(m[f]) > 0)) errs.push(`modèle ${i + 1} : ${f === 'deplacement' ? 'déplacement' : f.toUpperCase() === 'VIE' ? 'PV' : 'Ki'} invalide`);
+        if (!(Number(m[f]) > 0) && !(f !== 'vie' && Number(m[f]) === 0)) errs.push(`modèle ${i + 1} : ${f === 'deplacement' ? 'déplacement' : f.toUpperCase() === 'VIE' ? 'PV' : 'Ki'} invalide`);
       }
     });
     return errs;
@@ -3917,8 +4074,8 @@
     if (e.key === 'm' || e.key === 'M') setMeasureMode(!measureMode);
     else if (e.key === 'Escape' && measureMode) setMeasureMode(false);
     else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) removeBase(selected);
-    else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedDecor && !decorLock.checked) {
-      if (pending) flashConfirm(); else removeDecor(selectedDecor);
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedDecor && (!decorLock.checked || selectedDecor.bande)) {
+      if (pending) flashConfirm(); else { const wasBand = selectedDecor.bande; removeDecor(selectedDecor); if (wasBand) renderTracker(); }
     }
     else if (e.key === 'Enter' && pending) { e.preventDefault(); if (!okButton.disabled) validateMove(); }
     else if (e.key === 'Escape' && pending) cancelMove();
