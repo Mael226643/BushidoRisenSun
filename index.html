@@ -111,6 +111,14 @@
   .bandcards .bcrow.played .bcname { text-decoration: line-through; color: var(--muted); }
   .bandcards .bcrow button { padding: 1px 7px; font-size: 12px; }
   .bandcards .bcinfo { color: var(--muted); font-size: 12px; }
+  /* Noms de cartes cliquables (thème, communales, terrains, Events) : carte affichée au bord du plateau */
+  .bandcards .bcrow button.cardlink, .bandcards .bcinfo button.cardlink { background: none; border: none; padding: 0;
+    font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .bandcards button.cardlink:hover { text-decoration: underline; }
+  .bandcards button.cardlink.on { color: #ffd54a; }
+  .bandtop { margin: 8px 0 2px; }
+  .bandtop .bcinfo button.cardlink { color: var(--text, #e8e8e8); font-weight: 600; }
+  #cardPanel .cp-text { white-space: pre-wrap; }
   .band-pick .bp-cards { color: var(--muted); font-size: 12px; margin-top: 3px; }
   .band-actions a { display: inline-block; margin-top: 6px; color: #8fc2ff; font-size: 13px; }
   .mrow .mstats { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; }
@@ -141,8 +149,8 @@
   body.net-locked .lockable:not(.side), body.net-locked .side.lockable > :not(.melee-box):not(.player-side) { pointer-events: none; opacity: 0.55; }
   /* Colonne de chaque joueur (en ligne) : modifiable par son propriétaire même sans la main ;
      colonne adverse en lecture seule (noms cliquables) ; actions sur le plateau réservées à la main */
-  .player-side.col-ro :is(button:not(.mname), input, select, label) { pointer-events: none; }
-  .player-side.col-ro :is(button:not(.mname), input, select) { opacity: 0.4; }
+  .player-side.col-ro :is(button:not(.mname):not(.cardlink), input, select, label) { pointer-events: none; }
+  .player-side.col-ro :is(button:not(.mname):not(.cardlink), input, select) { opacity: 0.4; }
   body.net-locked .player-side .board-act { pointer-events: none; opacity: 0.4; }
   #stateEditor.ro .se-row :is(button, select) { pointer-events: none; opacity: 0.4; }
   #stateEditor .se-ro { color: var(--muted); font-size: 12px; padding: 4px 2px 0; }
@@ -690,6 +698,7 @@
       <li>L'adversaire ouvre la même page, <b>🌐 En ligne</b> → saisit le code → <b>Rejoindre</b> : il joue le Joueur 2</li>
       <li>Seul le joueur qui a <b>la main</b> agit (mise en place comprise) ; l'autre voit la partie se mettre à jour en direct, en lecture seule (zoom, vue, mesure et aide restent libres)</li>
       <li><b>Fin de mon tour ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider)</li>
+      <li><b>Cartes</b> : cliquer sur une figurine, ou sur le nom du thème, d'une carte communale, d'un terrain de bande ou d'un Event dans la colonne d'un joueur (ou sur un terrain de bande posé), affiche sa carte au bord du plateau ; un second clic sur le même nom la ferme. Le thème et les cartes communales (avec leur réserve de Ki) sont en haut de la colonne</li>
       <li><b>Pas votre tour</b> : un clic sur n'importe quelle figurine (la vôtre ou une adverse) la sélectionne et affiche sa carte, sans la déplacer ; cliquer-glisser déplace la vue. La sélection reste quand l'adversaire joue</li>
       <li><b>Votre colonne</b> reste modifiable même quand ce n'est pas votre tour : PV, Ki, activations, états et jetons (aussi depuis la palette, sur vos figurines), Pass Tokens, SP / VP, prières, VIM, Events joués, Ki communal — pour refléter une mêlée ou un tir. La colonne adverse est en lecture seule (on peut cliquer sur les noms). Poser / retirer un terrain ou une invocation, Flank, Déployer restent réservés au joueur qui a la main</li>
       <li>Les lancers de dés sont partagés. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
@@ -1116,6 +1125,7 @@
   }
 
   function select(b) {
+    cardFocus = null; // carte de thème / Event / terrain / communale remplacée (ou fermée)
     if (b) selectDecor(null);
     if (selected) selected.g.classList.remove('selected');
     selected = b;
@@ -1169,8 +1179,77 @@
     return byId || (m.carte ? findCard(m.carte, ['profil', 'invocation'], band) : null);
   }
 
+  // Carte affichée sans figurine : thème, Event, terrain de bande ou carte communale d'un joueur
+  // ({ key: 'j1' | 'j2', kind: 'theme' | 'evenement' | 'terrain' | 'communale', idx }). Locale.
+  let cardFocus = null;
+  function focusInfo(f) {
+    const band = f && bandOf(f.key);
+    if (!band) return null;
+    if (f.kind === 'theme') {
+      if (!band.theme) return null;
+      const byId = band.constructeur && CARD_DB[band.constructeur.theme];
+      return { c: byId && byId.genre === 'theme' ? byId : findCard(band.theme, ['theme'], band), nom: band.theme, label: 'Thème', texte: '' };
+    }
+    if (f.kind === 'evenement') {
+      const ev = band.evenements[f.idx];
+      return ev ? { c: findCard(ev.nom, ['evenement', 'autre'], band), nom: ev.nom, label: 'Event', texte: ev.texte || '', cout: ev.cout } : null;
+    }
+    if (f.kind === 'terrain') {
+      const t = band.terrains[f.idx];
+      return t ? { c: findCard(t.nom, ['terrain'], band), nom: t.nom, label: 'Terrain',
+        texte: [`${decorTraits(t)} — ${decorDims(t)}`, t.texte].filter(Boolean).join('\n') } : null;
+    }
+    if (f.kind === 'communale') {
+      const n = band.communales[f.idx];
+      return n ? { c: findCard(n, ['communale'], band), nom: n, label: 'Carte communale', texte: '' } : null;
+    }
+    return null;
+  }
+  const hasFocusCard = f => { const i = focusInfo(f); return !!(i && (i.c || i.texte)); };
+  const sameFocus = (a, b) => !!a && !!b && a.key === b.key && a.kind === b.kind && a.idx === b.idx;
+  // Clic sur un nom : affiche la carte (un second clic sur le même nom la ferme)
+  function showCardFocus(f, { toggle = true } = {}) {
+    if (!hasFocusCard(f)) return;
+    const close = toggle && sameFocus(cardFocus, f);
+    if (selected) select(null);
+    cardFocus = close ? null : f;
+    if (!close && !cardShown) { setCardShown(true); return; }
+    renderCardPanel();
+    renderTracker(); // nom en surbrillance dans la colonne
+  }
+  const cardSide = () => (cardFocus ? cardFocus.key : selected ? playerOfList(selected.list) : null);
+  const anyBandCards = () => ['j1', 'j2'].some(k => {
+    const band = bandOf(k);
+    return !!band && !!(band.theme || band.evenements.length || band.terrains.length || band.communales.length);
+  });
+
+  function renderFocusCard() {
+    const info = focusInfo(cardFocus);
+    if (!info || !(info.c || info.texte)) { cardFocus = null; return false; }
+    const c = info.c;
+    const key = ['F', cardFocus.key, cardFocus.kind, cardFocus.idx, c ? c.id : info.nom].join('|');
+    cardPanel.hidden = false;
+    cardPanel.style.setProperty('--pc', alignColor(cardFocus.key));
+    if (key !== cardPanelKey) {
+      cardPanelKey = key;
+      const title = cardPanel.querySelector('.cp-title');
+      title.replaceChildren(info.nom);
+      const cout = c ? c.cout : info.cout;
+      const sub = [info.label, Number(cout) > 0 ? `${cout} riz` : '',
+        ((c && c.types) || []).join(', ')].filter(Boolean).join(' · ');
+      title.append(elh('span', { className: 'cp-sub', textContent: sub }));
+      const body = cardPanel.querySelector('.cp-body');
+      body.replaceChildren(c ? window.Fiche.ficheOf(c) : elh('div', { className: 'fiche cp-text', textContent: info.texte }));
+      body.scrollTop = 0;
+    }
+    positionCardPanel();
+    positionConfirm();
+    return true;
+  }
+
   function renderCardPanel() {
     cardBtn.classList.toggle('active', cardShown);
+    if (cardFocus && cardShown && renderFocusCard()) return;
     const b = selected;
     const c = b && cardShown ? cardOfBase(b) : null;
     if (!c) { cardPanel.hidden = true; cardPanelKey = null; positionConfirm(); return; }
@@ -1203,11 +1282,12 @@
 
   // Contre le bord du plateau (au-delà de la réserve si elle est affichée), sans sortir de la zone
   function positionCardPanel() {
-    if (cardPanel.hidden || !selected) return;
+    const side = cardSide();
+    if (cardPanel.hidden || !side) return;
     const r = svg.getBoundingClientRect();
     const gap = 12;
     const out = reserveShown() ? RES_GAP + RES_W : 0;
-    const left = playerOfList(selected.list) === 'j1';
+    const left = side === 'j1';
     // Largeur adaptée à la place libre à côté du plateau (240 à 320 px) ; sinon la carte passe
     // par-dessus le bord du plateau
     const space = left ? view.tx - out * view.scale - gap - 8 : r.width - (view.tx + (BOARD_SIZE + out) * view.scale) - gap - 8;
@@ -1520,7 +1600,7 @@
 
   // Pixels réservés de chaque côté du plateau pour la carte (largeur minimale 240 + marges)
   const CARD_ROOM = 262;
-  const cardRoom = () => (cardShown && bases.some(b => cardOfBase(b)) ? CARD_ROOM : 0);
+  const cardRoom = () => (cardShown && (bases.some(b => cardOfBase(b)) || anyBandCards()) ? CARD_ROOM : 0);
 
   // ---- Obstacles ------------------------------------------------------------
   // Objets qui bloquent le socle b : tous les autres objets impassables
@@ -2082,6 +2162,8 @@
     if (selectedDecor) selectedDecor.g.classList.remove('selected');
     selectedDecor = d;
     if (d) { d.g.classList.add('selected'); select(null); }
+    // Terrain de bande : sa carte s'affiche, comme pour une figurine
+    if (d && d.bande && d.owner) showCardFocus({ key: d.owner, kind: 'terrain', idx: d.bandIdx }, { toggle: false });
   }
 
   function removeDecor(d) {
@@ -2250,7 +2332,9 @@
   }
 
   function startDecorPointer(e, d) {
-    if (netLocked()) return; // partie en ligne : pas la main (le clic déplace la vue)
+    // Partie en ligne sans la main : le glisser déplace la vue ; un simple clic sur un terrain de bande
+    // affiche sa carte
+    if (netLocked()) { if (e.button === 0 && d.bande) lockedClickDecor = d; return; }
     if (decorLock.checked && !d.bande) return; // verrouillé : le clic passe au fond (déplacement de la vue) ; terrain de bande : toujours libre
     if (d.objectif) return;        // objectifs de scénario : fixes, gérés dans le panneau Scénario
     if (e.button !== 0 && e.button !== 2) return;
@@ -2956,13 +3040,45 @@
 
   // Cartes du constructeur sous la liste des modèles : thème, Events, communales (pour information)
   // et terrains de bande (Poser / Retirer)
+  // Nom de carte : bouton qui affiche la carte (ou simple texte si la carte est introuvable)
+  function cardLink(key, kind, idx, text, extraClass = '') {
+    const f = { key, kind, idx };
+    if (!hasFocusCard(f)) return elh('span', { className: extraClass, textContent: text });
+    return elh('button', { className: `cardlink ${extraClass}` + (sameFocus(cardFocus, f) ? ' on' : ''), textContent: text,
+      title: 'Afficher la carte', onclick: e => { e.currentTarget.blur(); showCardFocus(f); } });
+  }
+
+  // Haut de la colonne (au-dessus des figurines) : faction · thème, puis les cartes communales et
+  // leur réserve de Ki (à portée de main pendant la partie)
+  function bandTopList(key) {
+    const band = bandOf(key);
+    const box = elh('div', { className: 'bandcards bandtop' });
+    if (!band) return box;
+    if (band.theme || band.faction) {
+      const info = elh('div', { className: 'bcinfo' }, [band.faction || '']);
+      if (band.theme) info.append(band.faction ? ' · Thème : ' : 'Thème : ', cardLink(key, 'theme', 0, band.theme));
+      box.append(info);
+    }
+    if (band.communales.length) {
+      box.append(elh('h3', { textContent: 'Cartes communales' }));
+      band.communales.forEach((n, i) => {
+        // Réserve de Ki commune de la carte (Ki des modèles de la communauté)
+        const v = (kiCommun[key] || {})[n] || 0;
+        const set = d => { if (!colEditable(key)) return; kiCommun[key] = { ...(kiCommun[key] || {}), [n]: Math.max(0, v + d) }; renderTracker(); };
+        box.append(elh('div', { className: 'bcrow', title: 'Ki de la réserve commune de la carte' }, [
+          cardLink(key, 'communale', i, n, 'bcname'),
+          elh('button', { textContent: '−', disabled: v <= 0, onclick: () => set(-1) }),
+          elh('span', { className: 'bccost', textContent: `Ki ${v}` }),
+          elh('button', { textContent: '+', onclick: () => set(1) })]));
+      });
+    }
+    return box;
+  }
+
   function bandCardsList(key) {
     const band = bandOf(key);
     const box = elh('div', { className: 'bandcards' });
     if (!band) return box;
-    if (band.theme || band.faction) {
-      box.append(elh('div', { className: 'bcinfo', textContent: [band.faction, band.theme && `thème ${band.theme}`].filter(Boolean).join(' · ') }));
-    }
     if (band.terrains.length) {
       box.append(elh('h3', { textContent: 'Terrains de bande' }));
       band.terrains.forEach((t, i) => {
@@ -2977,7 +3093,7 @@
           : elh('button', { className: 'board-act', textContent: 'Poser', title: 'Poser ce terrain au centre de la vue',
             onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) placeBandTerrain(key, i); } });
         box.append(elh('div', { className: 'bcrow', title: `${t.nom} ${decorTraits(t)} — ${decorDims(t)}${t.texte ? '\n' + t.texte : ''}` },
-          [elh('span', { className: 'bcname', textContent: t.nom }), btn]));
+          [cardLink(key, 'terrain', i, t.nom, 'bcname'), btn]));
       });
     }
     if (band.invocations.length) {
@@ -3003,22 +3119,9 @@
           eventsPlayed[key] = cb.checked ? [...new Set([...eventsPlayed[key], i])] : eventsPlayed[key].filter(x => x !== i);
           renderTracker();
         });
-        box.append(elh('label', { className: 'bcrow' + (played ? ' played' : ''), title: ev.texte || ev.nom },
-          [cb, elh('span', { className: 'bcname', textContent: ev.nom }), elh('span', { className: 'bccost', textContent: ev.cout ?? '' })]));
+        box.append(elh('div', { className: 'bcrow' + (played ? ' played' : ''), title: ev.texte || ev.nom },
+          [cb, cardLink(key, 'evenement', i, ev.nom, 'bcname'), elh('span', { className: 'bccost', textContent: ev.cout ?? '' })]));
       });
-    }
-    if (band.communales.length) {
-      box.append(elh('h3', { textContent: 'Cartes communales' }));
-      for (const n of band.communales) {
-        // Réserve de Ki commune de la carte (Ki des modèles de la communauté)
-        const v = (kiCommun[key] || {})[n] || 0;
-        const set = d => { if (!colEditable(key)) return; kiCommun[key] = { ...(kiCommun[key] || {}), [n]: Math.max(0, v + d) }; renderTracker(); };
-        box.append(elh('div', { className: 'bcrow', title: 'Ki de la réserve commune de la carte' }, [
-          elh('span', { className: 'bcname', textContent: n }),
-          elh('button', { textContent: '−', disabled: v <= 0, onclick: () => set(-1) }),
-          elh('span', { className: 'bccost', textContent: `Ki ${v}` }),
-          elh('button', { textContent: '+', onclick: () => set(1) })]));
-      }
     }
     return box;
   }
@@ -3029,7 +3132,7 @@
     card.style.setProperty('--pc', alignColor(key));
     card.append(elh('div', { className: 'pname', textContent: playerName(key) }));
     container.classList.toggle('col-ro', !colEditable(key)); // en ligne : colonne adverse en lecture seule
-    container.replaceChildren(card, modelList(key), bandCardsList(key));
+    container.replaceChildren(card, bandTopList(key), modelList(key), bandCardsList(key));
     // Pass Tokens du joueur (aussi en partie libre) : simple compteur, géré par les joueurs
     const pt = passTokens[key];
     const setPt = n => { if (!colEditable(key)) return; passTokens[key] = Math.max(0, Math.min(PASS_MAX, n)); renderTracker(); };
@@ -4163,7 +4266,7 @@
     const w = confirmBox.offsetWidth, h = confirmBox.offsetHeight;
     let x = view.tx + BOARD_SIZE * view.scale + 16;
     // Carte affichée à droite (Joueur 2) : boutons contre le bord gauche pour ne pas la masquer
-    if (!cardPanel.hidden && selected && playerOfList(selected.list) === 'j2') x = view.tx - w - 16;
+    if (!cardPanel.hidden && cardSide() === 'j2') x = view.tx - w - 16;
     let y = view.ty + BOARD_SIZE * view.scale / 2 - h / 2;
     x = Math.max(8, Math.min(r.width - w - 8, x));
     y = Math.max(8, Math.min(r.height - h - 8, y));
@@ -4540,13 +4643,14 @@
   }, true);
 
   let lockedClickBase = null; // figurine cliquée sans la main (sélectionnée si le pointeur ne bouge pas)
+  let lockedClickDecor = null; // terrain de bande cliqué sans la main (sa carte s'affiche)
   svg.addEventListener('pointerdown', e => {
     // Clic sur le fond : déplacer la vue (gauche, milieu ou droit)
     if (drag || rot || decorDrag || decorRot) return;
-    const clickBase = lockedClickBase;
-    lockedClickBase = null;
-    if (!clickBase) { select(null); selectDecor(null); }
-    pan = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, clickBase };
+    const clickBase = lockedClickBase, clickDecor = lockedClickDecor;
+    lockedClickBase = null; lockedClickDecor = null;
+    if (!clickBase && !clickDecor) { select(null); selectDecor(null); }
+    pan = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, clickBase, clickDecor };
     svg.classList.add('panning');
     svg.setPointerCapture(e.pointerId);
   });
@@ -4571,7 +4675,10 @@
     if ((decorDrag && e.pointerId === decorDrag.pointerId) || (decorRot && e.pointerId === decorRot.pointerId)) endDecorPointer();
     if (pan && e.pointerId === pan.pointerId) {
       // Sans la main : clic sans glisser sur une figurine → sélection (carte affichée)
-      if (pan.clickBase && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 4) select(pan.clickBase);
+      const still = Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 4;
+      if (pan.clickBase && still) select(pan.clickBase);
+      if (pan.clickDecor && still && decors.includes(pan.clickDecor))
+        showCardFocus({ key: pan.clickDecor.owner, kind: 'terrain', idx: pan.clickDecor.bandIdx }, { toggle: false });
       pan = null; svg.classList.remove('panning');
     }
   };
@@ -5111,7 +5218,9 @@
     const mine = phase === 'jeu' && net.seat ? colState(net.seat) : null;
     // Sélection locale (carte affichée) : conservée si la même figurine existe toujours
     const sel = selected ? { i: bases.indexOf(selected), list: selected.list, name: selected.name } : null;
+    const focus = cardFocus;
     loadGame(msg.data, { remote: true });
+    if (focus && !sel && hasFocusCard(focus)) { cardFocus = focus; renderCardPanel(); renderTracker(); }
     if (sel) {
       const nb = bases[sel.i];
       if (nb && nb.list === sel.list && nb.name === sel.name && !nb.elsewhere) select(nb);
