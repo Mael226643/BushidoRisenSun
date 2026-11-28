@@ -1764,6 +1764,7 @@
         deplacement: num0(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num0(m.ki, DEFAULT_KI),
         traits: traitFlags(m.traits || m), // nouveau format (traits: {…}) ou ancien (booléens à plat)
         ...(m.carte ? { carte: String(m.carte) } : {}),
+        ...(m.vim === true ? { vim: true } : {}), // éligible VIM (constructeur)
         equipements: strs(m.equipements), // Enhancements / Equipment (constructeur) : affichés seulement
       })),
       // Constructeur de bande : informations sans effet en jeu, et terrains de bande posés sur la table
@@ -2285,6 +2286,14 @@
     }
     if (def.vim) {
       const input = elh('input', { type: 'text', value: pl.vim, placeholder: 'Nom du VIM' });
+      // Figurines éligibles (bande du constructeur) proposées dans la liste
+      const vims = (bandOf(key)?.modeles || []).filter(m => m.vim).map(m => m.nom);
+      if (vims.length) {
+        const dl = elh('datalist', { id: `vimList-${key}` }, vims.map(n => elh('option', { value: n })));
+        input.setAttribute('list', dl.id);
+        input.title = 'Éligibles : ' + vims.join(', ');
+        card.append(dl);
+      }
       input.addEventListener('input', () => { pl.vim = input.value; });
       card.append(elh('div', { className: 'counter' }, [elh('span', { className: 'lbl', textContent: 'VIM' }), input]));
     }

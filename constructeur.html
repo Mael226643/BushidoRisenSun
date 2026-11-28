@@ -65,6 +65,7 @@
   .tag { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 3px; background: #44474d; color: #ddd; margin-left: 4px; font-weight: 400; }
   .tag.ronin { background: #5a2b2b; }
   .tag.unique { background: #5a4a1e; color: var(--gold); }
+  .tag.vim { background: #1e4a5a; color: #9fe3ff; }
   .cost { font-weight: 700; color: var(--gold); white-space: nowrap; }
   .stats { color: #cfd2d6; font-size: 12px; margin-top: 2px; }
   .stats b { color: var(--text); }
@@ -228,6 +229,10 @@
   const reserveItems = () => state.items.filter(it => it.reserve);
   const itemsOf = (...genres) => mainItems().filter(it => genres.includes(genreOf(it)));
   const isRonin = c => c.faction === 'Ronin';
+  // VIM (scénarios) : figurine Unique, ni Insignificant, ni Animal, ni Abomination
+  const vimOk = (c, f) => c.genre === 'profil' && !!c.unique
+    && !(c.types || []).some(t => t === 'Animal' || t === 'Abomination')
+    && !(f ? [f] : c.figurines).some(x => /\bInsignificant\b/.test(x.traitsTexte || ''));
   const fmtCost = v => (v === null || v === undefined ? '—' : String(v));
 
   // Coût d'une carte choisie (profil : coût de la carte + figurines choisies)
@@ -828,6 +833,7 @@
           h('span', { class: 'name', title: 'Afficher / masquer le détail', onclick: () => { open ? expanded.delete(c.id) : expanded.add(c.id); renderCatalog(); } },
             c.nom,
             c.unique ? h('span', { class: 'tag unique', text: 'Unique' }) : null,
+            vimOk(c) ? h('span', { class: 'tag vim', text: 'VIM', title: 'Peut être VIM (scénarios) : Unique, ni Insignificant, ni Animal, ni Abomination' }) : null,
             isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
             c.genre === 'equipement' || c.genre === 'amelioration' ? h('span', { class: 'tag', text: GENRE_LABEL[c.genre] }) : null,
             c.genre === 'terrain' && c.enJeu ? h('span', { class: 'tag', text: 'posé en partie' }) : null,
@@ -893,7 +899,8 @@
     for (const it of profs) {
       const c = card(it.id);
       const box = h('div', { class: 'bitem' + (it.slots.some(Boolean) && allowed(it.id) ? '' : ' warn') },
-        h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null),
+        h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
+          vimOk(c) ? h('span', { class: 'tag vim', text: 'VIM' }) : null),
           h('span', { class: 'cost', text: itemCost(it), title: themeDiscount(it) ? `dont −${themeDiscount(it)} riz (thème)` : null },
             themeDiscount(it) ? h('span', { class: 'note', text: ` (−${themeDiscount(it)} thème)` }) : null), removeBtn(it.uid)));
       c.figurines.forEach((f, i) => {
@@ -1001,7 +1008,7 @@
       coutTotal: totalCost(),
       theme: state.theme && card(state.theme) ? card(state.theme).nom : '',
       modeles: models.map(m => ({
-        nom: m.nom, taille: m.taille, deplacement: m.f.deplacement, vie: m.f.vie, ki: m.f.ki,
+        nom: m.nom, taille: m.taille, deplacement: m.f.deplacement, vie: m.f.vie, ki: m.f.ki, vim: vimOk(m.c, m.f),
         traits: { ...(m.f.traits || {}) }, carte: m.c.nom, equipements: equips(m.key),
       })),
       evenements: itemsOf('evenement', 'autre').map(it => ({ nom: card(it.id).nom, cout: card(it.id).cout, texte: card(it.id).texte || '' })),
