@@ -480,6 +480,9 @@
     const names = [m.c.nom, m.f.nom, m.nom].map(norm);
     if ((m.c.types || []).some(x => norm(x) === t)) return true;
     if (names.some(n => n === t || n.split(/[ ,]+/).includes(t) || (t.length > 4 && n.includes(t)))) return true;
+    // Faute de frappe dans les données officielles (« Requirement [Taka Toshifluki] » pour Taka
+    // Toshiyuki) : nom complet à 2 lettres près, seulement pour les noms assez longs
+    if (t.length >= 10 && names.some(n => Math.abs(n.length - t.length) <= 2 && editDist(n, t) <= 2)) return true;
     if (t === 'unique') return !!m.c.unique;
     return traitHas(m, t) && /^(insignificant|cavalry|construct|kami|swarm|soulless|flank|cloudwalk)$/.test(t);
   }
