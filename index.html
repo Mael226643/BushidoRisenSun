@@ -278,6 +278,22 @@
   .base-name.ko { fill: #9a9a9a; }  .measure-text { font: 600 14px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
     paint-order: stroke; pointer-events: none; }
 </style>
+<script>
+  // Mesure d'audience GoatCounter (sans cookies, sans données personnelles), seulement sur le site
+  // publié (pas en local) — tableau de bord : https://bushido-mael.goatcounter.com
+  if (location.hostname.endsWith('github.io')) {
+    const gc = document.createElement('script');
+    gc.async = true;
+    gc.src = 'https://gc.zgo.at/count.js';
+    gc.dataset.goatcounter = 'https://bushido-mael.goatcounter.com/count';
+    document.head.appendChild(gc);
+  }
+  // Événement compté (lancement d'une partie, partie en ligne, bande envoyée…) ; sans effet en local
+  window.trackEvent = (path, title) => {
+    try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path, title, event: true }); }
+    catch { /* mesure indisponible */ }
+  };
+</script>
 </head>
 <body>
 <div id="app">
@@ -2190,6 +2206,7 @@
       const left = bases.filter(b => b.reserve).length;
       if (left && !confirm(`${left} figurine(s) sont encore en réserve. Commencer quand même ? (elles pourront être posées pendant la partie)`)) return;
       if (!confirm('Commencer la partie ? Les menus de mise en place ne seront plus accessibles.')) return;
+      window.trackEvent('debut-de-partie', 'Début de partie' + (net.active ? ' (en ligne)' : ''));
     }
     setPhase(PHASES[Math.min(PHASES.indexOf(phase) + 1, PHASES.length - 1)]);
   }
@@ -4350,6 +4367,7 @@
       net.connected = true;
       netError('');
       if (net.seat === 'j1') netSend(true); // l'hôte transmet la partie en cours au nouvel arrivant
+      else window.trackEvent('en-ligne-rejointe', 'Partie en ligne rejointe');
       if (net.seat === 'j1' && melee) netMsg({ type: 'melee', op: 'start', melee });
       refreshNetUi();
     });
@@ -4380,6 +4398,7 @@
     const peer = netPeer(code);
     if (!peer) return;
     Object.assign(net, { peer, seat: 'j1', hand: 'j1', active: true, connected: false, code, lastSent: '' });
+    window.trackEvent('en-ligne-creee', 'Partie en ligne créée');
     peer.on('connection', conn => {
       if (net.conn) { conn.on('open', () => conn.close()); return; } // une seule adversaire
       netAttach(conn);

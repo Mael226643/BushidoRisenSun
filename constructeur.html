@@ -123,6 +123,22 @@
     html, body { height: auto; }
   }
 </style>
+<script>
+  // Mesure d'audience GoatCounter (sans cookies, sans données personnelles), seulement sur le site
+  // publié (pas en local) — tableau de bord : https://bushido-mael.goatcounter.com
+  if (location.hostname.endsWith('github.io')) {
+    const gc = document.createElement('script');
+    gc.async = true;
+    gc.src = 'https://gc.zgo.at/count.js';
+    gc.dataset.goatcounter = 'https://bushido-mael.goatcounter.com/count';
+    document.head.appendChild(gc);
+  }
+  // Événement compté (lancement d'une partie, partie en ligne, bande envoyée…) ; sans effet en local
+  window.trackEvent = (path, title) => {
+    try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path, title, event: true }); }
+    catch { /* mesure indisponible */ }
+  };
+</script>
 </head>
 <body>
 <header>
@@ -1417,6 +1433,7 @@
     const data = exportData();
     const slug = data.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '');
     downloadJson(data, `bande-${slug || 'sans-nom'}.json`);
+    window.trackEvent('bande-exportee', 'Bande exportée (constructeur)');
   }
 
   // Envoi direct : la bande (format d'export) est écrite dans la bibliothèque de l'application
@@ -1433,6 +1450,7 @@
     if (i >= 0) lib[i] = data; else lib.push(data);
     try { localStorage.setItem(APP_STORE_KEY, JSON.stringify(lib)); }
     catch { alert('Impossible d\'écrire dans le stockage du navigateur : utilisez « Exporter la bande ».'); return false; }
+    window.trackEvent('bande-envoyee', "Bande envoyée à l'application (constructeur)");
     alert(`« ${data.nom} » ${i >= 0 ? 'mise à jour' : 'ajoutée'} dans l'application : choisissez-la à l'étape Bandes.`);
     return true;
   }
