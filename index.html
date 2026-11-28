@@ -293,6 +293,39 @@
     background: rgba(20, 20, 22, 0.92); color: #fff; border: 1px solid #555; border-radius: 4px;
     padding: 3px 8px; font-size: 13px; white-space: nowrap; }
   #tooltip.visible { display: block; }
+  #tooltip.wrap { white-space: pre-line; max-width: 360px; }
+  /* Marqueurs d'état : palette (sous le bandeau de partie), jetons du plateau, éditeur */
+  #statePalette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 12px;
+    background: #24262a; border-bottom: 1px solid #000; font-size: 12px; }
+  #statePalette[hidden] { display: none; }
+  #statePalette .sp-hint { color: var(--muted); margin-right: 4px; }
+  #statePalette .sp-chip { padding: 2px 7px; font-size: 12px; cursor: grab; touch-action: none; user-select: none; }
+  .state-ghost { position: fixed; z-index: 50; pointer-events: none; font-size: 22px; transform: translate(-50%, -50%);
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.7)); }
+  .base.state-target .rim { stroke: #ffd54a; stroke-width: 0.12; }
+  .state-tok { cursor: pointer; }
+  .state-tok rect { fill: rgba(20, 20, 22, 0.88); stroke-width: 1.5; }
+  .state-tok text { font: 600 12px system-ui, sans-serif; fill: #fff; }
+  .state-tok:hover rect { fill: rgba(60, 60, 66, 0.95); }
+  #stateEditor { position: absolute; z-index: 4; width: 280px; max-height: 70%; overflow-y: auto;
+    background: rgba(32, 33, 37, 0.97); border: 1px solid #555; border-top: 3px solid var(--pc, #888);
+    border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,0.6); padding: 6px 8px 8px; font-size: 13px; }
+  #stateEditor[hidden] { display: none; }
+  #stateEditor .se-head { display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: 4px; }
+  #stateEditor .se-head span { flex: 1; }
+  #stateEditor button, #stateEditor select { padding: 1px 6px; font-size: 12px; }
+  #stateEditor .se-row { border-top: 1px solid #3a3a3a; padding: 4px 0; }
+  #stateEditor .se-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #stateEditor .se-name { flex: 1; }
+  #stateEditor .se-vals { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 0 22px; }
+  #stateEditor .se-val { background: #3a3d43; border: 1px solid #555; border-radius: 10px; padding: 0 2px 0 7px; }
+  #stateEditor .se-val button { border: none; background: none; padding: 0 4px; }
+  #stateEditor .se-add { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 4px 0 0 22px; color: var(--muted); }
+  #stateEditor .se-empty { color: var(--muted); padding: 2px 0 4px; }
+  #stateEditor .se-new { display: flex; gap: 6px; border-top: 1px solid #3a3a3a; padding-top: 6px; }
+  #stateEditor .se-new select { flex: 1; }
+  .mrow .mstates { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; margin-top: 2px; }
+  .mrow .mstates button { padding: 0 6px; font-size: 11px; }
   .base { cursor: move; }
   .base.selected .rim { stroke: #ffd54a; }
   .base-name { font: 600 12px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
@@ -397,9 +430,11 @@
     </span>
     <span class="gb-vp" id="gbVp"></span>
     <span class="gb-note" id="gbNote" hidden></span>
-    <button id="meleeBtn" class="gb-right" title="Échange de mêlée : chaque joueur choisit en secret ses dés d'attaque et de défense">⚔ Mêlée</button>
+    <button id="statesBtn" class="gb-right" title="Afficher la palette des marqueurs d'état (à glisser sur une figurine)">🏷 États</button>
+    <button id="meleeBtn" title="Échange de mêlée : chaque joueur choisit en secret ses dés d'attaque et de défense">⚔ Mêlée</button>
     <button id="scenarioBtn">📋 Scénario</button>
   </div>
+  <div id="statePalette" class="lockable" hidden></div>
   <div id="main">
   <!-- Gauche : mise en place (étapes + décors), puis fiche du Joueur 1 pendant la partie -->
   <aside id="leftPanel" class="side lockable">
@@ -494,10 +529,12 @@
         <g id="baseLayer"></g>
       </g>
       <g id="nameOverlay" pointer-events="none"></g>
+      <g id="stateOverlay"></g>
       <g id="overlay"></g>
       <g id="rulerOverlay"></g>
     </svg>
     <div id="tooltip"></div>
+    <div id="stateEditor" class="lockable" hidden></div>
     <div id="cardPanel" hidden>
       <div class="cp-head"><span class="cp-title"></span><button id="cardPanelClose" title="Masquer la carte (🂠 Carte pour la réafficher)">✕</button></div>
       <div class="cp-body"></div>
@@ -558,6 +595,13 @@
       <li><b>Ideal</b> : le traverser en marche, course ou charge donne +2" (sauf Cloudwalk)</li>
       <li>Pool limité : 2 décors au maximum de chaque type sur la table (objectifs et terrains de bande non comptés)</li>
       <li>Mise en place : un décor glissé peut traverser les zones interdites ; au relâchement il se pose sur la place valide la plus proche (silhouette verte), ou revient à son point de départ s'il n'y en a aucune</li>
+    </ul>
+    <h3>Marqueurs d'état</h3>
+    <ul>
+      <li>En partie, <b>🏷 États</b> (bandeau) affiche la palette des 17 états : <b>glissez un jeton sur une figurine</b> pour le poser (ou cliquez-le pour la figurine sélectionnée)</li>
+      <li>Les jetons s'affichent à droite de la figurine : icône seule, <b>×2</b> pour plusieurs marqueurs, ou les <b>valeurs</b> triées de la plus forte à la plus faible pour Saignement, Déguisé, En feu et Empoisonné (ex. 🔥 3·1·1)</li>
+      <li><b>Clic sur un jeton</b> (ou <b>＋ États</b> dans la liste des modèles) : réglage des marqueurs — retirer, − / +, retirer une valeur, « Ajouter X × valeur Y » ; survol : rappel de la règle</li>
+      <li>Aucune règle n'est appliquée : les joueurs posent et retirent les marqueurs eux-mêmes</li>
     </ul>
     <h3>Carte de la figurine</h3>
     <ul>
@@ -776,6 +820,7 @@
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="cartes.js"></script>
 <script src="fiche.js"></script>
+<script src="etats.js"></script>
 <script src="socles.js"></script>
 <!-- Catalogue des décors (fichier externe) -->
 <script src="Decors/decors.js"></script>
@@ -859,6 +904,8 @@
     renderMeasure();
     renderRuler();
     renderNames();
+    renderStates();
+    positionStateEditor();
     positionCardPanel();
     positionConfirm();
   }
@@ -951,6 +998,8 @@
     base.invIdx = Number.isInteger(opts.invIdx) ? opts.invIdx : null;
     // En réserve (à côté du plateau, avant d'être déployée) : hors de la table
     base.reserve = opts.reserve === true;
+    // Marqueurs d'état posés par les joueurs (aucune règle appliquée) : { id: true | n | [valeurs] }
+    base.etats = normEtats(opts.etats);
 
     const g = el('g', { class: 'base' }, baseLayer);
     el('circle', { class: 'body', r, fill: color, 'fill-opacity': 0.85 }, g);
@@ -1005,7 +1054,7 @@
   function scheduleNames() {
     if (namesQueued) return;
     namesQueued = true;
-    requestAnimationFrame(() => { namesQueued = false; renderNames(); });
+    requestAnimationFrame(() => { namesQueued = false; renderNames(); renderStates(); });
   }
 
   function renderNames() {
@@ -1148,6 +1197,280 @@
     fitView(); // plateau réduit (ou agrandi) pour laisser la place à la carte
     renderCardPanel();
   }
+
+  // ---- Marqueurs d'état ---------------------------------------------------------------
+  // Catalogue : etats.js (window.ETATS : id, nom, nomEn, icone, type presence | nombre | valeurs,
+  // rappel). b.etats = { id: true | n | [valeurs] }. Aucune règle appliquée : les joueurs posent et
+  // retirent les marqueurs. Jetons dessinés à droite de chaque socle sur la table (#stateOverlay,
+  // taille constante), palette à glisser sous le bandeau de partie, éditeur #stateEditor.
+  const STATE_DEFS = Array.isArray(window.ETATS) ? window.ETATS : [];
+  const STATE_BY_ID = Object.fromEntries(STATE_DEFS.map(d => [d.id, d]));
+  const STATE_MAX = 10; // nombre et valeur maximum d'un marqueur
+  const clampState = v => Math.max(1, Math.min(STATE_MAX, Math.round(Number(v) || 1)));
+  // Données d'états (sauvegarde, création) → objet propre ; identifiants inconnus ignorés
+  function normEtats(src) {
+    const out = {};
+    if (!src || typeof src !== 'object') return out;
+    for (const [id, v] of Object.entries(src)) {
+      const d = STATE_BY_ID[id];
+      if (!d) continue;
+      if (d.type === 'presence') { if (v) out[id] = true; }
+      else if (d.type === 'nombre') { if (Number(v) > 0) out[id] = clampState(v); }
+      else if (Array.isArray(v)) { const vals = v.filter(x => Number(x) > 0).map(clampState); if (vals.length) out[id] = vals; }
+    }
+    return out;
+  }
+  // États actifs d'un socle, dans l'ordre du catalogue : [[déf, valeur], …]
+  const stateList = b => STATE_DEFS.filter(d => b.etats && b.etats[d.id] !== undefined).map(d => [d, b.etats[d.id]]);
+  const sortedVals = v => [...v].sort((a, c) => c - a);
+  function stateLabel(d, v) {
+    if (d.type === 'nombre') return v > 1 ? `${d.icone} ×${v}` : d.icone;
+    if (d.type === 'valeurs') return `${d.icone} ${sortedVals(v).join('·')}`;
+    return d.icone;
+  }
+  function stateDetail(d, v) {
+    const head = `${d.icone} ${d.nom} (${d.nomEn})`;
+    if (d.type === 'nombre') return `${head} — ${v} marqueur${v > 1 ? 's' : ''}`;
+    if (d.type === 'valeurs') return `${head} — ${v.length} marqueur${v.length > 1 ? 's' : ''} : ${sortedVals(v).join(', ')}`;
+    return head;
+  }
+
+  function statesChanged(b) {
+    renderStates();
+    renderTracker();
+    if (stateEdit) renderStateEditor();
+  }
+  // Pose : présence → active ; nombre → +1 ; valeurs → count marqueurs de valeur value
+  function addState(b, id, { count = 1, value = 1 } = {}) {
+    const d = STATE_BY_ID[id];
+    if (!b || !d || netLocked()) return;
+    const cur = b.etats[id];
+    if (d.type === 'presence') b.etats[id] = true;
+    else if (d.type === 'nombre') b.etats[id] = Math.min(STATE_MAX, (cur || 0) + 1);
+    else {
+      const vals = Array.isArray(cur) ? cur.slice() : [];
+      for (let i = 0; i < clampState(count) && vals.length < STATE_MAX * 2; i++) vals.push(clampState(value));
+      b.etats[id] = vals;
+    }
+    statesChanged(b);
+  }
+  // Retrait : présence → retirée ; nombre → -1 ; valeurs → la valeur de rang idx (triée), ou toutes
+  function removeState(b, id, idx = null) {
+    const d = STATE_BY_ID[id];
+    if (!b || !d || b.etats[id] === undefined || netLocked()) return;
+    if (d.type === 'nombre' && idx !== 'all') {
+      if (b.etats[id] > 1) b.etats[id]--; else delete b.etats[id];
+    } else if (d.type === 'valeurs' && idx !== null && idx !== 'all') {
+      const vals = sortedVals(b.etats[id]);
+      vals.splice(idx, 1);
+      if (vals.length) b.etats[id] = vals; else delete b.etats[id];
+    } else delete b.etats[id];
+    statesChanged(b);
+  }
+
+  // Jetons du plateau : colonne à droite du socle (à l'écran), centrée sur lui
+  const stateOverlay = document.getElementById('stateOverlay');
+  const TOK_H = 18, TOK_GAP = 3;
+  function renderStates() {
+    stateOverlay.replaceChildren();
+    for (const b of onTable()) {
+      const list = stateList(b);
+      if (!list.length) continue;
+      const c = toScreen(b), off = b.r * view.scale;
+      let y = c.y - (list.length * TOK_H + (list.length - 1) * TOK_GAP) / 2;
+      for (const [d, v] of list) {
+        const g = el('g', { class: 'state-tok', transform: `translate(${c.x + off + 5} ${y})` }, stateOverlay);
+        const rect = el('rect', { x: 0, y: 0, height: TOK_H, rx: 9, stroke: b.color }, g);
+        const t = el('text', { x: 6, y: TOK_H / 2 + 1, 'dominant-baseline': 'middle' }, g);
+        t.textContent = stateLabel(d, v);
+        rect.setAttribute('width', Math.max(TOK_H, t.getComputedTextLength() + 12));
+        g.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); });
+        g.addEventListener('click', e => { e.stopPropagation(); hideTooltip(); openStateEditor(b, d.id); });
+        g.addEventListener('pointerenter', e => showStateTooltip(d, v, e));
+        g.addEventListener('pointermove', e => { if (hovered && hovered.stateTok) moveTooltip(e); });
+        g.addEventListener('pointerleave', () => { if (hovered && hovered.stateTok) hideTooltip(); });
+        y += TOK_H + TOK_GAP;
+      }
+    }
+  }
+  function showStateTooltip(d, v, e) {
+    hovered = { stateTok: true };
+    tooltip.textContent = (v === undefined ? `${d.icone} ${d.nom} (${d.nomEn})` : stateDetail(d, v)) + (d.rappel ? '\n' + d.rappel : '');
+    tooltip.classList.add('visible', 'wrap');
+    moveTooltip(e);
+  }
+
+  // Figurine sur la table sous un point écran (relatif au SVG) : la plus proche, socle + 0,2"
+  function baseAt(p) {
+    const w = toWorld(p);
+    let best = null, bestD = Infinity;
+    for (const b of onTable()) {
+      const dist = Math.hypot(b.x - w.x, b.y - w.y);
+      if (dist <= b.r + 0.2 && dist < bestD) { best = b; bestD = dist; }
+    }
+    return best;
+  }
+
+  // ---- Palette (sous le bandeau de partie) : glisser un jeton sur une figurine, ou cliquer pour
+  // le poser sur la figurine sélectionnée
+  const STATE_PALETTE_KEY = 'bushido-palette-etats';
+  const statePaletteEl = document.getElementById('statePalette');
+  let paletteShown = true;
+  try { paletteShown = localStorage.getItem(STATE_PALETTE_KEY) !== '0'; } catch { /* stockage indisponible */ }
+  function fillStatePalette() {
+    statePaletteEl.replaceChildren(elh('span', { className: 'sp-hint', textContent: 'Glisser sur une figurine :' }));
+    for (const d of STATE_DEFS) {
+      const chip = elh('button', { className: 'sp-chip', textContent: `${d.icone} ${d.nom}` });
+      chip.addEventListener('pointerenter', e => {
+        const r = svg.getBoundingClientRect();
+        showStateTooltip(d, undefined, e);
+        tooltip.style.left = (e.clientX - r.left + 10) + 'px';
+        tooltip.style.top = '6px';
+      });
+      chip.addEventListener('pointerleave', () => { if (hovered && hovered.stateTok) hideTooltip(); });
+      chip.addEventListener('pointerdown', e => startPaletteDrag(e, d));
+      statePaletteEl.append(chip);
+    }
+    document.getElementById('statesBtn').classList.toggle('active', paletteShown);
+  }
+  function setPaletteShown(on) {
+    paletteShown = on;
+    try { localStorage.setItem(STATE_PALETTE_KEY, on ? '1' : '0'); } catch { /* stockage indisponible */ }
+    statePaletteEl.hidden = phase !== 'jeu' || !on;
+    document.getElementById('statesBtn').classList.toggle('active', on);
+    applyView(); // la hauteur du plateau a changé
+  }
+  // Pose d'un état sur b depuis la palette : un état à valeurs ouvre l'éditeur (nombre et valeur)
+  function dropState(b, d) {
+    if (d.type === 'valeurs') openStateEditor(b, d.id);
+    else addState(b, d.id);
+  }
+  function startPaletteDrag(e, d) {
+    if (e.button !== 0 || netLocked()) return;
+    e.preventDefault();
+    hideTooltip();
+    const ghost = elh('div', { className: 'state-ghost', textContent: d.icone });
+    let target = null, moved = false;
+    const sx = e.clientX, sy = e.clientY;
+    const place = ev => { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; };
+    const setTarget = b => {
+      if (target === b) return;
+      if (target) target.g.classList.remove('state-target');
+      target = b;
+      if (b) b.g.classList.add('state-target');
+    };
+    const onMove = ev => {
+      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+      if (!moved) { moved = true; document.body.append(ghost); }
+      place(ev);
+      setTarget(baseAt(screenPoint(ev)));
+    };
+    const onUp = ev => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      ghost.remove();
+      const b = moved ? baseAt(screenPoint(ev)) : selected; // simple clic : figurine sélectionnée
+      setTarget(null);
+      if (b) dropState(b, d);
+      else if (!moved) alert('Sélectionnez une figurine, ou glissez le jeton sur elle.');
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  // ---- Éditeur d'états d'une figurine ----
+  const stateEditorEl = document.getElementById('stateEditor');
+  let stateEdit = null; // { b, focus: id de l'état dont la ligne d'ajout est ouverte, addN, addV }
+  function openStateEditor(b, focus = null) {
+    if (!b) return;
+    stateEdit = { b, focus, addN: 1, addV: 1 };
+    renderStateEditor();
+  }
+  function closeStateEditor() {
+    stateEdit = null;
+    stateEditorEl.hidden = true;
+  }
+  function renderStateEditor() {
+    const ed = stateEdit;
+    if (!ed || !bases.includes(ed.b)) { closeStateEditor(); return; }
+    const b = ed.b;
+    stateEditorEl.style.setProperty('--pc', b.color);
+    const rows = [];
+    const ids = stateList(b).map(([d]) => d.id);
+    if (ed.focus && !ids.includes(ed.focus)) ids.push(ed.focus); // état à valeurs en cours d'ajout
+    const num = (val, set) => {
+      const sel = elh('select');
+      for (let i = 1; i <= STATE_MAX; i++) sel.append(elh('option', { value: i, textContent: i, selected: i === val }));
+      sel.addEventListener('change', () => set(Number(sel.value)));
+      return sel;
+    };
+    for (const id of ids) {
+      const d = STATE_BY_ID[id], v = b.etats[id];
+      const line = elh('div', { className: 'se-line' }, [
+        elh('span', { textContent: d.icone }), elh('span', { className: 'se-name', textContent: d.nom, title: d.rappel })]);
+      const row = elh('div', { className: 'se-row' }, [line]);
+      if (d.type === 'presence') {
+        line.append(elh('button', { textContent: 'Retirer', onclick: () => removeState(b, id) }));
+      } else if (d.type === 'nombre') {
+        line.append(elh('button', { textContent: '−', onclick: () => removeState(b, id) }),
+          elh('span', { textContent: String(v) }),
+          elh('button', { textContent: '+', disabled: v >= STATE_MAX, onclick: () => addState(b, id) }),
+          elh('button', { textContent: '✕', title: 'Retirer tous les marqueurs', onclick: () => removeState(b, id, 'all') }));
+      } else {
+        if (v) line.append(elh('button', { textContent: '✕', title: 'Retirer tous les marqueurs', onclick: () => removeState(b, id, 'all') }));
+        if (v) row.append(elh('div', { className: 'se-vals' }, sortedVals(v).map((x, i) =>
+          elh('span', { className: 'se-val' }, [String(x), elh('button', { textContent: '✕', title: 'Retirer ce marqueur',
+            onclick: () => removeState(b, id, i) })]))));
+        const n = ed.focus === id ? ed.addN : 1, val = ed.focus === id ? ed.addV : 1;
+        row.append(elh('div', { className: 'se-add' }, [
+          'Ajouter', num(n, x => { ed.focus = id; ed.addN = x; }), '× valeur', num(val, x => { ed.focus = id; ed.addV = x; }),
+          elh('button', { textContent: 'OK', onclick: () => {
+            const cnt = ed.focus === id ? ed.addN : 1, value = ed.focus === id ? ed.addV : 1;
+            ed.focus = null; ed.addN = 1; ed.addV = 1;
+            addState(b, id, { count: cnt, value });
+          } })]));
+      }
+      rows.push(row);
+    }
+    const pick = elh('select');
+    pick.append(elh('option', { value: '', textContent: '＋ Ajouter un état…' }));
+    for (const d of STATE_DEFS) pick.append(elh('option', { value: d.id, textContent: `${d.icone} ${d.nom}` }));
+    pick.addEventListener('change', () => {
+      const d = STATE_BY_ID[pick.value];
+      if (!d) return;
+      if (d.type === 'valeurs') { ed.focus = d.id; ed.addN = 1; ed.addV = 1; renderStateEditor(); }
+      else addState(b, d.id);
+    });
+    stateEditorEl.replaceChildren(
+      elh('div', { className: 'se-head' }, [elh('span', { textContent: `États — ${b.name || BASE_SIZES[b.sizeMm]}` }),
+        elh('button', { textContent: '✕', title: 'Fermer (Échap)', onclick: closeStateEditor })]),
+      ...(rows.length ? rows : [elh('div', { className: 'se-empty', textContent: 'Aucun marqueur.' })]),
+      elh('div', { className: 'se-new' }, [pick]));
+    stateEditorEl.hidden = false;
+    positionStateEditor();
+  }
+  // À droite des jetons du socle (ou au centre de la zone si la figurine n'est pas sur la table)
+  function positionStateEditor() {
+    if (!stateEdit || stateEditorEl.hidden) return;
+    const b = stateEdit.b, r = svg.getBoundingClientRect();
+    const w = stateEditorEl.offsetWidth, h = stateEditorEl.offsetHeight;
+    let x = r.width / 2 - w / 2, y = r.height / 2 - h / 2;
+    if (onTable().includes(b)) {
+      const c = toScreen(b);
+      x = c.x + b.r * view.scale + 90;
+      y = c.y - 40;
+      if (x + w > r.width - 8) x = c.x - b.r * view.scale - w - 12; // pas de place à droite : à gauche
+    }
+    stateEditorEl.style.left = Math.max(8, Math.min(r.width - w - 8, x)) + 'px';
+    stateEditorEl.style.top = Math.max(8, Math.min(r.height - h - 8, y)) + 'px';
+  }
+  // Clic ailleurs : fermeture (sauf sur un jeton, une ligne de modèle ou la palette, qui le rouvrent)
+  document.addEventListener('pointerdown', e => {
+    if (!stateEdit) return;
+    const t = e.target;
+    if (stateEditorEl.contains(t) || statePaletteEl.contains(t) || (t.closest && (t.closest('.state-tok') || t.closest('.mstates')))) return;
+    closeStateEditor();
+  }, true);
 
   // Pixels réservés de chaque côté du plateau pour la carte (largeur minimale 240 + marges)
   const CARD_ROOM = 262;
@@ -2320,6 +2643,8 @@
     document.getElementById('playerCardJ1').hidden = setup;
     document.getElementById('rightPanel').hidden = setup;
     document.getElementById('gameBar').hidden = setup;
+    statePaletteEl.hidden = setup || !paletteShown;
+    if (setup) closeStateEditor();
     if (setup) {
       const info = PHASE_INFO[phase];
       document.getElementById('setupProgress').replaceChildren(...PHASES.slice(0, SETUP_STEPS).map((_, k) =>
@@ -2496,6 +2821,10 @@
         b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),
           title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
         flInfo,
+        phase === 'jeu' ? elh('div', { className: 'mstates' }, [
+          elh('span', { textContent: stateList(b).map(([d, v]) => stateLabel(d, v)).join('  ') }),
+          elh('button', { textContent: '＋ États', title: 'Poser / retirer des marqueurs d\'état sur cette figurine',
+            onclick: e => { e.currentTarget.blur(); openStateEditor(b); } })]) : '',
         elh('div', { className: 'mstats' }, b.kami ? [stat('Ki = PV', 'ki', b.kiMax), actStat]
           : [stat('PV', 'vie', b.vieMax), stat('Ki', 'ki', b.kiMax), actStat]),
       ]);
@@ -2676,7 +3005,9 @@
     tooltip.textContent = b.name + traitsOf(b).map(t => ' — ' + t).join('')
       + (b.stats ? ` — ${statsText(b.stats)}` : '')
       + (b.equipements.length ? ` — ⚙ ${b.equipements.join(', ')}` : '')
-      + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}/${MAX_ACTIVATIONS}` + (b.vie === 0 ? ' — hors de combat' : '');
+      + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}/${MAX_ACTIVATIONS}` + (b.vie === 0 ? ' — hors de combat' : '')
+      + (stateList(b).length ? ' — États : ' + stateList(b).map(([d, v]) => stateLabel(d, v)).join(', ') : '');
+    tooltip.classList.remove('wrap');
     tooltip.classList.add('visible');
     moveTooltip(e);
   }
@@ -4033,6 +4364,8 @@
   moveDistSelect.addEventListener('change', () => { renderMeasure(); moveDistSelect.blur(); });
   rulerBtn.addEventListener('click', () => setMeasureMode(!measureMode));
   cardBtn.addEventListener('click', e => { e.currentTarget.blur(); setCardShown(!cardShown); });
+  document.getElementById('statesBtn').addEventListener('click', e => { e.currentTarget.blur(); setPaletteShown(!paletteShown); });
+  fillStatePalette();
   document.getElementById('cardPanelClose').addEventListener('click', e => { e.currentTarget.blur(); setCardShown(false); });
   decorCatalog.addEventListener('change', () => { refreshCatalogCounts(); decorCatalog.blur(); });
   document.getElementById('decorPlace').addEventListener('click', e => {
@@ -4073,7 +4406,7 @@
   // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
   // toutes lisibles (absents = false / null).
   const SAVE_FORMAT = 'bushido-plateau';
-  const SAVE_VERSION = 19; // v19 : bords de table échangés (bordsInverses)
+  const SAVE_VERSION = 20; // v20 : marqueurs d'état des socles (etats)
 
   function saveGame() {
     if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -4105,6 +4438,7 @@
         elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
         srcIndex: b.srcIndex, equipements: b.equipements, ...(b.stats ? { stats: b.stats } : {}), ...(b.kami ? { kami: true } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
         ...(b.reserve ? { reserve: true } : {}), // en réserve (v18) ; position recalculée au chargement
+        ...(Object.keys(b.etats).length ? { etats: b.etats } : {}), // marqueurs d'état (v20)
       })),
       decorsVerrouilles: decorLock.checked,
       decors: decors.map(d => ({
@@ -4188,6 +4522,7 @@
         kami: s.kami === true,
         invoque: s.invoque === true, invIdx: Number.isInteger(s.invIdx) ? s.invIdx : null, // absent avant v16
         reserve: s.reserve === true && s.elsewhere !== true, // absent avant v18 : sur la table
+        etats: s.etats, // marqueurs d'état (absent avant v20 : aucun)
       });
       b.impassable = s.impassable !== false;
       if (s.elsewhere === true) setElsewhere(b, true); // en Flank (hors de la table)
@@ -4836,6 +5171,7 @@
     // Fenêtre ouverte : Échap la ferme, les raccourcis du plateau sont ignorés
     const modal = openModalEl();
     if (modal) { if (e.key === 'Escape') closeModal(modal); return; }
+    if (e.key === 'Escape' && stateEdit) { closeStateEditor(); return; }
     if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return; // saisie en cours
     // Partie en ligne sans la main : seule la mesure (M / Échap) reste disponible
     if (netLocked() && !(e.key === 'm' || e.key === 'M' || (e.key === 'Escape' && measureMode))) return;
