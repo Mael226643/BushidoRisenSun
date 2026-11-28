@@ -1,5 +1,6 @@
 // États (marqueurs d'état) de Bushido Risen Sun, posés sur les figurines pendant la partie.
-// Résumé fait à la main à partir de Etats/model_states.json (local, non publié). L'application
+// Résumé fait à la main à partir de Etats/model_states.json (local, non publié). Noms affichés en
+// anglais (nomEn), comme dans la communauté ; nom = nom français (non affiché). L'application
 // n'applique aucune règle : les joueurs posent et retirent les marqueurs eux-mêmes ; le rappel est
 // affiché au survol pour information.
 //
@@ -40,4 +41,7 @@ window.ETATS = [
     rappel: "Pas de génération de Ki ; 1 marqueur retiré à la fin de l'étape Ki Generation." },
   { id: 'stunned', nom: 'Étourdi', nomEn: 'Stunned', icone: '💫', type: 'nombre',
     rappel: "-1 Melee Pool et Ranged Pool (non cumulatif). Fin de tour : -1 marqueur ; Wait : tous retirés." },
+  // Jetons qui ne sont pas des états (jeton: true), affichés de la même façon
+  { id: 'virtue', nom: 'Vertu', nomEn: 'Virtue', icone: '🌸', type: 'presence', jeton: true,
+    rappel: "Jeton de Vertu (pas un état) : un seul par modèle, dépensé comme un Instant Ki Feat." },
 ];

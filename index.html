@@ -598,8 +598,8 @@
     </ul>
     <h3>Marqueurs d'état</h3>
     <ul>
-      <li>En partie, <b>🏷 États</b> (bandeau) affiche la palette des 17 états : <b>glissez un jeton sur une figurine</b> pour le poser (ou cliquez-le pour la figurine sélectionnée)</li>
-      <li>Les jetons s'affichent à droite de la figurine : icône seule, <b>×2</b> pour plusieurs marqueurs, ou les <b>valeurs</b> triées de la plus forte à la plus faible pour Saignement, Déguisé, En feu et Empoisonné (ex. 🔥 3·1·1)</li>
+      <li>En partie, <b>🏷 États</b> (bandeau) affiche la palette des 17 états et du jeton <b>Virtue</b> : <b>glissez un jeton sur une figurine</b> pour le poser (ou cliquez-le pour la figurine sélectionnée)</li>
+      <li>Les jetons s'affichent à droite de la figurine : icône seule, <b>×2</b> pour plusieurs marqueurs, ou les <b>valeurs</b> triées de la plus forte à la plus faible pour Bleed, Disguised, On Fire et Poisoned (ex. 🔥 3·1·1) ; noms en anglais, comme dans la communauté</li>
       <li><b>Clic sur un jeton</b> (ou <b>＋ États</b> dans la liste des modèles) : réglage des marqueurs — retirer, − / +, retirer une valeur, « Ajouter X × valeur Y » ; survol : rappel de la règle</li>
       <li>Aucune règle n'est appliquée : les joueurs posent et retirent les marqueurs eux-mêmes</li>
     </ul>
@@ -1199,7 +1199,8 @@
   }
 
   // ---- Marqueurs d'état ---------------------------------------------------------------
-  // Catalogue : etats.js (window.ETATS : id, nom, nomEn, icone, type presence | nombre | valeurs,
+  // Catalogue : etats.js (window.ETATS : id, nom, nomEn (affiché : la communauté joue en anglais), icone,
+  // type presence | nombre | valeurs, jeton (pas un état, ex. Virtue),
   // rappel). b.etats = { id: true | n | [valeurs] }. Aucune règle appliquée : les joueurs posent et
   // retirent les marqueurs. Jetons dessinés à droite de chaque socle sur la table (#stateOverlay,
   // taille constante), palette à glisser sous le bandeau de partie, éditeur #stateEditor.
@@ -1229,7 +1230,7 @@
     return d.icone;
   }
   function stateDetail(d, v) {
-    const head = `${d.icone} ${d.nom} (${d.nomEn})`;
+    const head = `${d.icone} ${d.nomEn}`;
     if (d.type === 'nombre') return `${head} — ${v} marqueur${v > 1 ? 's' : ''}`;
     if (d.type === 'valeurs') return `${head} — ${v.length} marqueur${v.length > 1 ? 's' : ''} : ${sortedVals(v).join(', ')}`;
     return head;
@@ -1295,7 +1296,7 @@
   }
   function showStateTooltip(d, v, e) {
     hovered = { stateTok: true };
-    tooltip.textContent = (v === undefined ? `${d.icone} ${d.nom} (${d.nomEn})` : stateDetail(d, v)) + (d.rappel ? '\n' + d.rappel : '');
+    tooltip.textContent = (v === undefined ? `${d.icone} ${d.nomEn}` : stateDetail(d, v)) + (d.rappel ? '\n' + d.rappel : '');
     tooltip.classList.add('visible', 'wrap');
     moveTooltip(e);
   }
@@ -1320,7 +1321,9 @@
   function fillStatePalette() {
     statePaletteEl.replaceChildren(elh('span', { className: 'sp-hint', textContent: 'Glisser sur une figurine :' }));
     for (const d of STATE_DEFS) {
-      const chip = elh('button', { className: 'sp-chip', textContent: `${d.icone} ${d.nom}` });
+      // Jetons qui ne sont pas des états (Virtue) : après un séparateur
+      if (d.jeton && !statePaletteEl.querySelector('.sp-sep')) statePaletteEl.append(elh('span', { className: 'sp-hint sp-sep', textContent: '· Jetons :' }));
+      const chip = elh('button', { className: 'sp-chip', textContent: `${d.icone} ${d.nomEn}` });
       chip.addEventListener('pointerenter', e => {
         const r = svg.getBoundingClientRect();
         showStateTooltip(d, undefined, e);
@@ -1407,7 +1410,7 @@
     for (const id of ids) {
       const d = STATE_BY_ID[id], v = b.etats[id];
       const line = elh('div', { className: 'se-line' }, [
-        elh('span', { textContent: d.icone }), elh('span', { className: 'se-name', textContent: d.nom, title: d.rappel })]);
+        elh('span', { textContent: d.icone }), elh('span', { className: 'se-name', textContent: d.nomEn, title: d.rappel })]);
       const row = elh('div', { className: 'se-row' }, [line]);
       if (d.type === 'presence') {
         line.append(elh('button', { textContent: 'Retirer', onclick: () => removeState(b, id) }));
@@ -1433,8 +1436,8 @@
       rows.push(row);
     }
     const pick = elh('select');
-    pick.append(elh('option', { value: '', textContent: '＋ Ajouter un état…' }));
-    for (const d of STATE_DEFS) pick.append(elh('option', { value: d.id, textContent: `${d.icone} ${d.nom}` }));
+    pick.append(elh('option', { value: '', textContent: '＋ Ajouter un marqueur…' }));
+    for (const d of STATE_DEFS) pick.append(elh('option', { value: d.id, textContent: `${d.icone} ${d.nomEn}` }));
     pick.addEventListener('change', () => {
       const d = STATE_BY_ID[pick.value];
       if (!d) return;
