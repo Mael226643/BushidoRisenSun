@@ -895,9 +895,12 @@
       if (b.elsewhere) continue;
       const full = b.name || BASE_SIZES[b.sizeMm];
       const txt = full.length > NAME_MAX ? full.slice(0, NAME_MAX - 1).trimEnd() + '…' : full;
-      const c = toScreen(b);
-      el('text', { class: 'base-name' + (b.vie === 0 ? ' ko' : ''), x: c.x, y: c.y + b.r * view.scale + 13,
-        'text-anchor': 'middle' }, layer).textContent = txt;
+      // Nom du côté de l'arrière du socle (pas devant, sur l'arc avant / la zone de contrôle) :
+      // au-dessus si l'avant regarde vers le bas de l'écran (ex. Joueur 2), en dessous sinon
+      const c = toScreen(b), off = b.r * view.scale;
+      const facesDown = -Math.cos(b.angle * Math.PI / 180) > 1e-6;
+      el('text', { class: 'base-name' + (b.vie === 0 ? ' ko' : ''), x: c.x,
+        y: facesDown ? c.y - off - 5 : c.y + off + 13, 'text-anchor': 'middle' }, layer).textContent = txt;
     }
   }
 
