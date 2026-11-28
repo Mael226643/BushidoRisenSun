@@ -867,7 +867,13 @@
     const r = svg.getBoundingClientRect();
     // Réserves de figurines (mise en place, ou tant qu'il en reste) : de part et d'autre du plateau
     const W = BOARD_SIZE + (reserveShown() ? 2 * (RES_GAP + RES_W) : 0);
-    view.fitScale = Math.max(MIN_SCALE, Math.min(r.width / W, r.height / BOARD_SIZE) * 0.92);
+    // Carte de la figurine sélectionnée : place réservée des deux côtés (plateau centré et stable,
+    // quel que soit le joueur sélectionné) dès qu'au moins une figurine a une carte ; jamais moins
+    // de 75 % de la taille normale (écran étroit : la carte déborde alors un peu sur le plateau)
+    const room = cardRoom();
+    const normal = Math.min(r.width / W, r.height / BOARD_SIZE) * 0.92;
+    const withCard = Math.min((r.width - 2 * room) / W, r.height / BOARD_SIZE) * 0.92;
+    view.fitScale = Math.max(MIN_SCALE, withCard, normal * 0.75);
     view.scale = view.fitScale;
     view.tx = (r.width - BOARD_SIZE * view.scale) / 2;
     view.ty = (r.height - BOARD_SIZE * view.scale) / 2;
@@ -1139,8 +1145,13 @@
   function setCardShown(on) {
     cardShown = on;
     try { localStorage.setItem(CARD_PREF_KEY, on ? '1' : '0'); } catch { /* stockage indisponible */ }
+    fitView(); // plateau réduit (ou agrandi) pour laisser la place à la carte
     renderCardPanel();
   }
+
+  // Pixels réservés de chaque côté du plateau pour la carte (largeur minimale 240 + marges)
+  const CARD_ROOM = 262;
+  const cardRoom = () => (cardShown && bases.some(b => cardOfBase(b)) ? CARD_ROOM : 0);
 
   // ---- Obstacles ------------------------------------------------------------
   // Objets qui bloquent le socle b : tous les autres objets impassables
