@@ -219,6 +219,9 @@
   .melee-box .mldone { color: #5fd38a; font-weight: 600; }
   .melee-box .mlwait { color: var(--muted); font-style: italic; }
   .pcard .counter .lbl { width: 62px; color: var(--muted); }
+  .pcard .pass-tokens { border-bottom: 1px solid #3a3a3a; padding-bottom: 4px; flex-wrap: wrap; }
+  .pcard .pass-tokens .lbl { width: auto; margin-right: 4px; color: #ffd54a; white-space: nowrap; }
+  .pcard .pass-tokens .pt-discs { color: #ffd54a; letter-spacing: 1px; font-size: 11px; overflow-wrap: anywhere; }
   .pcard .counter .val { min-width: 30px; text-align: center; font-weight: 700; font-size: 15px;
     font-variant-numeric: tabular-nums; }
   .pcard button { padding: 1px 7px; font-size: 12px; }
@@ -602,6 +605,7 @@
     <ul>
       <li>En partie, <b>🏷 États</b> (bandeau) affiche la palette sur deux lignes, <b>États</b> (17) puis <b>Jetons</b> qui ne sont pas des états (Virtue, Ammo, Blood of Orochi, Luck, Shame, Mirror, Darkness) : <b>glissez un jeton sur une figurine</b> pour le poser (ou cliquez-le pour la figurine sélectionnée)</li>
       <li>Les jetons s'affichent à droite de la figurine : icône seule, <b>×2</b> pour plusieurs marqueurs, ou les <b>valeurs</b> triées de la plus forte à la plus faible pour Bleed, Disguised, On Fire et Poisoned (ex. 🔥 3·1·1) ; noms en anglais, comme dans la communauté</li>
+      <li><b>Pass Tokens</b> : compteur de chaque joueur en haut de sa fiche (− / +, ✕ pour tout défausser) ; le nombre de début de tour est à régler par les joueurs</li>
       <li><b>Clic sur un jeton</b> (ou <b>＋ États</b> dans la liste des modèles) : réglage des marqueurs — retirer, − / +, retirer une valeur, « Ajouter X × valeur Y » ; survol : rappel de la règle</li>
       <li>Aucune règle n'est appliquée : les joueurs posent et retirent les marqueurs eux-mêmes</li>
     </ul>
@@ -2850,6 +2854,9 @@
   let eventsPlayed = { j1: [], j2: [] };
   // Ki de la réserve commune des cartes communales, par joueur : { j1: { nomCarte: n }, j2: … }
   let kiCommun = { j1: {}, j2: {} };
+  // Pass Tokens de chaque joueur (compteur manuel, sauvegardé)
+  const PASS_MAX = 15;
+  let passTokens = { j1: 0, j2: 0 };
 
   // Cartes du constructeur sous la liste des modèles : thème, Events, communales (pour information)
   // et terrains de bande (Poser / Retirer)
@@ -2922,6 +2929,17 @@
     card.style.setProperty('--pc', alignColor(key));
     card.append(elh('div', { className: 'pname', textContent: playerName(key) }));
     container.replaceChildren(card, modelList(key), bandCardsList(key));
+    // Pass Tokens du joueur (aussi en partie libre) : simple compteur, géré par les joueurs
+    const pt = passTokens[key];
+    const setPt = n => { if (netLocked()) return; passTokens[key] = Math.max(0, Math.min(PASS_MAX, n)); renderTracker(); };
+    card.append(elh('div', { className: 'counter pass-tokens', title: 'Pass Tokens : nombre calculé en Starting Phase, défaussés en End Phase (à régler par les joueurs)' }, [
+      elh('span', { className: 'lbl', textContent: 'Pass Tokens' }),
+      elh('button', { textContent: '−', disabled: pt <= 0, onclick: () => setPt(pt - 1) }),
+      elh('span', { className: 'val', textContent: pt }),
+      elh('button', { textContent: '+', disabled: pt >= PASS_MAX, onclick: () => setPt(pt + 1) }),
+      elh('span', { className: 'pt-discs', textContent: '●'.repeat(pt) }),
+      pt ? elh('button', { textContent: '✕', title: 'Défausser tous les Pass Tokens', onclick: () => setPt(0) }) : '',
+    ]));
     if (!def) { card.append(elh('div', { textContent: 'Partie libre', style: 'color: var(--muted)' })); return; }
     const pl = scen.players[key];
     const counter = (label, value, onMinus, onPlus, extra = []) => elh('div', { className: 'counter' }, [
@@ -4419,7 +4437,7 @@
   // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
   // toutes lisibles (absents = false / null).
   const SAVE_FORMAT = 'bushido-plateau';
-  const SAVE_VERSION = 20; // v20 : marqueurs d'état des socles (etats)
+  const SAVE_VERSION = 21; // v21 : Pass Tokens des joueurs (passTokens)
 
   function saveGame() {
     if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -4438,6 +4456,7 @@
       des: { j1: dice.j1, j2: dice.j2 }, // pools et résultats du simulateur de dés
       evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
       kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
+      passTokens: { j1: passTokens.j1, j2: passTokens.j2 }, // Pass Tokens des joueurs (v21)
       moveType: moveTypeSelect.value, placeDist: placeDistSelect.value, moveDist: moveDistSelect.value,
       deploiement: deploySelect.value,
       bordsInverses: edgesSwapped, // Joueur 1 au bord haut (v19)
@@ -4474,6 +4493,7 @@
     if (pending) cancelMove();
     eventsPlayed = { j1: [], j2: [] }; // nouvelle partie / chargement
     kiCommun = { j1: {}, j2: {} };
+    passTokens = { j1: 0, j2: 0 };
     lastMove = null;
     ruler = null;
     select(null);
@@ -4506,6 +4526,8 @@
     if (data.des) for (const k of ['j1', 'j2']) if (data.des[k]) dice[k] = data.des[k];
     const ej = data.evenementsJoues || {}; // absent avant v17
     eventsPlayed = { j1: Array.isArray(ej.j1) ? ej.j1.map(Number) : [], j2: Array.isArray(ej.j2) ? ej.j2.map(Number) : [] };
+    const pt = data.passTokens || {}; // absent avant v21 : 0
+    passTokens = { j1: Math.max(0, Math.min(PASS_MAX, Number(pt.j1) || 0)), j2: Math.max(0, Math.min(PASS_MAX, Number(pt.j2) || 0)) };
     const kc = data.kiCommun || {};
     kiCommun = { j1: { ...(kc.j1 || {}) }, j2: { ...(kc.j2 || {}) } };
     if (remote && (data.main === 'j1' || data.main === 'j2')) net.hand = data.main;
