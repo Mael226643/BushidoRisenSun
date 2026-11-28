@@ -517,7 +517,7 @@
     <h3>Mise en place (panneau de gauche)</h3>
     <ul>
       <li>Quatre étapes : <b>Bandes</b> → <b>Scénario</b> (avec le type de déploiement) → <b>Décors</b> → <b>Déploiement</b>, puis <b>Commencer la partie</b></li>
-      <li><b>Réserve</b> : les figurines commencent à côté du plateau (Joueur 1 à gauche, Joueur 2 à droite). À l'étape <b>Déploiement</b>, glissez-les sur la table : elles se posent à la place libre la plus proche de <b>leur zone de déploiement</b> (silhouette verte), tournées vers l'adversaire ; lâchées hors du plateau ou sans place libre, elles retournent en réserve. Une figurine posée se déplace librement dans sa zone (ou se remet en réserve) pendant cette étape. <b>Déploiement automatique</b> pose celles qui restent, <b>Tout remettre en réserve</b> les ramène</li>
+      <li><b>Réserve</b> : les figurines commencent à côté du plateau (Joueur 1 à gauche, Joueur 2 à droite). À l'étape <b>Déploiement</b>, glissez-les sur la table : elles se posent à la place libre la plus proche de <b>leur zone de déploiement</b> (silhouette verte), tournées vers l'adversaire ; les bords du plateau sont infranchissables (la figurine glisse le long pour se caler contre) ; lâchées au-dessus d'une réserve ou sans place libre, elles retournent en réserve. Une figurine posée se déplace librement dans sa zone (ou se remet en réserve) pendant cette étape. <b>Déploiement automatique</b> pose celles qui restent, <b>Tout remettre en réserve</b> les ramène</li>
       <li>Figurines encore en réserve au début de la partie : la réserve reste affichée et elles peuvent être glissées dans leur zone à tout moment (ou partir en <b>⤴ Flank</b>)</li>
       <li><b>◀ Retour</b> revient à l'étape précédente tant que la partie n'a pas commencé</li>
       <li>Une fois la partie commencée, les menus de mise en place disparaissent et les décors sont verrouillés</li>
@@ -944,7 +944,11 @@
     }
   }
 
-  // Garde le socle entièrement sur le plateau
+  // Le socle touche-t-il un bord du plateau (centre en p) ? Pas d'aimantation dans ce cas : il reste calé contre
+  const touchesEdge = (b, p) => p.x - b.r < 1e-6 || p.y - b.r < 1e-6
+    || BOARD_SIZE - p.x - b.r < 1e-6 || BOARD_SIZE - p.y - b.r < 1e-6;
+
+  // Garde le socle entièrement sur le plateau (les bords sont infranchissables)
   function clampToBoard(b, x, y) {
     return {
       x: Math.min(BOARD_SIZE - b.r, Math.max(b.r, x)),
@@ -2779,11 +2783,16 @@
 
   function moveDeployDrag(e) {
     const w = toWorld(screenPoint(e)), b = drag.base;
-    b.x = w.x + drag.offX; b.y = w.y + drag.offY;
     drag.moved = true;
-    // Lâchée hors du plateau (réserve…) : retour en réserve ; sur le plateau : place la plus proche
-    const onBoard = w.x >= 0 && w.x <= BOARD_SIZE && w.y >= 0 && w.y <= BOARD_SIZE;
-    drag.spot = onBoard ? deploySpot(b, { x: b.x, y: b.y }) : null;
+    // Pointeur au-dessus d'une réserve : la figurine y retournera. Ailleurs, le bord du plateau est
+    // infranchissable (la figurine glisse le long, pour la caler contre) ; place la plus proche dans la zone
+    const overReserve = ['j1', 'j2'].some(pl => {
+      const [x0, y0, x1, y1] = reserveRect(pl);
+      return w.x >= x0 && w.x <= x1 && w.y >= y0 && w.y <= y1;
+    });
+    const p = overReserve ? { x: w.x + drag.offX, y: w.y + drag.offY } : clampToBoard(b, w.x + drag.offX, w.y + drag.offY);
+    b.x = p.x; b.y = p.y;
+    drag.spot = overReserve ? null : deploySpot(b, p);
     placeBase(b);
     drawDeployGhost(b, drag.spot);
   }
@@ -3021,6 +3030,7 @@
   const SNAP_STEP = 0.5; // pouces
   const SNAP_TOL = 0.12; // pouces de part et d'autre de chaque valeur ronde
   function snapLeg(b, p) {
+    if (touchesEdge(b, p)) return p; // calé contre le bord : pas d'aimantation
     const A = legStart(drag);
     const sp = shortestPath(b, A, p);
     if (!sp) return p;
@@ -3119,8 +3129,8 @@
     let p = target;
     let dc = Math.hypot(p.x - S.x, p.y - S.y);
     if (dc > maxC) { p = radial(p, maxC); dc = maxC; }
-    // Aimantation de l'écart tous les 0,5"
-    if (snap && dc > 2 * b.r) {
+    // Aimantation de l'écart tous les 0,5" (sauf socle calé contre un bord)
+    if (snap && dc > 2 * b.r && !touchesEdge(b, target)) {
       const gap = dc - 2 * b.r, g = Math.round(gap / SNAP_STEP) * SNAP_STEP;
       if (Math.abs(gap - g) <= SNAP_TOL) p = radial(p, g + 2 * b.r);
     }
