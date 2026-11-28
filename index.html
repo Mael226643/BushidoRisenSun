@@ -700,6 +700,7 @@
       <li><b>Passer la main ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider)</li>
       <li><b>Cartes</b> : cliquer sur une figurine, ou sur le nom du thème, d'une carte communale, d'un terrain de bande ou d'un Event dans la colonne d'un joueur (ou sur un terrain de bande posé), affiche sa carte au bord du plateau ; un second clic sur le même nom la ferme. Le thème et les cartes communales (avec leur réserve de Ki) sont en haut de la colonne</li>
       <li><b>Mouvement de l'adversaire</b> : en ligne, le joueur inactif voit le mouvement en cours du joueur actif (cercle de portée, tracé, distances, total, sortie de mêlée), jusqu'à Valider / Revenir</li>
+      <li><b>Tir de l'adversaire</b> : en mode Tir, le joueur inactif voit les lignes de tir de la figurine sélectionnée par le joueur actif (entourée en pointillés bleus) ; sa propre sélection n'affiche que la carte</li>
       <li><b>Pas votre tour</b> : un clic sur n'importe quelle figurine (la vôtre ou une adverse) la sélectionne et affiche sa carte, sans la déplacer ; cliquer-glisser déplace la vue. La sélection reste quand l'adversaire joue</li>
       <li><b>Votre colonne</b> reste modifiable même quand ce n'est pas votre tour : PV, Ki, activations, états et jetons (aussi depuis la palette, sur vos figurines), Pass Tokens, SP / VP, prières, VIM, Events joués, Ki communal — pour refléter une mêlée ou un tir. La colonne adverse est en lecture seule (on peut cliquer sur les noms). Poser / retirer un terrain ou une invocation, Flank, Déployer restent réservés au joueur qui a la main</li>
       <li>Les lancers de dés sont partagés. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
@@ -4411,9 +4412,16 @@
     return null;
   }
 
+  // En ligne sans la main : lignes de tir du tireur sélectionné par le joueur actif (la sélection
+  // locale ne sert qu'à afficher la carte)
+  let remoteShooter = null;
   function renderShots() {
-    if (!isShootMode() || !selected || selected.reserve) return;
-    const s = selected;
+    const s = netLocked() ? remoteShooter : selected;
+    if (!isShootMode() || !s || s.reserve || s.elsewhere || !bases.includes(s)) return;
+    if (s === remoteShooter) { // repère du tireur adverse
+      el('circle', { cx: s.x, cy: s.y, r: s.r + 0.12, fill: 'none', stroke: '#4fd1ff', 'stroke-width': 2,
+        'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke' }, trailLayer);
+    }
     for (const r of computeShots(s)) {
       const t = r.target;
       if (!r.visible) {
@@ -4775,6 +4783,7 @@
       main: net.hand, // joueur qui a la main (partie en ligne)
       partie: gameGen, // identifiant de partie (colonnes en ligne ; ignoré au chargement d'un fichier)
       mouvement: moveForSync(), // mouvement en cours, affiché chez l'adversaire (ignoré au chargement d'un fichier)
+      tireur: selected && bases.includes(selected) ? bases.indexOf(selected) : null, // figurine sélectionnée par le joueur actif (lignes de tir chez l'adversaire)
       des: { j1: dice.j1, j2: dice.j2 }, // pools et résultats du simulateur de dés
       evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
       kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
@@ -4946,6 +4955,7 @@
     crossSelect.value = CROSS_MODES.includes(data.traversee) ? data.traversee : 'normale'; // absent avant v23
     document.getElementById('crossGroup').hidden = isPlacement();
     if (remote) lastMove = moveFromSync(data.mouvement); // mouvement en cours de l'adversaire
+    remoteShooter = remote && Number.isInteger(data.tireur) ? bases[data.tireur] || null : null; // tireur de l'adversaire
     // Étape de mise en place (absente avant la version 5 : partie déjà en cours)
     setPhase(PHASES.includes(data.etape) ? data.etape : 'jeu', { keepView: remote });
     if (remote) renderMeasure();
@@ -5193,7 +5203,7 @@
 
   function refreshNetUi() {
     document.body.classList.toggle('net-locked', netLocked());
-    if (phase === 'jeu') renderTracker(); // colonnes : lecture seule selon le poste
+    if (phase === 'jeu') { renderTracker(); renderMeasure(); } // colonnes en lecture seule, lignes de tir selon le poste
     const status = netEl('netStatus'), pass = netEl('netPassBtn');
     status.hidden = !net.active;
     pass.hidden = !(net.active && net.connected && !netLocked());
