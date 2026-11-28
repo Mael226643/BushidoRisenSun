@@ -107,6 +107,7 @@
   .bandcards .bcrow { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
   .bandcards .bcrow .bcname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bandcards .bcrow .bccost { color: #ffd54a; font-size: 12px; }
+  .bandcards .bcrow.played .bcname { text-decoration: line-through; color: var(--muted); }
   .bandcards .bcrow button { padding: 1px 7px; font-size: 12px; }
   .bandcards .bcinfo { color: var(--muted); font-size: 12px; }
   .band-pick .bp-cards { color: var(--muted); font-size: 12px; margin-top: 3px; }
@@ -502,7 +503,7 @@
       <li>Les deux bandes d'exemple (socles.js) ne se modifient pas : « Enregistrer une copie »</li>
       <li><b>⚙ Constructeur de bande</b> (lien de l'étape Bandes, nouvel onglet) : construire une bande à partir des vraies cartes (faction, Ronin, riz, Enhancements, Equipment, Events, terrains), puis <b>Exporter</b> et <b>📂 Importer</b> ici, ou directement <b>➜ Envoyer à l'application</b> (même navigateur : la bande apparaît aussitôt dans les listes, et une bande déjà envoyée est mise à jour)</li>
       <li><b>Terrains de bande</b> : posés devant la zone de déploiement du joueur avec ses figurines (liseré à sa couleur) ; ils restent <b>déplaçables et orientables à tout moment</b>, sans règles de pose (le texte de la carte fait foi). En partie, <b>Poser</b> / <b>Retirer</b> dans la fiche du joueur</li>
-      <li>Enhancements, Equipment et Events sont affichés pour information, sans effet dans l'application</li>
+      <li>Enhancements, Equipment et Events sont affichés pour information, sans effet dans l'application ; chaque Event a une case <b>joué</b> (barré une fois coché, enregistré avec la partie)</li>
       <li><b>Invocations</b> (fiche du joueur, en partie) : figurines que la bande peut invoquer (détectées par le constructeur) ; <b>Poser</b> la pose au centre de la vue (compteur posées / maximum), <b>✕ Retirer</b> dans la liste des modèles ; elles ne comptent pas dans la limite de 15</li>
     </ul>
     <h3>Mise en place (panneau de gauche)</h3>
@@ -2229,6 +2230,9 @@
     return box;
   }
 
+  // Events joués (rang dans band.evenements), par joueur : état de partie (sauvegardé)
+  let eventsPlayed = { j1: [], j2: [] };
+
   // Cartes du constructeur sous la liste des modèles : thème, Events, communales (pour information)
   // et terrains de bande (Poser / Retirer)
   function bandCardsList(key) {
@@ -2265,10 +2269,18 @@
     }
     if (band.evenements.length) {
       box.append(elh('h3', { textContent: 'Events' }));
-      for (const ev of band.evenements) {
-        box.append(elh('div', { className: 'bcrow', title: ev.texte || ev.nom },
-          [elh('span', { className: 'bcname', textContent: ev.nom }), elh('span', { className: 'bccost', textContent: ev.cout ?? '' })]));
-      }
+      band.evenements.forEach((ev, i) => {
+        // Case « joué » (pour mémoire, aucun effet)
+        const played = eventsPlayed[key].includes(i);
+        const cb = elh('input', { type: 'checkbox', checked: played, title: 'Event joué' });
+        cb.addEventListener('change', () => {
+          if (netLocked()) { cb.checked = played; return; }
+          eventsPlayed[key] = cb.checked ? [...new Set([...eventsPlayed[key], i])] : eventsPlayed[key].filter(x => x !== i);
+          renderTracker();
+        });
+        box.append(elh('label', { className: 'bcrow' + (played ? ' played' : ''), title: ev.texte || ev.nom },
+          [cb, elh('span', { className: 'bcname', textContent: ev.nom }), elh('span', { className: 'bccost', textContent: ev.cout ?? '' })]));
+      });
     }
     if (band.communales.length) {
       box.append(elh('h3', { textContent: 'Cartes communales' }));
@@ -3534,7 +3546,7 @@
   // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
   // toutes lisibles (absents = false / null).
   const SAVE_FORMAT = 'bushido-plateau';
-  const SAVE_VERSION = 16;
+  const SAVE_VERSION = 17;
 
   function saveGame() {
     if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -3551,6 +3563,7 @@
       format: SAVE_FORMAT, version: SAVE_VERSION, date: withDate ? new Date().toISOString() : null,
       main: net.hand, // joueur qui a la main (partie en ligne)
       des: { j1: dice.j1, j2: dice.j2 }, // pools et résultats du simulateur de dés
+      evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
       moveType: moveTypeSelect.value, placeDist: placeDistSelect.value, moveDist: moveDistSelect.value,
       deploiement: deploySelect.value,
       etape: phase,
@@ -3582,6 +3595,7 @@
   // Vide le plateau (socles, décors, déplacement en attente, mesures)
   function clearBoard() {
     if (pending) cancelMove();
+    eventsPlayed = { j1: [], j2: [] }; // nouvelle partie / chargement
     lastMove = null;
     ruler = null;
     select(null);
@@ -3611,6 +3625,8 @@
     if (remote) { ruler = keepRuler; renderRuler(); }
     // Dés et main (partie en ligne)
     if (data.des) for (const k of ['j1', 'j2']) if (data.des[k]) dice[k] = data.des[k];
+    const ej = data.evenementsJoues || {}; // absent avant v17
+    eventsPlayed = { j1: Array.isArray(ej.j1) ? ej.j1.map(Number) : [], j2: Array.isArray(ej.j2) ? ej.j2.map(Number) : [] };
     if (remote && (data.main === 'j1' || data.main === 'j2')) net.hand = data.main;
     restoreBands(data.bandes);
     const perList = {};
@@ -3954,6 +3970,7 @@
 
   // Une bande choisie / modifiée : les choix Flank liés à l'ancienne liste ne valent plus
   function bandChanged() {
+    eventsPlayed = { j1: [], j2: [] };
     redeployAll();
     renderBandSection();
   }
