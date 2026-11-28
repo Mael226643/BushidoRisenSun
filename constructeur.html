@@ -130,6 +130,14 @@
       </select>
     </div>
     <div class="field"><label for="theme">Thème (facultatif)</label><select id="theme"></select></div>
+    <div class="field"><label for="reserveLimit">Réserve / sideboard (tournoi)</label>
+      <select id="reserveLimit">
+        <option value="0">Aucune</option>
+        <option value="15">15 riz</option>
+        <option value="30">30 riz</option>
+      </select>
+    </div>
+    <div class="field"><label class="note" title="Tournoi : un Ronin hors thème toléré"><input type="checkbox" id="hiredSwords"> Hired Swords (1 Ronin hors thème)</label></div>
     <div id="themeText" class="theme-text" hidden></div>
     <h3>Avertissements</h3>
     <div id="warnings"></div>
@@ -152,6 +160,7 @@
     <h3>Events</h3><div id="bandEvents"></div>
     <h3>Terrains de bande</h3><div id="bandTerrains"></div>
     <h3>Cartes communales</h3><div id="bandCommunal"></div>
+    <div id="reserveBox" hidden><h3>Réserve (sideboard)</h3><div class="note" id="reserveTotal"></div><div id="bandReserve"></div></div>
   </section>
 </main>
 
@@ -189,7 +198,7 @@
 
   function blankState() {
     return { nom: 'Nouvelle bande', couleur: '#4a78c2', faction: (DATA.factions[0] || {}).id || '',
-      limite: 100, theme: '', items: [], appId: newAppId() };
+      limite: 100, theme: '', items: [], appId: newAppId(), reserveLimite: 0, hiredSwords: false };
   }
 
   const $ = id => document.getElementById(id);
@@ -214,7 +223,10 @@
   const allowed = id => faction().cartes.includes(id)
     || (conditional(id) && ((!!themeRules() && cardPermitted(card(id)) === true) || unlockedBy(card(id)).length > 0));
   const genreOf = it => (card(it.id) || {}).genre;
-  const itemsOf = (...genres) => state.items.filter(it => genres.includes(genreOf(it)));
+  // Cartes de la bande (hors réserve de tournoi)
+  const mainItems = () => state.items.filter(it => !it.reserve);
+  const reserveItems = () => state.items.filter(it => it.reserve);
+  const itemsOf = (...genres) => mainItems().filter(it => genres.includes(genreOf(it)));
   const isRonin = c => c.faction === 'Ronin';
   const fmtCost = v => (v === null || v === undefined ? '—' : String(v));
 
@@ -264,7 +276,7 @@
     return d;
   }
   function totalCost() {
-    let t = state.items.reduce((s, it) => s + itemCost(it), 0);
+    let t = mainItems().reduce((s, it) => s + itemCost(it), 0);
     if (state.theme && card(state.theme)) t += Number(card(state.theme).cout) || 0;
     return t;
   }
@@ -599,13 +611,13 @@
     if (!models.length) w.push('Aucune figurine dans la bande.');
     // Chaque carte une fois (profils) / Max (cartes spéciales)
     const counts = {};
-    for (const it of state.items) counts[it.id] = (counts[it.id] || 0) + 1;
+    for (const it of mainItems()) counts[it.id] = (counts[it.id] || 0) + 1;
     for (const [id, n] of Object.entries(counts)) {
       const c = card(id);
       if (!c) continue;
       if (perModelMax(c)) {
         // Une par figurine de la carte ciblée : pas deux sur la même figurine, pas plus que de figurines
-        const its = state.items.filter(x => x.id === id && x.cible);
+        const its = mainItems().filter(x => x.id === id && x.cible);
         const keys = its.map(x => x.cible);
         if (new Set(keys).size < keys.length) w.push(`${c.nom} : deux exemplaires sur la même figurine.`);
         const byCard = {};
@@ -620,7 +632,7 @@
       const max = c.genre === 'profil' ? 1 : (c.max || 1);
       if (n > max) w.push(`${c.nom} : ${n} exemplaires (Max ${max}).`);
     }
-    for (const it of state.items) {
+    for (const it of mainItems()) {
       const c = card(it.id);
       if (!c) { w.push(`Carte inconnue (${it.id}) : données mises à jour ?`); continue; }
       if (!allowed(it.id)) w.push(`${c.nom} n'est pas recrutable par ${faction().nom}${isRonin(c) ? ' (Ronin non autorisé)' : ''}.`);
@@ -637,15 +649,19 @@
     }
     // Un Equipment par figurine
     for (const m of models) {
-      const eq = state.items.filter(it => genreOf(it) === 'equipement' && it.cible === m.key);
+      const eq = mainItems().filter(it => genreOf(it) === 'equipement' && it.cible === m.key);
       if (eq.length > 1) w.push(`${m.label} : ${eq.length} Equipment (1 au plus).`);
     }
     if (state.theme && !allowed(state.theme)) w.push(`Le thème ${card(state.theme).nom} n'est pas disponible pour ${faction().nom}.`);
     const rules = themeRules();
     if (rules) {
+      let hired = 0;
       for (const it of itemsOf('profil')) {
         const c = card(it.id);
-        if (cardPermitted(c) === false) w.push(`${c.nom} n'est pas permis par le thème ${rules.nom}.`);
+        if (cardPermitted(c) !== false) continue;
+        // Hired Swords : un Ronin hors thème toléré
+        if (state.hiredSwords && isRonin(c) && hired === 0) { hired++; continue; }
+        w.push(`${c.nom} n'est pas permis par le thème ${rules.nom}${state.hiredSwords && isRonin(c) ? ' (Hired Swords : un seul Ronin hors thème)' : ''}.`);
       }
       for (const x of rules.must) {
         const ok = /curse card/i.test(x) ? itemsOf('autre').length > 0
@@ -653,14 +669,21 @@
         if (!ok) w.push(`Thème ${rules.nom} : doit recruter ${x}.`);
       }
     }
+    if (Number(state.reserveLimite) > 0) {
+      const rt = reserveCost();
+      if (rt > Number(state.reserveLimite)) w.push(`Réserve : ${rt} riz, supérieure à ${state.reserveLimite}.`);
+    } else if (reserveItems().length) w.push('Des cartes sont en réserve alors qu\'aucune réserve n\'est choisie.');
     return [...new Set(w)];
   }
+  const reserveCost = () => reserveItems().reduce((s, it) => s + itemCost(it), 0);
 
   // ---- Rendu ----------------------------------------------------------------------------
   function renderSettings() {
     $('bandName').value = state.nom;
     $('bandColor').value = state.couleur;
     $('limit').value = String(state.limite);
+    $('reserveLimit').value = String(state.reserveLimite || 0);
+    $('hiredSwords').checked = !!state.hiredSwords;
     const fsel = $('faction');
     if (!fsel.options.length) {
       for (const f of DATA.factions) fsel.append(h('option', { value: f.id, text: f.nom }));
@@ -820,7 +843,36 @@
   }
 
   function removeBtn(uid) {
-    return h('button', { class: 'small', title: 'Retirer de la bande', onclick: () => removeItem(uid) }, '✕');
+    const it = state.items.find(x => x.uid === uid);
+    const res = Number(state.reserveLimite) > 0 && it && !it.reserve
+      ? h('button', { class: 'small', title: 'Mettre en réserve (sideboard)', onclick: () => toReserve(uid, true) }, '↓') : null;
+    return [res, h('button', { class: 'small', title: 'Retirer de la bande', onclick: () => removeItem(uid) }, '✕')];
+  }
+  function toReserve(uid, on) {
+    const it = state.items.find(x => x.uid === uid);
+    if (!it) return;
+    it.reserve = on;
+    if (on && genreOf(it) === 'profil') for (const u of state.items) if (u.cible && u.cible.startsWith(uid + ':')) u.cible = '';
+    if (on) it.cible = it.cible && genreOf(it) !== 'profil' ? '' : it.cible;
+    changed();
+  }
+  function renderReserve() {
+    const on = Number(state.reserveLimite) > 0 || reserveItems().length > 0;
+    $('reserveBox').hidden = !on;
+    if (!on) return;
+    const rt = reserveCost(), lim = Number(state.reserveLimite);
+    $('reserveTotal').textContent = `${rt} / ${lim || '—'} riz — non comptée dans la bande ; la bande avec et sans réserve doit rester valide.`;
+    const box = $('bandReserve');
+    box.textContent = '';
+    if (!reserveItems().length) box.append(h('div', { class: 'empty', text: 'Utilisez ↓ sur une carte de la bande pour la mettre en réserve.' }));
+    for (const it of reserveItems()) {
+      const c = card(it.id);
+      box.append(h('div', { class: 'bitem' }, h('div', { class: 'bhead' },
+        h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: GENRE_LABEL[c.genre] })),
+        h('span', { class: 'cost', text: itemCost(it) }),
+        h('button', { class: 'small', title: 'Remettre dans la bande', onclick: () => toReserve(it.uid, false) }, '↑'),
+        h('button', { class: 'small', title: 'Retirer', onclick: () => removeItem(it.uid) }, '✕'))));
+    }
   }
 
   function renderBand() {
@@ -880,7 +932,7 @@
       const ok = !!target && !upgradeProblems(c, target).length;
       ubox.append(h('div', { class: 'bitem' + (ok ? '' : ' warn') },
         h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: GENRE_LABEL[c.genre] })),
-          h('span', { class: 'cost', text: fmtCost(c.cout) }), removeBtn(it.uid)),
+          h('span', { class: 'cost', text: c.cout == null ? '—' : itemCost(it) }), removeBtn(it.uid)),
         h('div', { class: 'bsub' }, 'Figurine :', sel)));
     }
 
@@ -900,6 +952,7 @@
           'poser sur la table au déploiement (sinon : bouton « Poser » en partie)')));
     }
     simpleList($('bandCommunal'), itemsOf('communale'));
+    renderReserve();
   }
 
   function simpleList(box, items) {
@@ -954,7 +1007,9 @@
       evenements: itemsOf('evenement', 'autre').map(it => ({ nom: card(it.id).nom, cout: card(it.id).cout, texte: card(it.id).texte || '' })),
       communales: itemsOf('communale').map(it => card(it.id).nom),
       terrains: itemsOf('terrain').map(terrainOf),
-      constructeur: { version: 1, appId: state.appId, faction: state.faction, limite: Number(state.limite), theme: state.theme,
+      reserve: reserveItems().map(it => ({ nom: card(it.id).nom, genre: card(it.id).genre, cout: itemCost(it) })),
+      constructeur: { version: 1, appId: state.appId, reserveLimite: Number(state.reserveLimite) || 0, hiredSwords: !!state.hiredSwords,
+        faction: state.faction, limite: Number(state.limite), theme: state.theme,
         items: state.items.map(({ uid, ...rest }) => ({ uid, ...rest })) },
     };
   }
@@ -1003,6 +1058,8 @@
       theme: k.theme && card(k.theme) ? k.theme : '',
       items: [],
       appId: typeof k.appId === 'string' && k.appId ? k.appId : newAppId(),
+      reserveLimite: Number(k.reserveLimite) || 0,
+      hiredSwords: k.hiredSwords === true,
     };
     nextUid = 1;
     const uidMap = {};
@@ -1050,6 +1107,8 @@
   $('faction').addEventListener('change', e => { state.faction = e.target.value; if (state.theme && !allowed(state.theme)) state.theme = ''; changed(); });
   $('limit').addEventListener('change', e => { state.limite = Number(e.target.value); changed(); });
   $('theme').addEventListener('change', e => { state.theme = e.target.value; changed(); });
+  $('reserveLimit').addEventListener('change', e => { state.reserveLimite = Number(e.target.value); changed(); });
+  $('hiredSwords').addEventListener('change', e => { state.hiredSwords = e.target.checked; changed(); });
   $('search').addEventListener('input', renderCatalog);
   $('showRonin').addEventListener('change', renderCatalog);
   $('showOutTheme').addEventListener('change', renderCatalog);
