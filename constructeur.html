@@ -132,7 +132,7 @@
     <div id="themeText" class="theme-text" hidden></div>
     <h3>Avertissements</h3>
     <div id="warnings"></div>
-    <p class="note" style="margin-top:14px">Le constructeur contrôle les règles de base : limite de riz, cartes de la faction et Ronin autorisés, une carte de chaque, nombre de figurines, Max des cartes spéciales, un Equipment par figurine, 15 figurines au plus. Les thèmes, les Requirement et les coûts modifiés ne sont pas contrôlés : le texte des cartes fait foi.</p>
+    <p class="note" style="margin-top:14px">Le constructeur contrôle les règles de base : limite de riz, cartes de la faction et Ronin autorisés, une carte de chaque, nombre de figurines, Max des cartes spéciales, un Equipment par figurine, 15 figurines au plus. Les Requirement / Exclusion écrits sur les cartes sont lus (types, noms, traits, éléments, thème) ; pas d'Enhancement sur une figurine Insignificant ; Animal / Construct / Kami / Swarm seulement avec un Enhancement qui les nomme ; Ronin seulement avec des Enhancements Ronin. Ce qui n'est pas interprétable n'est pas contrôlé : le texte des cartes fait foi.</p>
     <p class="note">Données : <a href="https://github.com/GCT-Studios/bushido-data" target="_blank" rel="noopener">GCT-Studios/bushido-data</a>.</p>
   </section>
 
@@ -179,6 +179,7 @@
   let state = blankState();
   let tab = 'profil';
   let expanded = new Set();
+  let showAllTargets = false; // liste « rattacher à » : toutes les figurines, même non valides
   let nextUid = 1;
 
   function blankState() {
@@ -261,6 +262,116 @@
     changed();
   }
 
+  // ---- Requirement / Exclusion (lus dans le texte des cartes) ------------------------------
+  // « Requirement [A, B & C] » : A ou (B et C). Termes reconnus : thème (« … Theme »), trait
+  // (« model with the X trait », « with X »), élément (« Element[Void] », « Void Element »), type ou
+  // nom de figurine. Une condition non interprétable (« Warband without any Kami »…) n'est pas
+  // contrôlée (résultat null). Résultat d'un terme : true / false / null (inconnu).
+  const ELEMENTS = ['Earth', 'Water', 'Fire', 'Metal', 'Air', 'Wind', 'Void'];
+  const norm = t => String(t || '').toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+  const condCache = new Map();
+  function conditionsOf(c) {
+    if (condCache.has(c.id)) return condCache.get(c.id);
+    const out = { requis: [], exclus: [] };
+    const rx = /\b(Requirement|Required|Requires|Restriction|Restricted|Exclusion|Excluded)\b\s*:?\s*[\[\(\|]([^\]\)\}\n]*)[\]\)\}]?/gi;
+    for (const m of String(c.texte || '').matchAll(rx)) {
+      if (/warband/i.test(m[2]) && !/highest rice cost/i.test(m[2])) continue; // condition sur la bande entière : non contrôlée
+      const kind = /^excl/i.test(m[1]) ? 'exclus' : 'requis';
+      const alts = m[2].split(/,|\bor\b/i).map(a => a.split('&').map(x => x.trim()).filter(Boolean)).filter(a => a.length);
+      if (alts.length) out[kind].push(alts);
+    }
+    condCache.set(c.id, out);
+    return out;
+  }
+  const themeName = () => (state.theme && card(state.theme) ? norm(card(state.theme).nom) : '');
+  const stripTheme = t => norm(t).replace(/\btheme( card)?\b/g, '').replace(/^the /, '').replace(/[^a-z0-9!' ]/g, '').trim();
+  function themeMatches(term) {
+    const want = stripTheme(term), have = stripTheme(themeName());
+    return !!have && (have.includes(want) || want.includes(have));
+  }
+  // Un terme est-il vrai pour la figurine m (null = non interprétable) ?
+  function termTrue(term, m) {
+    const t = norm(term);
+    if (/\btheme\b/.test(t)) {
+      const theme = themeMatches(t.replace(/^.*?\bin\b\s*/, ''));
+      // « Kabuki model in Path of a Thousand Names Theme » : type + thème
+      const before = t.match(/^(.*?)\bmodels?\b.*\bin\b/);
+      if (before && m) return theme && termTrue(before[1], m) !== false;
+      return theme;
+    }
+    if (/warband|highest|lowest|recruited/.test(t)) return t.includes('highest rice cost') && m ? highestCost(m) : null;
+    if (!m) return null;
+    // Élément
+    const el = ELEMENTS.find(e => new RegExp(`element\\s*[:\\[]?\\s*${e.toLowerCase()}|${e.toLowerCase()}\\s+element`).test(t));
+    if (el) return (m.c.elements || []).some(x => norm(x) === norm(el) || (el === 'Air' && norm(x) === 'wind') || (el === 'Wind' && norm(x) === 'air'));
+    // « Samurai with the Armour trait », « model with Peacock's Pride », « Tengu with Cloudwalk »
+    const w = t.match(/^(.*?)\s*\bwith(?: the)?\s+(.+?)(?:\s+trait)?$/);
+    if (w) {
+      const head = w[1].replace(/\b(a|any|models?)\b/g, '').trim();
+      const traitOk = traitHas(m, w[2]);
+      return head ? traitOk && termTrue(head, m) !== false : traitOk;
+    }
+    // « Ronin Falconer », « Horde Bakemono », « Kurama Tengu » : tous les mots doivent correspondre
+    const clean = t.replace(/\bmodels?\b/g, '').trim();
+    if (!clean) return null;
+    if (nameOrType(m, clean)) return true;
+    const words = clean.split(' ').filter(x => x.length > 2 && x !== 'the');
+    if (words.length > 1 && words.every(x => x === 'ronin' ? isRonin(m.c) : nameOrType(m, x))) return true;
+    return false;
+  }
+  function nameOrType(m, t) {
+    const names = [m.c.nom, m.f.nom, m.nom].map(norm);
+    if ((m.c.types || []).some(x => norm(x) === t)) return true;
+    if (names.some(n => n === t || n.split(/[ ,]+/).includes(t) || (t.length > 4 && n.includes(t)))) return true;
+    if (t === 'unique') return !!m.c.unique;
+    return traitHas(m, t) && /^(insignificant|cavalry|construct|kami|swarm|soulless|flank|cloudwalk)$/.test(t);
+  }
+  const traitHas = (m, t) => new RegExp(`(^|[ ,(])${norm(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(norm(m.f.traitsTexte));
+  function highestCost(m) {
+    const cost = x => (Number(x.c.cout) || 0) + (Number(x.f.cout) || 0);
+    return chosenModels().every(o => o.c === m.c || cost(o) < cost(m));
+  }
+  // Évalue une liste d'alternatives : true / false / null
+  function altsTrue(alts, m) {
+    let unknown = false;
+    for (const alt of alts) {
+      const vals = alt.map(t => termTrue(t, m));
+      if (vals.every(v => v === true)) return true;
+      if (!vals.includes(false)) unknown = true;
+    }
+    return unknown ? null : false;
+  }
+  const PROTECTED_TYPES = ['Animal', 'Construct', 'Kami', 'Swarm'];
+  // Problèmes d'un Enhancement / Equipment c rattaché à la figurine m (liste vide = valide)
+  function upgradeProblems(c, m) {
+    const out = [];
+    const cond = conditionsOf(c);
+    if (/\bInsignificant\b/.test(m.f.traitsTexte || '')) out.push('figurine Insignificant (aucun Enhancement)');
+    const prot = PROTECTED_TYPES.filter(t => (m.c.types || []).includes(t) || new RegExp(`\\b${t}\\b`).test(m.f.traitsTexte || ''));
+    if (prot.length) {
+      const named = cond.requis.some(alts => altsTrue(alts, m) === true) || [m.c.nom, ...(m.c.types || [])].some(x => x && !PROTECTED_TYPES.includes(x) && norm(c.texte).includes(norm(x)));
+      if (!named) out.push(`figurine ${prot.join('/')} : seulement un Enhancement qui la nomme`);
+    }
+    if (isRonin(m.c) && !isRonin(c)) out.push('figurine Ronin : seulement des Enhancements Ronin');
+    for (const alts of cond.requis) if (altsTrue(alts, m) === false) out.push(`Requirement [${alts.map(a => a.join(' & ')).join(', ')}]`);
+    for (const alts of cond.exclus) if (altsTrue(alts, m) === true) out.push(`Exclusion [${alts.map(a => a.join(' & ')).join(', ')}]`);
+    if (c.reserveA && !c.reserveA.includes(m.c.nom)) out.push(`réservé à ${c.reserveA.join(', ')}`);
+    return out;
+  }
+  // Requirement d'une carte non rattachée (Event, terrain…) : satisfait par le thème ou une figurine
+  function cardProblems(c) {
+    const out = [];
+    const models = chosenModels();
+    for (const alts of conditionsOf(c).requis) {
+      const ok = models.length ? models.map(m => altsTrue(alts, m)) : [altsTrue(alts, null)];
+      if (!ok.includes(true) && !ok.includes(null)) out.push(`Requirement [${alts.map(a => a.join(' & ')).join(', ')}]`);
+    }
+    for (const alts of conditionsOf(c).exclus) {
+      if (alts.some(a => a.length === 1 && /theme/i.test(a[0]) && themeMatches(a[0]))) out.push(`Exclusion [${alts.map(a => a.join(' & ')).join(', ')}]`);
+    }
+    return out;
+  }
+
   // ---- Avertissements (règles de base) -------------------------------------------------
   function warnings() {
     const w = [];
@@ -287,7 +398,9 @@
       if ((c.genre === 'amelioration' || c.genre === 'equipement')) {
         const target = models.find(m => m.key === it.cible);
         if (!target) w.push(`${c.nom} : à rattacher à une figurine.`);
-        else if (c.reserveA && !c.reserveA.includes(target.c.nom)) w.push(`${c.nom} : réservé à ${c.reserveA.join(', ')}.`);
+        else for (const pb of upgradeProblems(c, target)) w.push(`${c.nom} sur ${target.label} : ${pb}.`);
+      } else if (c.genre !== 'profil') {
+        for (const pb of cardProblems(c)) w.push(`${c.nom} : ${pb}.`);
       }
       if (c.cout === null || c.cout === undefined) w.push(`${c.nom} : pas de coût en riz (Su / Sp), non recrutable directement.`);
     }
@@ -505,12 +618,19 @@
     ubox.textContent = '';
     const ups = itemsOf('amelioration', 'equipement');
     if (!ups.length) ubox.append(h('div', { class: 'empty', text: 'Aucune.' }));
+    else ubox.append(h('label', { class: 'note', title: 'Proposer aussi les figurines qui ne respectent pas les Requirement / Exclusion' },
+      h('input', { type: 'checkbox', checked: showAllTargets, onchange: e => { showAllTargets = e.target.checked; renderBand(); } }), ' proposer toutes les figurines'));
     for (const it of ups) {
       const c = card(it.id);
+      const options = models.filter(m => showAllTargets || m.key === it.cible || !upgradeProblems(c, m).length);
       const sel = h('select', { onchange: e => { it.cible = e.target.value; changed(); } },
-        h('option', { value: '', text: '— rattacher à… —' }),
-        models.map(m => { const o = h('option', { value: m.key, text: m.label }); if (m.key === it.cible) o.selected = true; return o; }));
-      const ok = models.some(m => m.key === it.cible);
+        h('option', { value: '', text: options.length ? '— rattacher à… —' : '— aucune figurine valide —' }),
+        options.map(m => {
+          const bad = upgradeProblems(c, m).length > 0;
+          const o = h('option', { value: m.key, text: (bad ? '⚠ ' : '') + m.label }); if (m.key === it.cible) o.selected = true; return o;
+        }));
+      const target = models.find(m => m.key === it.cible);
+      const ok = !!target && !upgradeProblems(c, target).length;
       ubox.append(h('div', { class: 'bitem' + (ok ? '' : ' warn') },
         h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: GENRE_LABEL[c.genre] })),
           h('span', { class: 'cost', text: fmtCost(c.cout) }), removeBtn(it.uid)),
