@@ -230,6 +230,8 @@
   .orow select { width: auto; }
   .orow button { padding: 1px 6px; font-size: 12px; }
   #decorPanel { margin-top: 4px; }
+  .edge-info { font-size: 12px; color: var(--muted); margin: 2px 0 6px; line-height: 1.5; }
+  .edge-info b { color: var(--pc, inherit); }
   #decorPanel select { width: 100%; }
   #decorPanel .row { margin: 8px 0 6px; }
   #decorPanel .row button { width: 100%; }
@@ -376,6 +378,8 @@
         </div>
       </section>
       <section id="deploySection" class="setup-step">
+        <div id="edgeInfo" class="edge-info"></div>
+        <button id="swapEdgesBtn" class="full" title="Le joueur qui choisit son bord prend celui d'en face : zones de déploiement, figurines posées, terrains de bande et alignement des objectifs suivent">⇅ Échanger les bords de table</button>
         <button id="autoDeployBtn" class="full" title="Poser les figurines encore en réserve dans leur zone de déploiement">Déploiement automatique</button>
         <button id="toReserveBtn" class="full" title="Remettre toutes les figurines posées dans la réserve de leur joueur">Tout remettre en réserve</button>
       </section>
@@ -535,6 +539,7 @@
     <ul>
       <li>Quatre étapes : <b>Bandes</b> → <b>Scénario</b> (avec le type de déploiement) → <b>Décors</b> → <b>Déploiement</b>, puis <b>Commencer la partie</b></li>
       <li><b>Réserve</b> : les figurines commencent à côté du plateau (Joueur 1 à gauche, Joueur 2 à droite). À l'étape <b>Déploiement</b>, glissez-les sur la table : elles se posent à la place libre la plus proche de <b>leur zone de déploiement</b> (silhouette verte), tournées vers l'adversaire ; les bords du plateau sont infranchissables (la figurine glisse le long pour se caler contre) ; lâchées au-dessus d'une réserve ou sans place libre, elles retournent en réserve. Une figurine posée se déplace librement dans sa zone (ou se remet en réserve) pendant cette étape. <b>Déploiement automatique</b> pose celles qui restent, <b>Tout remettre en réserve</b> les ramène</li>
+      <li><b>⇅ Échanger les bords de table</b> (étape Déploiement) : le joueur qui choisit son bord prend celui d'en face ; les zones de déploiement s'échangent, les figurines déjà posées et les terrains de bande passent de l'autre côté, les objectifs et zones restent en place mais leur alignement Friendly suit le bord</li>
       <li>Figurines encore en réserve au début de la partie : la réserve reste affichée et elles peuvent être glissées dans leur zone à tout moment (ou partir en <b>⤴ Flank</b>)</li>
       <li><b>◀ Retour</b> revient à l'étape précédente tant que la partie n'a pas commencé</li>
       <li>Une fois la partie commencée, les menus de mise en place disparaissent et les décors sont verrouillés</li>
@@ -548,7 +553,7 @@
       <li><b>Activations</b> : 2 pastilles sur chaque figurine (pleine = disponible, vide = utilisée) ; − / + (<b>Act</b>) dans la liste des modèles, <b>↺ Activations à 2</b> pour tout remettre à 2 ; rien n'est automatique, les joueurs gèrent</li>
       <li><b>📋 Scénario</b> : fiche complète, conditions de VP, alignement des objectifs et des zones</li>
       <li><b>Decreasing</b> : notez les VP <b>avant</b> de cliquer sur Tour suivant ; si un seul joueur a marqué un VP pendant le tour, une fenêtre propose à l'autre joueur de retirer un objectif (ou aucun)</li>
-      <li>Objectifs et zones posés sur la table (Joueur 1 = bord bas) ; objectifs fixes et impassables</li>
+      <li>Objectifs et zones posés sur la table (Joueur 1 = bord bas, sauf bords échangés) ; objectifs fixes et impassables</li>
     </ul>
     <h3>Partie</h3>
     <ul>
@@ -1952,7 +1957,7 @@
       nom: `Objectif ${num}`, passage: 'Impassable', visibilite: 'Blocking', taille: size,
       forme: 'rond', diametreMm: OBJ_SIZES_MM[size], role: 'Objectif de scénario',
     });
-    return createDecor({ ...src, objectif: true, align: o.align, objNum: num }, o.x, o.y, 0);
+    return createDecor({ ...src, objectif: true, align: alignForSide(o.align), objNum: num }, o.x, o.y, 0);
   }
 
   function createZone(z) {
@@ -1963,7 +1968,7 @@
     const t = el('text', { class: 'decor-label', x: z.x, y: z.y - r + 0.45, 'text-anchor': 'middle',
       'font-size': 0.38 }, g);
     t.textContent = `Zone ${z.diametre}"`;
-    const zone = { x: z.x, y: z.y, r, diametre: z.diametre, align: z.align, suit: z.suitObjectif, g, circle };
+    const zone = { x: z.x, y: z.y, r, diametre: z.diametre, align: alignForSide(z.align), suit: z.suitObjectif, g, circle };
     scenarioZones.push(zone);
     return zone;
   }
@@ -2160,6 +2165,7 @@
       document.getElementById('bandSection').hidden = phase !== 'bandes';
       if (phase === 'bandes') renderBandSection();
       document.getElementById('deploySection').hidden = phase !== 'deploiement';
+      if (phase === 'deploiement') renderEdgeInfo(); // noms des bandes à jour
       document.getElementById('scenarioSetup').hidden = phase !== 'scenario';
       closeModal(document.getElementById('scenarioModal'));
     }
@@ -2569,7 +2575,7 @@
       for (const o of row) {
         const { w } = bandTerrainSize(o.t);
         let px = x + w / 2, py = rowY - depth / 2, angle = 0;
-        if (player === 'j2') { px = BOARD_SIZE - px; py = BOARD_SIZE - py; } // pas de rotation : nom lisible
+        if (sideOf(player) === 'j2') { px = BOARD_SIZE - px; py = BOARD_SIZE - py; } // pas de rotation : nom lisible
         createBandTerrain(o.t, player, o.i, px, py, angle);
         x += w + gap;
       }
@@ -2595,7 +2601,7 @@
     const w = toWorld({ x: r.width / 2, y: r.height / 2 });
     const c = clampDecor(w.x, w.y);
     const b = createBase(inv.taille, c.x, c.y, {
-      color: alignColor(key), angle: key === 'j2' ? 180 : 0, name: inv.nom, list: key === 'j1' ? 'liste1' : 'liste2',
+      color: alignColor(key), angle: sideOf(key) === 'j2' ? 180 : 0, name: inv.nom, list: key === 'j1' ? 'liste1' : 'liste2',
       move: inv.deplacement, ...traitFlags(inv.traits), vieMax: inv.vie, kiMax: inv.ki, invoque: true, invIdx: idx, stats: inv.stats,
       kami: inv.kami === true, ...(inv.kami ? { ki: inv.ki } : {}),
     });
@@ -2699,6 +2705,18 @@
   // où un socle au contact peut se trouver : profondeur = plus grand socle (60 mm).
   const CORNER_SQUARE = 6, CORNER_EDGE = 8, NEUTRAL_EDGE = 12;
   const DEPLOY_DEPTH = 60 / MM_PER_INCH;
+  // Bords de table échangés (choix du bord avant le déploiement) : le Joueur 1 prend le bord haut /
+  // coin haut-droit et le Joueur 2 le bord bas. sideOf(p) = côté géométrique ('j1' = bas) du joueur p.
+  let edgesSwapped = false;
+  const otherPlayer = p => (p === 'j1' ? 'j2' : 'j1');
+  const sideOf = p => (edgesSwapped ? otherPlayer(p) : p);
+  // Alignement d'un objectif / d'une zone écrit pour « ton bord » = bas → joueur concerné
+  const alignForSide = a => (a === 'j1' || a === 'j2' ? sideOf(a) : a);
+  const sideLabel = p => {
+    const bottom = sideOf(p) === 'j1';
+    return deploySelect.value === 'baseline' ? (bottom ? 'bord bas' : 'bord haut')
+      : (bottom ? 'coin bas-gauche' : 'coin haut-droit');
+  };
   const deploySelect = document.getElementById('deploySelect');
   const deployLayer = document.getElementById('deployLayer');
 
@@ -2709,7 +2727,7 @@
     if (mode === 'cornerSquare') rects = [[0, B - CORNER_SQUARE, CORNER_SQUARE, B]];
     else if (mode === 'cornerEdge') rects = [[0, B - D, CORNER_EDGE, B], [0, B - CORNER_EDGE, D, B]];
     else rects = [[0, B - D, B, B]];
-    return player === 'j1' ? rects : rects.map(([x0, y0, x1, y1]) => [B - x1, B - y1, B - x0, B - y0]);
+    return sideOf(player) === 'j1' ? rects : rects.map(([x0, y0, x1, y1]) => [B - x1, B - y1, B - x0, B - y0]);
   }
 
   const rectPoly = ([x0, y0, x1, y1]) => makePoly(
@@ -2740,7 +2758,47 @@
       edge(B, B, B - N, B); edge(B, B, B, B - N);         // coin bas-droite
       center(0, 0, B, B);                                 // diagonale haut-gauche → bas-droite
     }
+    renderEdgeInfo();
     refreshDecorWarnings();
+  }
+
+  // Ligne « Joueur : bord » de l'étape Déploiement
+  function renderEdgeInfo() {
+    const box = document.getElementById('edgeInfo');
+    box.replaceChildren();
+    for (const p of ['j1', 'j2']) {
+      const line = document.createElement('div');
+      const name = document.createElement('b');
+      name.textContent = playerName(p);
+      name.style.setProperty('--pc', alignColor(p));
+      line.append(name, ` : ${sideLabel(p)}`);
+      box.appendChild(line);
+    }
+  }
+
+  // « ⇅ Échanger les bords de table » (étape Déploiement) : les deux joueurs échangent leurs zones.
+  // Figurines posées et terrains de bande passent de l'autre côté par symétrie centrale (les
+  // déploiements sont symétriques autour du centre) ; objectifs et zones restent en place mais leur
+  // alignement Friendly suit le bord ; décors du pool et colonnes de réserve ne bougent pas.
+  function swapEdges() {
+    if (pending) { flashConfirm(); return; }
+    if (netLocked()) return;
+    edgesSwapped = !edgesSwapped;
+    const B = BOARD_SIZE;
+    lastMove = null;
+    for (const b of bases) {
+      if (b.reserve || b.elsewhere) continue;
+      b.x = B - b.x; b.y = B - b.y; b.angle = (b.angle + 180) % 360;
+      placeBase(b);
+    }
+    for (const d of bandDecors()) { d.x = B - d.x; d.y = B - d.y; placeDecor(d); }
+    const flip = a => (a === 'j1' || a === 'j2' ? otherPlayer(a) : a);
+    for (const d of scenarioObjectives()) d.align = flip(d.align);
+    for (const z of scenarioZones) z.align = flip(z.align);
+    refreshAlignments();
+    renderDeployment();
+    renderTracker();
+    renderMeasure();
   }
 
   // ---- Réserve de figurines (à côté du plateau) ------------------------------------
@@ -2755,7 +2813,7 @@
     : [BOARD_SIZE + RES_GAP, 0, BOARD_SIZE + RES_GAP + RES_W, BOARD_SIZE]);
   const reserveShown = () => phase !== 'jeu' || bases.some(b => b.reserve);
   // Orientation à la pose : vers l'adversaire (coins : vers le centre)
-  const deployAngle = p => ((deploySelect.value === 'baseline' ? 0 : 45) + (p === 'j2' ? 180 : 0)) % 360;
+  const deployAngle = p => ((deploySelect.value === 'baseline' ? 0 : 45) + (sideOf(p) === 'j2' ? 180 : 0)) % 360;
   const bySrc = (a, b) => (a.srcIndex ?? 1e9) - (b.srcIndex ?? 1e9) || a.id - b.id;
 
   function layoutReserve() {
@@ -2876,7 +2934,7 @@
         : mode === 'cornerEdge' ? slotsCornerEdge(items) : slotsBaseline(items);
       res.forEach((b, i) => {
         let { x, y, angle } = slots[i];
-        if (p === 'j2') { x = BOARD_SIZE - x; y = BOARD_SIZE - y; angle = (angle + 180) % 360; }
+        if (sideOf(p) === 'j2') { x = BOARD_SIZE - x; y = BOARD_SIZE - y; angle = (angle + 180) % 360; }
         const spot = deploySpot(b, { x, y });
         if (!spot) return; // plus de place : reste en réserve
         b.reserve = false;
@@ -3825,6 +3883,7 @@
     deploySelect.blur();
     redeployBases(); // propose de replacer les socles dans les nouvelles zones
   });
+  document.getElementById('swapEdgesBtn').addEventListener('click', e => { e.currentTarget.blur(); swapEdges(); });
   document.getElementById('autoDeployBtn').addEventListener('click', e => { e.currentTarget.blur(); if (!netLocked()) autoDeploy(); });
   document.getElementById('toReserveBtn').addEventListener('click', e => { e.currentTarget.blur(); if (!netLocked()) allToReserve(); });
   document.getElementById('setupNext').addEventListener('click', e => { e.currentTarget.blur(); nextPhase(); });
@@ -3843,7 +3902,7 @@
   // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
   // toutes lisibles (absents = false / null).
   const SAVE_FORMAT = 'bushido-plateau';
-  const SAVE_VERSION = 18; // v18 : figurines en réserve (socle reserve)
+  const SAVE_VERSION = 19; // v19 : bords de table échangés (bordsInverses)
 
   function saveGame() {
     if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -3864,6 +3923,7 @@
       kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
       moveType: moveTypeSelect.value, placeDist: placeDistSelect.value, moveDist: moveDistSelect.value,
       deploiement: deploySelect.value,
+      bordsInverses: edgesSwapped, // Joueur 1 au bord haut (v19)
       etape: phase,
       bandes: { j1: bandOf('j1'), j2: bandOf('j2') }, // bandes jouées (noms, couleurs, modèles)
       socles: bases.map(b => ({
@@ -3965,6 +4025,7 @@
     // Déploiement (absent avant la version 4 : Baseline)
     deploySelect.value = ['baseline', 'cornerSquare', 'cornerEdge'].includes(data.deploiement)
       ? data.deploiement : 'baseline';
+    edgesSwapped = data.bordsInverses === true; // absent avant v19 : bords normaux
     renderDeployment();
     // Scénario (absent avant la version 3) : zones et compteurs ; les objectifs suivent avec les décors
     const sc = data.scenario;
@@ -4027,6 +4088,8 @@
     const scenarioId = scen ? scen.id : '';
     melee = null;
     clearBoard();
+    edgesSwapped = false; // bords normaux
+    renderDeployment();
     loadLists();
     // Le scénario choisi est remis en place, compteurs à zéro
     if (scenarioId) { scenarioSelect.value = scenarioId; applyScenario(scenarioId); }
@@ -4379,7 +4442,7 @@
       }
       sel.addEventListener('change', () => { chosenBand[key] = sel.value; sel.blur(); bandChanged(); });
       const card = elh('div', { className: 'band-pick' }, [
-        elh('div', { className: 'bp-title', textContent: key === 'j1' ? 'Joueur 1 (bord bas)' : 'Joueur 2 (bord haut)' }),
+        elh('div', { className: 'bp-title', textContent: `Joueur ${key === 'j1' ? 1 : 2} (${sideLabel(key)})` }),
         sel,
         elh('div', { className: 'bp-info' }, [elh('span', { className: 'bp-dot' }),
           elh('span', { textContent: band ? `${band.modeles.length} modèle(s)` : 'aucune bande' }),
