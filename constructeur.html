@@ -94,6 +94,7 @@
   .bhead .name { flex: 1; font-weight: 600; }
   .slot { display: flex; align-items: center; gap: 6px; margin: 3px 0 0 4px; font-size: 12px; }
   .slot .sname { flex: 1; }
+  .slot input.rename { width: 130px; padding: 1px 4px; font-size: 12px; }
   .slot select { padding: 1px 4px; font-size: 12px; }
   .bsub { margin-top: 4px; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
   .bsub select { flex: 1; min-width: 0; font-size: 12px; padding: 2px 4px; }
@@ -305,9 +306,12 @@
       const c = card(it.id);
       c.figurines.forEach((f, i) => {
         if (!it.slots[i]) return;
-        const label = c.figurines.length > 1 ? `${f.nom} (${c.nom})` : c.nom;
-        out.push({ key: `${it.uid}:${i}`, it, c, f, i, taille: it.tailles[i] || f.tailles[0], label,
-          nom: c.figurines.length > 1 ? f.nom : c.nom });
+        // Nom donné par le joueur (it.noms[i]), sinon nom de la carte / de la figurine
+        const base = c.figurines.length > 1 ? f.nom : c.nom;
+        const custom = it.noms && String(it.noms[i] || '').trim();
+        const nom = custom || base;
+        const label = c.figurines.length > 1 || custom ? `${nom} (${c.nom})` : c.nom;
+        out.push({ key: `${it.uid}:${i}`, it, c, f, i, taille: it.tailles[i] || f.tailles[0], label, nom });
       });
     }
     return out;
@@ -955,9 +959,13 @@
         const flags = Object.keys(f.traits || {}).map(k => TRAIT_LABELS[k]).filter(Boolean).join(', ');
         const cb = multi ? h('input', { type: 'checkbox', checked: it.slots[i], title: 'Recruter cette figurine',
           onchange: e => { it.slots[i] = e.target.checked; if (!e.target.checked) detach(`${it.uid}:${i}`); changed(); } }) : null;
+        // Nom sur la table (facultatif) : remplace le nom de la carte / figurine à l'export
+        const nameIn = h('input', { type: 'text', class: 'rename', maxlength: 40, value: (it.noms || {})[i] || '',
+          placeholder: multi ? f.nom : c.nom, title: 'Nom de la figurine sur la table (facultatif)' });
+        nameIn.addEventListener('change', () => { it.noms = { ...(it.noms || {}), [i]: nameIn.value.trim() }; if (!it.noms[i]) delete it.noms[i]; changed(); });
         box.append(h('div', { class: 'slot' }, cb,
-          h('span', { class: 'sname', text: (multi ? `${f.nom} · ${f.cout} riz` : `Mv ${f.deplacement} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? ` · ${flags}` : '') }),
-          sizeSel));
+          h('span', { class: 'sname', text: (multi ? `${f.cout} riz` : `Mv ${f.deplacement} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? ` · ${flags}` : '') }),
+          nameIn, sizeSel));
       });
       pbox.append(box);
     }
