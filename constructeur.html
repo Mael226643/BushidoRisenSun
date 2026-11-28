@@ -56,6 +56,8 @@
   .tabs button.active { background: #5a4a1e; border-color: var(--gold); }
   .search { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
   .search input { flex: 1; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-bottom: 8px; }
+  .filters select { padding: 2px 4px; font-size: 12px; }
   .card-row { background: var(--row); border: 1px solid #44474d; border-radius: 6px; padding: 6px 8px; margin-bottom: 5px; }
   .card-row.in-band { border-color: #4f8a5c; }
   .card-row.blocked { opacity: 0.55; }
@@ -149,6 +151,16 @@
   <section class="col" id="catalog">
     <div class="tabs" id="tabs"></div>
     <div class="search"><input type="search" id="search" placeholder="Rechercher : nom, type, trait, texte…"><label class="note"><input type="checkbox" id="showRonin" checked> Ronin</label><label class="note" title="Afficher aussi les profils que le thème choisi ne permet pas"><input type="checkbox" id="showOutTheme"> hors thème</label></div>
+    <div class="filters">
+      <label class="note">Tri <select id="sortBy">
+        <option value="nom">nom</option><option value="cout">coût ↑</option><option value="coutDesc">coût ↓</option><option value="socle">socle</option>
+      </select></label>
+      <label class="note">Socle <select id="fSize"><option value="">tous</option><option value="30">30 mm</option><option value="40">40 mm</option><option value="50">50 mm</option><option value="60">60 mm</option></select></label>
+      <label class="note">Type <select id="fType"><option value="">tous</option></select></label>
+      <label class="note"><input type="checkbox" id="fUnique"> Unique</label>
+      <label class="note"><input type="checkbox" id="fNonUnique"> non Unique</label>
+      <label class="note" title="Seulement les cartes dont le coût tient dans le riz restant"><input type="checkbox" id="fFits"> tient dans le riz restant</label>
+    </div>
     <div class="count" id="catCount"></div>
     <div id="catList"></div>
   </section>
@@ -805,6 +817,18 @@
     return box;
   }
 
+  // Liste des types de la faction (filtre « Type »), remplie quand la faction change
+  let typeFilterFor = null;
+  function fillTypeFilter(ids) {
+    if (typeFilterFor === state.faction) return;
+    typeFilterFor = state.faction;
+    const sel = $('fType'), cur = sel.value;
+    const types = [...new Set(ids.map(card).filter(c => c && c.genre === 'profil').flatMap(c => c.types || []))].sort();
+    sel.textContent = '';
+    sel.append(h('option', { value: '', text: 'tous' }), ...types.map(t => h('option', { value: t, text: t })));
+    sel.value = types.includes(cur) ? cur : '';
+  }
+
   function renderCatalog() {
     const tabsBox = $('tabs');
     tabsBox.textContent = '';
@@ -817,9 +841,28 @@
     const q = $('search').value.trim().toLowerCase();
     const ronin = $('showRonin').checked;
     const outTheme = $('showOutTheme').checked;
+    // Filtres : socle, type, Unique, coût dans le riz restant ; tri
+    const fSize = Number($('fSize').value), fType = $('fType').value;
+    const fUnique = $('fUnique').checked, fNon = $('fNonUnique').checked, fFits = $('fFits').checked;
+    const left = Number(state.limite) > 0 ? Number(state.limite) - totalCost() : Infinity;
+    const minCost = c => c.genre === 'profil'
+      ? (Number(c.cout) || 0) + Math.min(...c.figurines.map(f => Number(f.cout) || 0)) : Number(c.cout) || 0;
+    const sizeOf = c => (c.genre === 'profil' ? Math.min(...c.figurines.flatMap(f => f.tailles)) : 0);
+    const keep = c => (!fSize || (c.genre === 'profil' && c.figurines.some(f => f.tailles.includes(fSize))))
+      && (!fType || (c.types || []).includes(fType))
+      && (!fUnique || c.unique) && (!fNon || (c.genre === 'profil' && !c.unique))
+      && (!fFits || minCost(c) <= left);
+    const sorts = {
+      nom: (a, b) => a.nom.localeCompare(b.nom),
+      cout: (a, b) => minCost(a) - minCost(b) || a.nom.localeCompare(b.nom),
+      coutDesc: (a, b) => minCost(b) - minCost(a) || a.nom.localeCompare(b.nom),
+      socle: (a, b) => sizeOf(a) - sizeOf(b) || a.nom.localeCompare(b.nom),
+    };
+    const sortFn = sorts[$('sortBy').value] || sorts.nom;
     const list = ids.map(card).filter(c => c && genres.includes(c.genre) && (ronin || !isRonin(c)) && matches(c, q)
-      && (outTheme || cardPermitted(c) !== false))
-      .sort((a, b) => (isRonin(a) - isRonin(b)) || a.nom.localeCompare(b.nom));
+      && (outTheme || cardPermitted(c) !== false) && keep(c))
+      .sort((a, b) => (isRonin(a) - isRonin(b)) || sortFn(a, b));
+    fillTypeFilter(ids);
     $('catCount').textContent = `${list.length} carte(s) — ${faction().nom}${ronin ? ' + Ronin' : ''}`;
     const box = $('catList');
     box.textContent = '';
@@ -1119,6 +1162,7 @@
   $('search').addEventListener('input', renderCatalog);
   $('showRonin').addEventListener('change', renderCatalog);
   $('showOutTheme').addEventListener('change', renderCatalog);
+  for (const id of ['sortBy', 'fSize', 'fType', 'fUnique', 'fNonUnique', 'fFits']) $(id).addEventListener('change', renderCatalog);
   $('btnNew').addEventListener('click', () => {
     if (state.items.length && !confirm('Vider la bande en cours ?')) return;
     const f = state.faction;
