@@ -138,7 +138,14 @@
   #netCodeShow { font-size: 18px; background: #1e1f22; padding: 4px 10px; border-radius: 4px; user-select: all; }
   .net-error { color: #ff7a70; min-height: 18px; }
   /* Joueur sans la main : lecture seule (zoom, vue, mesure et aide restent utilisables) */
-  body.net-locked .lockable:not(.side), body.net-locked .side.lockable > :not(.melee-box) { pointer-events: none; opacity: 0.55; }
+  body.net-locked .lockable:not(.side), body.net-locked .side.lockable > :not(.melee-box):not(.player-side) { pointer-events: none; opacity: 0.55; }
+  /* Colonne de chaque joueur (en ligne) : modifiable par son propriétaire même sans la main ;
+     colonne adverse en lecture seule (noms cliquables) ; actions sur le plateau réservées à la main */
+  .player-side.col-ro :is(button:not(.mname), input, select, label) { pointer-events: none; }
+  .player-side.col-ro :is(button:not(.mname), input, select) { opacity: 0.4; }
+  body.net-locked .player-side .board-act { pointer-events: none; opacity: 0.4; }
+  #stateEditor.ro .se-row :is(button, select) { pointer-events: none; opacity: 0.4; }
+  #stateEditor .se-ro { color: var(--muted); font-size: 12px; padding: 4px 2px 0; }
   body.net-locked #board .base, body.net-locked #board .decor { cursor: default; }
   /* Bandes */
   .band-pick { border: 1px solid #444; border-left: 4px solid var(--pc); border-radius: 4px; padding: 6px 8px; margin: 8px 0; }
@@ -447,7 +454,7 @@
     <button id="meleeBtn" title="Échange de mêlée : chaque joueur choisit en secret ses dés d'attaque et de défense">⚔ Mêlée</button>
     <button id="scenarioBtn">📋 Scénario</button>
   </div>
-  <div id="statePalette" class="lockable" hidden></div>
+  <div id="statePalette" hidden></div>
   <div id="main">
   <!-- Gauche : mise en place (étapes + décors), puis fiche du Joueur 1 pendant la partie -->
   <aside id="leftPanel" class="side lockable">
@@ -547,7 +554,7 @@
       <g id="rulerOverlay"></g>
     </svg>
     <div id="tooltip"></div>
-    <div id="stateEditor" class="lockable" hidden></div>
+    <div id="stateEditor" hidden></div>
     <div id="cardPanel" hidden>
       <div class="cp-head"><span class="cp-title"></span><button id="cardPanelClose" title="Masquer la carte (🂠 Carte pour la réafficher)">✕</button></div>
       <div class="cp-body"></div>
@@ -682,6 +689,7 @@
       <li>L'adversaire ouvre la même page, <b>🌐 En ligne</b> → saisit le code → <b>Rejoindre</b> : il joue le Joueur 2</li>
       <li>Seul le joueur qui a <b>la main</b> agit (mise en place comprise) ; l'autre voit la partie se mettre à jour en direct, en lecture seule (zoom, vue, mesure et aide restent libres)</li>
       <li><b>Fin de mon tour ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider)</li>
+      <li><b>Votre colonne</b> reste modifiable même quand ce n'est pas votre tour : PV, Ki, activations, états et jetons (aussi depuis la palette, sur vos figurines), Pass Tokens, SP / VP, prières, VIM, Events joués, Ki communal — pour refléter une mêlée ou un tir. La colonne adverse est en lecture seule (on peut cliquer sur les noms). Poser / retirer un terrain ou une invocation, Flank, Déployer restent réservés au joueur qui a la main</li>
       <li>Les lancers de dés sont partagés. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
       <li>Certains réseaux (entreprise, wifi public) bloquent la connexion directe</li>
     </ul>
@@ -1265,7 +1273,7 @@
   // Pose : présence → active ; nombre → +1 ; valeurs → count marqueurs de valeur value
   function addState(b, id, { count = 1, value = 1 } = {}) {
     const d = STATE_BY_ID[id];
-    if (!b || !d || netLocked()) return;
+    if (!b || !d || !colEditable(playerOfList(b.list))) return;
     const cur = b.etats[id];
     if (d.type === 'presence') b.etats[id] = true;
     else if (d.type === 'nombre') b.etats[id] = Math.min(maxOf(d), (cur || 0) + 1);
@@ -1279,7 +1287,7 @@
   // Retrait : présence → retirée ; nombre → -1 ; valeurs → la valeur de rang idx (triée), ou toutes
   function removeState(b, id, idx = null) {
     const d = STATE_BY_ID[id];
-    if (!b || !d || b.etats[id] === undefined || netLocked()) return;
+    if (!b || !d || b.etats[id] === undefined || !colEditable(playerOfList(b.list))) return;
     if (d.type === 'nombre' && idx !== 'all') {
       if (b.etats[id] > 1) b.etats[id]--; else delete b.etats[id];
     } else if (d.type === 'valeurs' && idx !== null && idx !== 'all') {
@@ -1373,9 +1381,10 @@
     else addState(b, d.id);
   }
   function startPaletteDrag(e, d) {
-    if (e.button !== 0 || netLocked()) return;
+    if (e.button !== 0) return;
     e.preventDefault();
     hideTooltip();
+    const mineOnly = b => (b && colEditable(playerOfList(b.list)) ? b : null); // en ligne : ses figurines seulement
     const ghost = elh('div', { className: 'state-ghost', textContent: d.icone });
     let target = null, moved = false;
     const sx = e.clientX, sy = e.clientY;
@@ -1390,15 +1399,17 @@
       if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
       if (!moved) { moved = true; document.body.append(ghost); }
       place(ev);
-      setTarget(baseAt(screenPoint(ev)));
+      setTarget(mineOnly(baseAt(screenPoint(ev))));
     };
     const onUp = ev => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       ghost.remove();
-      const b = moved ? baseAt(screenPoint(ev)) : selected; // simple clic : figurine sélectionnée
+      const raw = moved ? baseAt(screenPoint(ev)) : selected; // simple clic : figurine sélectionnée
+      const b = mineOnly(raw);
       setTarget(null);
       if (b) dropState(b, d);
+      else if (raw) alert('Vous ne pouvez poser des marqueurs que sur vos propres figurines.');
       else if (!moved) alert('Sélectionnez une figurine, ou glissez le jeton sur elle.');
     };
     window.addEventListener('pointermove', onMove);
@@ -1421,6 +1432,8 @@
     const ed = stateEdit;
     if (!ed || !bases.includes(ed.b)) { closeStateEditor(); return; }
     const b = ed.b;
+    const ro = !colEditable(playerOfList(b.list)); // figurine adverse (partie en ligne)
+    stateEditorEl.classList.toggle('ro', ro);
     stateEditorEl.style.setProperty('--pc', b.color);
     const rows = [];
     const ids = stateList(b).map(([d]) => d.id);
@@ -1476,7 +1489,7 @@
       elh('div', { className: 'se-head' }, [elh('span', { textContent: `États — ${b.name || BASE_SIZES[b.sizeMm]}` }),
         elh('button', { textContent: '✕', title: 'Fermer (Échap)', onclick: closeStateEditor })]),
       ...(rows.length ? rows : [elh('div', { className: 'se-empty', textContent: 'Aucun marqueur.' })]),
-      elh('div', { className: 'se-new' }, [pick]));
+      ro ? elh('div', { className: 'se-ro', textContent: 'Figurine adverse : lecture seule.' }) : elh('div', { className: 'se-new' }, [pick]));
     stateEditorEl.hidden = false;
     positionStateEditor();
   }
@@ -1893,13 +1906,14 @@
 
   // Remet toutes les figurines d'une liste à 2 activations (bouton manuel, jamais automatique)
   function resetActivations(listKey) {
+    if (!colEditable(playerOfList(listKey))) return;
     for (const b of bases) if (b.list === listKey) { b.act = MAX_ACTIVATIONS; drawActivations(b); }
     renderTracker();
   }
 
   // Ajoute / retire des compteurs de PV, de Ki ou d'activation, sans dépasser le maximum ni descendre sous 0
   function adjustStat(b, stat, delta) {
-    if (netLocked()) return; // partie en ligne : pas la main
+    if (!colEditable(playerOfList(b.list))) return; // en ligne : seulement ses propres figurines
     const max = stat === 'vie' ? b.vieMax : stat === 'ki' ? b.kiMax : MAX_ACTIVATIONS;
     b[stat] = Math.max(0, Math.min(max, b[stat] + delta));
     if (b.kami && stat === 'ki') b.vie = b.ki; // Kami : le Ki sert de PV
@@ -2577,6 +2591,7 @@
     if (gameOver()) { scen.notes.push('Partie terminée.'); renderTracker(); return; }
     if (def.resetSP.includes(scen.tour)) {
       scen.players.j1.sp = 0; scen.players.j2.sp = 0;
+      gameGen = newGen(); // en ligne : la colonne adverse en attente ne doit pas annuler la remise à 0
       scen.notes.push(`Début du tour ${scen.tour} : les SP des deux joueurs sont remis à 0.`);
     }
     if (def.resetAlignement.includes(scen.tour)) {
@@ -2836,20 +2851,20 @@
         tag = elh('span', { className: 'flTag', textContent: 'Elsewhere · Flank' });
       } else if (b.arriving) {
         tag = elh('span', { className: 'flTag', textContent: 'arrivée par Flank' });
-        action = elh('button', { className: 'flBtn', textContent: '✔ Arrivée', title: 'Terminer l\'arrivée (la figurine reste où elle est)',
-          onclick: e => { e.currentTarget.blur(); finishFlankArrival(b); } });
+        action = elh('button', { className: 'flBtn board-act', textContent: '✔ Arrivée', title: 'Terminer l\'arrivée (la figurine reste où elle est)',
+          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) finishFlankArrival(b); } });
       } else if (b.reserve) {
         tag = elh('span', { className: 'flTag', textContent: 'en réserve' });
-        action = elh('button', { className: 'flBtn', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
-          onclick: e => { e.currentTarget.blur(); openFlankModal(b); } });
+        action = elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
+          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) openFlankModal(b); } });
       } else if (b.invoque) {
         tag = elh('span', { className: b.vie === 0 ? 'koTag' : 'flTag', textContent: b.vie === 0 ? 'invoqué · hors de combat' : 'invoqué' });
-        action = elh('button', { className: 'flBtn', textContent: '✕ Retirer', title: 'Retirer la figurine invoquée de la table',
-          onclick: e => { e.currentTarget.blur(); if (netLocked()) return; if (pending) { flashConfirm(); return; } removeBase(b); renderTracker(); renderMeasure(); } });
+        action = elh('button', { className: 'flBtn board-act', textContent: '✕ Retirer', title: 'Retirer la figurine invoquée de la table',
+          onclick: e => { e.currentTarget.blur(); if (!boardActOk(key)) return; if (pending) { flashConfirm(); return; } removeBase(b); renderTracker(); renderMeasure(); } });
       } else {
         if (b.vie === 0) tag = elh('span', { className: 'koTag', textContent: 'hors de combat' });
-        action = elh('button', { className: 'flBtn', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
-          onclick: e => { e.currentTarget.blur(); openFlankModal(b); } });
+        action = elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
+          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) openFlankModal(b); } });
       }
       // Elsewhere : tour et bord d'arrivée affichés (on fait confiance aux joueurs) ; « Déployer »
       let flInfo = '';
@@ -2857,9 +2872,9 @@
         const due = !scen || b.flankTurn === null || scen.tour >= b.flankTurn;
         flInfo = elh('div', { className: 'flInfo' }, [
           elh('span', { textContent: `tour ${b.flankTurn ?? '?'} · ${edgeLabel(b.flankEdge)}` }),
-          elh('button', { className: 'flBtn', textContent: 'Déployer', disabled: !due,
+          elh('button', { className: 'flBtn board-act', textContent: 'Déployer', disabled: !due,
             title: due ? 'Poser la figurine contre son bord neutre' : `Arrivée au tour ${b.flankTurn}`,
-            onclick: e => { e.currentTarget.blur(); startFlankArrival(b); } })]);
+            onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) startFlankArrival(b); } })]);
       }
       const actStat = b.elsewhere
         ? elh('span', { className: 'stat' }, [elh('span', { className: 'slbl', textContent: 'Act' }),
@@ -2893,6 +2908,48 @@
   const PASS_MAX = 15;
   let passTokens = { j1: 0, j2: 0 };
 
+  // ---- Colonne de chaque joueur (partie en ligne) ----
+  // Chaque joueur modifie sa colonne (compteurs) même sans la main, jamais celle de l'adversaire ;
+  // les actions qui touchent au plateau restent réservées au joueur qui a la main. Hors ligne : tout.
+  const colEditable = k => !net.active || net.seat === k;
+  const boardActOk = k => !netLocked() && colEditable(k);
+  // Identifiant de la partie en cours : change à chaque Nouvelle partie / Chargement / remise à zéro
+  // des SP par l'adversaire, pour ne pas réappliquer une colonne périmée
+  const newGen = () => Math.random().toString(36).slice(2, 8);
+  let gameGen = newGen();
+  const listOfPlayer = k => (k === 'j2' ? 'liste2' : 'liste1');
+  // Compteurs de la colonne k (copie)
+  function colState(k) {
+    return JSON.parse(JSON.stringify({
+      gen: gameGen,
+      models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats })),
+      passTokens: passTokens[k], events: eventsPlayed[k], kiCommun: kiCommun[k] || {},
+      player: scen ? scen.players[k] : null,
+    }));
+  }
+  // Applique les compteurs d'une colonne (mêmes figurines dans le même ordre, sinon rien)
+  function applyCol(k, c) {
+    const mine = bases.filter(b => b.list === listOfPlayer(k));
+    if (!c || !Array.isArray(c.models) || c.models.length !== mine.length) return false;
+    const clamp = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
+    mine.forEach((b, i) => {
+      const m = c.models[i] || {};
+      b.vie = clamp(m.vie, b.vieMax); b.ki = clamp(m.ki, b.kiMax); b.act = clamp(m.act, MAX_ACTIVATIONS);
+      b.etats = normEtats(m.etats);
+      b.g.classList.toggle('ko', b.vie === 0);
+      drawActivations(b);
+    });
+    passTokens[k] = clamp(c.passTokens, PASS_MAX);
+    eventsPlayed[k] = Array.isArray(c.events) ? c.events.map(Number) : [];
+    kiCommun[k] = { ...(c.kiCommun || {}) };
+    if (scen && c.player && scen.players[k]) Object.assign(scen.players[k], c.player);
+    scheduleNames();
+    renderStates();
+    renderTracker();
+    if (stateEdit) renderStateEditor();
+    return true;
+  }
+
   // Cartes du constructeur sous la liste des modèles : thème, Events, communales (pour information)
   // et terrains de bande (Poser / Retirer)
   function bandCardsList(key) {
@@ -2907,14 +2964,14 @@
       band.terrains.forEach((t, i) => {
         const onTable = decors.find(d => d.bande && d.owner === key && d.bandIdx === i && !d.reserve);
         const btn = onTable
-          ? elh('button', { textContent: 'Retirer', title: t.auDeploiement ? 'Remettre ce terrain dans la réserve' : 'Retirer ce terrain de la table',
+          ? elh('button', { className: 'board-act', textContent: 'Retirer', title: t.auDeploiement ? 'Remettre ce terrain dans la réserve' : 'Retirer ce terrain de la table',
             onclick: e => {
-              e.currentTarget.blur(); if (netLocked()) return; if (pending) { flashConfirm(); return; }
+              e.currentTarget.blur(); if (!boardActOk(key)) return; if (pending) { flashConfirm(); return; }
               if (t.auDeploiement) { onTable.reserve = true; layoutReserve(); } else removeDecor(onTable);
               renderTracker(); renderMeasure();
             } })
-          : elh('button', { textContent: 'Poser', title: 'Poser ce terrain au centre de la vue',
-            onclick: e => { e.currentTarget.blur(); placeBandTerrain(key, i); } });
+          : elh('button', { className: 'board-act', textContent: 'Poser', title: 'Poser ce terrain au centre de la vue',
+            onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) placeBandTerrain(key, i); } });
         box.append(elh('div', { className: 'bcrow', title: `${t.nom} ${decorTraits(t)} — ${decorDims(t)}${t.texte ? '\n' + t.texte : ''}` },
           [elh('span', { className: 'bcname', textContent: t.nom }), btn]));
       });
@@ -2927,8 +2984,8 @@
         box.append(elh('div', { className: 'bcrow', title: `${inv.nom} (${inv.carte}) — socle ${inv.taille} mm · Mv ${inv.deplacement} · PV ${inv.vie} · Ki ${inv.ki}` }, [
           elh('span', { className: 'bcname', textContent: inv.nom }),
           elh('span', { className: 'bccost', textContent: `${n}/${inv.max}` }),
-          elh('button', { textContent: 'Poser', disabled: n >= inv.max, title: 'Invoquer : poser la figurine au centre de la vue',
-            onclick: e => { e.currentTarget.blur(); summonBase(key, i); } })]));
+          elh('button', { className: 'board-act', textContent: 'Poser', disabled: n >= inv.max, title: 'Invoquer : poser la figurine au centre de la vue',
+            onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) summonBase(key, i); } })]));
       });
     }
     if (band.evenements.length) {
@@ -2938,7 +2995,7 @@
         const played = eventsPlayed[key].includes(i);
         const cb = elh('input', { type: 'checkbox', checked: played, title: 'Event joué' });
         cb.addEventListener('change', () => {
-          if (netLocked()) { cb.checked = played; return; }
+          if (!colEditable(key)) { cb.checked = played; return; }
           eventsPlayed[key] = cb.checked ? [...new Set([...eventsPlayed[key], i])] : eventsPlayed[key].filter(x => x !== i);
           renderTracker();
         });
@@ -2951,7 +3008,7 @@
       for (const n of band.communales) {
         // Réserve de Ki commune de la carte (Ki des modèles de la communauté)
         const v = (kiCommun[key] || {})[n] || 0;
-        const set = d => { if (netLocked()) return; kiCommun[key] = { ...(kiCommun[key] || {}), [n]: Math.max(0, v + d) }; renderTracker(); };
+        const set = d => { if (!colEditable(key)) return; kiCommun[key] = { ...(kiCommun[key] || {}), [n]: Math.max(0, v + d) }; renderTracker(); };
         box.append(elh('div', { className: 'bcrow', title: 'Ki de la réserve commune de la carte' }, [
           elh('span', { className: 'bcname', textContent: n }),
           elh('button', { textContent: '−', disabled: v <= 0, onclick: () => set(-1) }),
@@ -2967,10 +3024,11 @@
     const card = elh('div', { className: 'pcard' });
     card.style.setProperty('--pc', alignColor(key));
     card.append(elh('div', { className: 'pname', textContent: playerName(key) }));
+    container.classList.toggle('col-ro', !colEditable(key)); // en ligne : colonne adverse en lecture seule
     container.replaceChildren(card, modelList(key), bandCardsList(key));
     // Pass Tokens du joueur (aussi en partie libre) : simple compteur, géré par les joueurs
     const pt = passTokens[key];
-    const setPt = n => { if (netLocked()) return; passTokens[key] = Math.max(0, Math.min(PASS_MAX, n)); renderTracker(); };
+    const setPt = n => { if (!colEditable(key)) return; passTokens[key] = Math.max(0, Math.min(PASS_MAX, n)); renderTracker(); };
     card.append(elh('div', { className: 'counter pass-tokens', title: 'Pass Tokens : nombre calculé en Starting Phase, défaussés en End Phase (à régler par les joueurs)' }, [
       elh('span', { className: 'lbl', textContent: 'Pass Tokens' }),
       elh('button', { textContent: '−', disabled: pt <= 0, onclick: () => setPt(pt - 1) }),
@@ -2987,7 +3045,7 @@
       elh('span', { className: 'val', textContent: value }),
       elh('button', { textContent: '+', onclick: onPlus }), ...extra,
     ]);
-    const upd = fn => () => { fn(); renderTracker(); };
+    const upd = fn => () => { if (!colEditable(key)) return; fn(); renderTracker(); };
     // SP : boutons rapides selon l'alignement (Friendly 1, Neutral 2, Enemy 3)
     card.append(counter('SP', pl.sp, upd(() => { pl.sp = Math.max(0, pl.sp - 1); }), upd(() => { pl.sp++; }),
       [2, 3].map(n => elh('button', { textContent: `+${n}`, title: n === 2 ? 'Neutral' : 'Enemy',
@@ -3016,7 +3074,8 @@
         input.title = 'Éligibles : ' + vims.join(', ');
         card.append(dl);
       }
-      input.addEventListener('input', () => { pl.vim = input.value; });
+      input.disabled = !colEditable(key);
+      input.addEventListener('input', () => { if (colEditable(key)) pl.vim = input.value; });
       card.append(elh('div', { className: 'counter' }, [elh('span', { className: 'lbl', textContent: 'VIM' }), input]));
     }
   }
@@ -4539,6 +4598,7 @@
     return {
       format: SAVE_FORMAT, version: SAVE_VERSION, date: withDate ? new Date().toISOString() : null,
       main: net.hand, // joueur qui a la main (partie en ligne)
+      partie: gameGen, // identifiant de partie (colonnes en ligne ; ignoré au chargement d'un fichier)
       des: { j1: dice.j1, j2: dice.j2 }, // pools et résultats du simulateur de dés
       evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
       kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
@@ -4582,6 +4642,7 @@
     eventsPlayed = { j1: [], j2: [] }; // nouvelle partie / chargement
     kiCommun = { j1: {}, j2: {} };
     passTokens = { j1: 0, j2: 0 };
+    gameGen = newGen(); // nouvelle partie / chargement
     lastMove = null;
     ruler = null;
     select(null);
@@ -4619,6 +4680,7 @@
     const kc = data.kiCommun || {};
     kiCommun = { j1: { ...(kc.j1 || {}) }, j2: { ...(kc.j2 || {}) } };
     if (remote && (data.main === 'j1' || data.main === 'j2')) net.hand = data.main;
+    if (remote && data.partie) gameGen = String(data.partie); // même partie que l'adversaire
     restoreBands(data.bandes);
     const perList = {};
     for (const s of data.socles) {
@@ -4938,6 +5000,7 @@
 
   function refreshNetUi() {
     document.body.classList.toggle('net-locked', netLocked());
+    if (phase === 'jeu') renderTracker(); // colonnes : lecture seule selon le poste
     const status = netEl('netStatus'), pass = netEl('netPassBtn');
     status.hidden = !net.active;
     pass.hidden = !(net.active && net.connected && !netLocked());
@@ -4970,11 +5033,29 @@
 
   function netReceive(msg) {
     if (msg && msg.type === 'melee') { meleeReceive(msg); return; } // choix de mêlée (hors main)
+    if (msg && msg.type === 'col') { // compteurs de la colonne de l'adversaire (modifiés sans la main)
+      if (msg.seat !== net.seat && (msg.seat === 'j1' || msg.seat === 'j2') && phase === 'jeu'
+        && msg.col && msg.col.gen === gameGen) applyCol(msg.seat, msg.col);
+      return;
+    }
     if (!msg || msg.type !== 'state' || !msg.data) return;
     if (pending) cancelMove(); // ne devrait pas arriver : seul le joueur qui a la main joue
+    // Ce poste fait foi pour sa propre colonne : on la garde, sauf si la partie a changé
+    const mine = phase === 'jeu' && net.seat ? colState(net.seat) : null;
     loadGame(msg.data, { remote: true });
     net.lastSent = JSON.stringify(serializeGame({ withDate: false }));
+    if (mine && phase === 'jeu' && mine.gen === gameGen) applyCol(net.seat, mine);
     refreshNetUi();
+  }
+
+  // Sans la main : envoi des compteurs de sa colonne dès qu'ils changent
+  function netSendCol() {
+    if (!net.connected || !net.conn || !netLocked() || phase !== 'jeu') return;
+    const col = colState(net.seat);
+    const txt = JSON.stringify(col);
+    if (txt === net.lastCol) return;
+    net.lastCol = txt;
+    netMsg({ type: 'col', seat: net.seat, col });
   }
 
   function netAttach(conn) {
@@ -5062,7 +5143,7 @@
     e.currentTarget.blur();
     try { navigator.clipboard.writeText(net.code); netError(''); } catch { /* copie manuelle */ }
   });
-  setInterval(() => netSend(false), NET_TICK);
+  setInterval(() => { netSend(false); netSendCol(); }, NET_TICK);
 
   // ---- Bandes : étape de mise en place et éditeur ---------------------------
   // Étape « Bandes » : une liste déroulante par joueur, aperçu, bouton ✎ Éditer
