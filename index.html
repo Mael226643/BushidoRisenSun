@@ -593,6 +593,7 @@
       <li>Seules les zones de contrôle <b>ennemies</b> bloquent</li>
       <li>Quitter le contact d'un ennemi affiche « Sortie de mêlée : Disengage requis » (rappel, non bloquant), sauf Agile / Intangible</li>
       <li><b>Tir</b> : se déplace comme une marche ; le modèle sélectionné affiche vers chaque ennemi la distance la plus courte avec ligne de vue (bord à bord), « couvert » si la cible en bénéficie, ou « pas de LdV » ; « Tir impossible » s'il est au contact ou dans la zone de contrôle d'un ennemi. Trait <b>Aware</b> : vue à 360°</li>
+      <li><b>Course / Charge</b> : ligne droite uniquement, depuis la position de départ vers le pointeur ; la figurine s'arrête au contact du premier obstacle sur la ligne (figurine, décor Impassable, zone de contrôle ennemie en course), sans glisser ni contourner ; Difficult compte double et Ideal donne +2" sur la ligne ; pas d'étape intermédiaire. Cloudwalk / Intangible : la ligne passe par-dessus, sans finir sur un socle ni un Impassable</li>
       <li><b>Move</b> : choisir la distance (1" à 10") ; n'importe quel chemin, seuls les socles et les décors Impassable bloquent (pas de zone de contrôle, pas de terrain Difficult / Ideal) ; l'orientation se change ensuite au clic droit</li>
       <li><b>Traversée</b> (à côté du type de mouvement) : <b>Cloudwalk</b> ou <b>Intangible</b> fait traverser ce mouvement comme une figurine qui a le trait (utile quand un effet ou un Ki Feat le donne) ; se combine avec Marche, Course, Charge, Move… ; Intangible retire aussi le rappel de sortie de mêlée. Les figurines qui ont le trait traversent toujours, même en « Normale »</li>
       <li><b>Placement</b> : choisir la distance (1" à 5"), puis poser le socle ; l'écart entre l'ancien et le nouvel emplacement ne dépasse pas cette distance. Les obstacles ne gênent pas le trajet, mais on ne peut pas finir sur un socle</li>
@@ -1739,6 +1740,8 @@
       }
       return { length: dist + extra, dist, extra, ideal, points };
     };
+    // Course / Charge : ligne droite uniquement (pas de contournement)
+    if (isStraight()) return segClear(A, B, shapes) ? result([A, B]) : null;
     // Ligne droite libre et hors terrain difficile : c'est forcément le minimum
     if (segClear(A, B, shapes) && extraOf(A, B) < 1e-9) return result([A, B]);
 
@@ -3963,6 +3966,56 @@
     return shapes.every(sh => !insideShape(p, sh)) ? p : null;
   }
 
+  // ---- Course / Charge : ligne droite ------------------------------------------
+  // Le socle avance en ligne droite depuis son origine, dans la direction du pointeur : il s'arrête
+  // au contact du premier obstacle (socle, décor Impassable, ZoC ennemie en course), à la portée
+  // (Difficult compté double, +2" Ideal) ; aimantation de la distance tous les 0,5" le long de la ligne.
+  // Cloudwalk / Intangible : la ligne passe par-dessus tout, mais le socle recule sur la ligne
+  // jusqu'à une position libre (ne finit ni sur un socle ni sur un Impassable).
+  const STRAIGHT_TYPES = ['course', 'charge'];
+  const isStraight = () => STRAIGHT_TYPES.includes(moveTypeSelect.value);
+  function straightMove(b, target, snap) {
+    const S = drag.start;
+    const L = Math.hypot(target.x - S.x, target.y - S.y);
+    if (L < 1e-9) return { x: S.x, y: S.y };
+    const ux = (target.x - S.x) / L, uy = (target.y - S.y) / L;
+    const at = t => ({ x: S.x + ux * t, y: S.y + uy * t });
+    // Premier contact le long de la ligne (formes contenant déjà l'origine ignorées : socles au contact)
+    const shapes = shapesFor(b).filter(sh => !insideShape(S, sh, 1e-6));
+    let tMax = L;
+    const hit = sweep(S, target, shapes);
+    if (hit.normal) tMax = Math.max(0, L * hit.s - 1e-4);
+    let t = tMax;
+    const costAt = u => { const sp = shortestPath(b, S, at(u)); return sp || null; };
+    // Aimantation de la distance comptée (sauf contre un bord)
+    if (snap && t > 1e-6 && !touchesEdge(b, at(t))) {
+      const sp = costAt(t);
+      if (sp) {
+        const goal = Math.round(sp.length / SNAP_STEP) * SNAP_STEP;
+        if (goal > 0 && Math.abs(sp.length - goal) <= SNAP_TOL) {
+          const inDifficult = terrainEffects(b) && terrainFootprints('Difficult', b.r).some(f => insideShape(at(t), f, 0));
+          t = Math.max(0, Math.min(tMax, t + (goal - sp.length) / (inDifficult ? 2 : 1)));
+        }
+      }
+    }
+    // Portée
+    const max = maxMove(b);
+    if (max) {
+      const fits = u => { const sp = costAt(u); return !!sp && sp.length <= max + idealBonus(b, sp.ideal) + 1e-6; };
+      if (!fits(t)) {
+        let lo = 0, hi = t;
+        for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+        t = lo;
+      }
+    }
+    // Cloudwalk / Intangible : recule sur la ligne jusqu'à une position libre
+    if (passesThrough(b)) {
+      const blocking = blockingShapesFor(b).filter(sh => !insideShape(S, sh, 1e-6));
+      while (t > 0 && blocking.some(sh => insideShape(at(t), sh, 1e-6))) t = Math.max(0, t - 0.02);
+    }
+    return at(t);
+  }
+
   function moveDrag(e) {
     if (drag.deploy) return moveDeployDrag(e);
     const w = toWorld(screenPoint(e));
@@ -3973,6 +4026,8 @@
       p = edgeSlide(b, { x: w.x + drag.offX, y: w.y + drag.offY });
     } else if (isPlacement()) {
       p = placementMove(b, clampToBoard(b, w.x + drag.offX, w.y + drag.offY), !e.altKey);
+    } else if (isStraight()) {
+      p = straightMove(b, clampToBoard(b, w.x + drag.offX, w.y + drag.offY), !e.altKey);
     } else {
       p = constrainedMove(b, clampToBoard(b, w.x + drag.offX, w.y + drag.offY));
       if (!e.altKey) p = snapLeg(b, p);
@@ -4031,7 +4086,7 @@
 
   // Fige la position actuelle comme étape intermédiaire ; la suite du mouvement repart d'ici
   function addStep() {
-    if (!pending) return;
+    if (!pending || isStraight()) return; // course / charge : ligne droite, pas d'étape
     const b = pending.base, s = legStart(pending);
     if (Math.hypot(b.x - s.x, b.y - s.y) < 1e-6) return;
     pending.waypoints.push({ x: b.x, y: b.y });
@@ -4044,7 +4099,7 @@
     if (!pending) return;
     const b = pending.base, s = legStart(pending);
     const blocked = !!(lastMove && lastMove.blocked);
-    stepButton.disabled = blocked || isPlacement() || b.arriving || Math.hypot(b.x - s.x, b.y - s.y) < 1e-6;
+    stepButton.disabled = blocked || isPlacement() || isStraight() || b.arriving || Math.hypot(b.x - s.x, b.y - s.y) < 1e-6;
     okButton.disabled = blocked;
     updateFaceButton();
   }
@@ -4541,7 +4596,10 @@
     document.getElementById('placeGroup').hidden = !isPlacement();
     document.getElementById('moveDistGroup').hidden = !isMoveAction();
     document.getElementById('crossGroup').hidden = isPlacement();
+    // Course / Charge : ligne droite depuis l'origine, les étapes intermédiaires sont abandonnées
+    if (pending && isStraight() && pending.waypoints.length) pending.waypoints.length = 0;
     renderMeasure();
+    updateStepButton();
     moveTypeSelect.blur(); // rend le clavier (Entrée / Échap / Suppr) au plateau
   });
   placeDistSelect.addEventListener('change', () => { renderMeasure(); placeDistSelect.blur(); });
