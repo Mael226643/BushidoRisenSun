@@ -689,6 +689,7 @@
       <li>L'adversaire ouvre la même page, <b>🌐 En ligne</b> → saisit le code → <b>Rejoindre</b> : il joue le Joueur 2</li>
       <li>Seul le joueur qui a <b>la main</b> agit (mise en place comprise) ; l'autre voit la partie se mettre à jour en direct, en lecture seule (zoom, vue, mesure et aide restent libres)</li>
       <li><b>Fin de mon tour ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider)</li>
+      <li><b>Pas votre tour</b> : un clic sur n'importe quelle figurine (la vôtre ou une adverse) la sélectionne et affiche sa carte, sans la déplacer ; cliquer-glisser déplace la vue. La sélection reste quand l'adversaire joue</li>
       <li><b>Votre colonne</b> reste modifiable même quand ce n'est pas votre tour : PV, Ki, activations, états et jetons (aussi depuis la palette, sur vos figurines), Pass Tokens, SP / VP, prières, VIM, Events joués, Ki communal — pour refléter une mêlée ou un tir. La colonne adverse est en lecture seule (on peut cliquer sur les noms). Poser / retirer un terrain ou une invocation, Flank, Déployer restent réservés au joueur qui a la main</li>
       <li>Les lancers de dés sont partagés. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
       <li>Certains réseaux (entreprise, wifi public) bloquent la connexion directe</li>
@@ -3783,7 +3784,9 @@
 
   // ---- Déplacement + mesure -------------------------------------------------
   function startDrag(e, base) {
-    if (netLocked()) return; // partie en ligne : pas la main (le clic déplace la vue)
+    // Partie en ligne sans la main : le glisser déplace la vue ; un simple clic sélectionne la figurine
+    // (pour afficher sa carte), sans la déplacer — voir le gestionnaire du fond
+    if (netLocked()) { if (e.button === 0) lockedClickBase = base; return; }
     if (e.button === 2 && base.reserve) { e.stopPropagation(); e.preventDefault(); return; } // pas de rotation en réserve
     if (e.button === 2) return startRotate(e, base);
     if (e.button !== 0) return;
@@ -4481,12 +4484,14 @@
     renderRuler();
   }, true);
 
+  let lockedClickBase = null; // figurine cliquée sans la main (sélectionnée si le pointeur ne bouge pas)
   svg.addEventListener('pointerdown', e => {
     // Clic sur le fond : déplacer la vue (gauche, milieu ou droit)
     if (drag || rot || decorDrag || decorRot) return;
-    select(null);
-    selectDecor(null);
-    pan = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty };
+    const clickBase = lockedClickBase;
+    lockedClickBase = null;
+    if (!clickBase) { select(null); selectDecor(null); }
+    pan = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, clickBase };
     svg.classList.add('panning');
     svg.setPointerCapture(e.pointerId);
   });
@@ -4509,7 +4514,11 @@
     if (drag && e.pointerId === drag.pointerId) endDrag();
     if (rot && e.pointerId === rot.pointerId) { rot = null; renderMeasure(); }
     if ((decorDrag && e.pointerId === decorDrag.pointerId) || (decorRot && e.pointerId === decorRot.pointerId)) endDecorPointer();
-    if (pan && e.pointerId === pan.pointerId) { pan = null; svg.classList.remove('panning'); }
+    if (pan && e.pointerId === pan.pointerId) {
+      // Sans la main : clic sans glisser sur une figurine → sélection (carte affichée)
+      if (pan.clickBase && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 4) select(pan.clickBase);
+      pan = null; svg.classList.remove('panning');
+    }
   };
   svg.addEventListener('pointerup', endPointer);
   svg.addEventListener('pointercancel', endPointer);
@@ -5042,7 +5051,13 @@
     if (pending) cancelMove(); // ne devrait pas arriver : seul le joueur qui a la main joue
     // Ce poste fait foi pour sa propre colonne : on la garde, sauf si la partie a changé
     const mine = phase === 'jeu' && net.seat ? colState(net.seat) : null;
+    // Sélection locale (carte affichée) : conservée si la même figurine existe toujours
+    const sel = selected ? { i: bases.indexOf(selected), list: selected.list, name: selected.name } : null;
     loadGame(msg.data, { remote: true });
+    if (sel) {
+      const nb = bases[sel.i];
+      if (nb && nb.list === sel.list && nb.name === sel.name && !nb.elsewhere) select(nb);
+    }
     net.lastSent = JSON.stringify(serializeGame({ withDate: false }));
     if (mine && phase === 'jeu' && mine.gen === gameGen) applyCol(net.seat, mine);
     refreshNetUi();
