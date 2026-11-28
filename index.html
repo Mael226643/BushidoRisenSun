@@ -394,6 +394,14 @@
           <option value="5">5"</option>
         </select>
       </span>
+      <span id="crossGroup" title="Traverser figurines, décors et zones de contrôle pendant ce mouvement (en plus des figurines qui ont le trait)">
+        <label class="label" for="crossMode">Traversée :</label>
+        <select id="crossMode">
+          <option value="normale" selected>Normale</option>
+          <option value="cloudwalk">Cloudwalk</option>
+          <option value="intangible">Intangible</option>
+        </select>
+      </span>
     </div>
     <div class="sep"></div>
     <div class="group">
@@ -579,6 +587,7 @@
       <li>Quitter le contact d'un ennemi affiche « Sortie de mêlée : Disengage requis » (rappel, non bloquant), sauf Agile / Intangible</li>
       <li><b>Tir</b> : se déplace comme une marche ; le modèle sélectionné affiche vers chaque ennemi la distance la plus courte avec ligne de vue (bord à bord), « couvert » si la cible en bénéficie, ou « pas de LdV » ; « Tir impossible » s'il est au contact ou dans la zone de contrôle d'un ennemi. Trait <b>Aware</b> : vue à 360°</li>
       <li><b>Move</b> : choisir la distance (1" à 10") ; n'importe quel chemin, seuls les socles et les décors Impassable bloquent (pas de zone de contrôle, pas de terrain Difficult / Ideal) ; l'orientation se change ensuite au clic droit</li>
+      <li><b>Traversée</b> (à côté du type de mouvement) : <b>Cloudwalk</b> ou <b>Intangible</b> fait traverser ce mouvement comme une figurine qui a le trait (utile quand un effet ou un Ki Feat le donne) ; se combine avec Marche, Course, Charge, Move… ; Intangible retire aussi le rappel de sortie de mêlée. Les figurines qui ont le trait traversent toujours, même en « Normale »</li>
       <li><b>Placement</b> : choisir la distance (1" à 5"), puis poser le socle ; l'écart entre l'ancien et le nouvel emplacement ne dépasse pas cette distance. Les obstacles ne gênent pas le trajet, mais on ne peut pas finir sur un socle</li>
     </ul>
     <h3>Fin du déplacement</h3>
@@ -885,6 +894,11 @@
   const placeDistSelect = document.getElementById('placeDist');
   const moveDistSelect = document.getElementById('moveDist');
   const isMoveAction = () => moveTypeSelect.value === 'move';
+  // Traversée choisie pour le mouvement en cours (Cloudwalk / Intangible gagnés par un effet) ;
+  // sans effet en Placement. S'ajoute aux traits de la figurine.
+  const crossSelect = document.getElementById('crossMode');
+  const CROSS_MODES = ['normale', 'cloudwalk', 'intangible'];
+  const crossMode = () => moveTypeSelect.value === 'placement' ? 'normale' : crossSelect.value;
   const stepButton = document.getElementById('confirmStep');
   const faceButton = document.getElementById('confirmFace');
   const okButton = document.getElementById('confirmOk');  let lastMove = null;    // dernier déplacement mesuré (reste affiché)
@@ -975,7 +989,7 @@
   ];
   const traitsOf = b => TRAITS.filter(t => b[t.key]).map(t => t.label);
   // Traversent tout pendant le mouvement (terrain, figurines, ZoC)
-  const passesThrough = b => b.cloudwalk || b.intangible;
+  const passesThrough = b => b.cloudwalk || b.intangible || crossMode() !== 'normale';
   const traitFlags = o => Object.fromEntries(TRAITS.map(t => [t.key, o[t.key] === true]));
 
   function createBase(sizeMm, x, y, opts = {}) {
@@ -4350,7 +4364,7 @@
 
   // Ennemis au contact au départ du mouvement et plus au contact à l'arrivée
   function meleeLeft(b, start, end) {
-    if (b.agile || b.intangible || isPlacement()) return [];
+    if (b.agile || b.intangible || crossMode() === 'intangible' || isPlacement()) return [];
     const gap = (o, p) => Math.hypot(o.x - p.x, o.y - p.y) - o.r - b.r;
     return onTable().filter(o => o !== b && o.list !== b.list
       && gap(o, start) <= CONTACT_TOL && gap(o, end) > CONTACT_TOL);
@@ -4458,11 +4472,13 @@
   moveTypeSelect.addEventListener('change', () => {
     document.getElementById('placeGroup').hidden = !isPlacement();
     document.getElementById('moveDistGroup').hidden = !isMoveAction();
+    document.getElementById('crossGroup').hidden = isPlacement();
     renderMeasure();
     moveTypeSelect.blur(); // rend le clavier (Entrée / Échap / Suppr) au plateau
   });
   placeDistSelect.addEventListener('change', () => { renderMeasure(); placeDistSelect.blur(); });
   moveDistSelect.addEventListener('change', () => { renderMeasure(); moveDistSelect.blur(); });
+  crossSelect.addEventListener('change', () => { renderMeasure(); crossSelect.blur(); });
   rulerBtn.addEventListener('click', () => setMeasureMode(!measureMode));
   cardBtn.addEventListener('click', e => { e.currentTarget.blur(); setCardShown(!cardShown); });
   document.getElementById('statesBtn').addEventListener('click', e => { e.currentTarget.blur(); setPaletteShown(!paletteShown); });
@@ -4507,7 +4523,7 @@
   // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
   // toutes lisibles (absents = false / null).
   const SAVE_FORMAT = 'bushido-plateau';
-  const SAVE_VERSION = 22; // v22 : terrains de bande en réserve (décor reserve)
+  const SAVE_VERSION = 23; // v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
   function saveGame() {
     if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -4528,6 +4544,7 @@
       kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
       passTokens: { j1: passTokens.j1, j2: passTokens.j2 }, // Pass Tokens des joueurs (v21)
       moveType: moveTypeSelect.value, placeDist: placeDistSelect.value, moveDist: moveDistSelect.value,
+      traversee: crossSelect.value, // Normale / Cloudwalk / Intangible (v23)
       deploiement: deploySelect.value,
       bordsInverses: edgesSwapped, // Joueur 1 au bord haut (v19)
       etape: phase,
@@ -4673,6 +4690,8 @@
     moveDistSelect.value = String(data.moveDist || 3); // absent avant la version 6
     document.getElementById('moveDistGroup').hidden = !isMoveAction();
     document.getElementById('placeGroup').hidden = !isPlacement();
+    crossSelect.value = CROSS_MODES.includes(data.traversee) ? data.traversee : 'normale'; // absent avant v23
+    document.getElementById('crossGroup').hidden = isPlacement();
     // Étape de mise en place (absente avant la version 5 : partie déjà en cours)
     setPhase(PHASES.includes(data.etape) ? data.etape : 'jeu', { keepView: remote });
     if (!document.getElementById('diceModal').hidden) renderDice();
