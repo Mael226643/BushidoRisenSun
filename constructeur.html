@@ -101,6 +101,21 @@
   .bsub { margin-top: 4px; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
   .bsub select { flex: 1; min-width: 0; font-size: 12px; padding: 2px 4px; }
   .empty { color: var(--muted); font-style: italic; margin: 2px 0 6px; }
+  /* Liste lisible (fenêtre + impression) */
+  .modal { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); }
+  .modal[hidden] { display: none; }
+  .modal-box { width: min(760px, calc(100% - 32px)); max-height: calc(100% - 64px); overflow-y: auto; padding: 14px 18px;
+    background: var(--panel); border: 1px solid #555; border-radius: 8px; }
+  .modal-actions { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 8px; }
+  #listText { white-space: pre-wrap; font: 13px/1.45 ui-monospace, Consolas, monospace; margin: 0; color: var(--text); }
+  @media print {
+    body > *:not(#listModal) { display: none !important; }
+    html, body { background: #fff; height: auto; }
+    #listModal { position: static; background: none; display: block !important; }
+    #listModal .modal-box { border: none; max-height: none; width: auto; background: #fff; }
+    #listModal .modal-actions { display: none; }
+    #listText { color: #000; }
+  }
   @media (max-width: 1100px) {
     main { grid-template-columns: 1fr; }
     .col + .col { border-left: none; border-top: 1px solid #000; }
@@ -119,6 +134,7 @@
   <button id="btnNew" title="Vider la bande">Nouvelle bande</button>
   <button id="btnOpen" title="Rouvrir une bande exportée par le constructeur">📂 Ouvrir</button>
   <input type="file" id="openFile" accept=".json,application/json" hidden>
+  <button id="btnList" title="Liste lisible de la bande (copier, imprimer)">📋 Liste</button>
   <button id="btnSend" title="Ajouter (ou mettre à jour) cette bande dans la bibliothèque de l'application de jeu de ce navigateur">➜ Envoyer à l'application</button>
   <button id="btnExport" class="primary" title="Télécharger le fichier .json à importer dans l'application (étape Bandes → 📂 Importer)">⬇ Exporter la bande</button>
 </header>
@@ -191,6 +207,17 @@
     <div id="reserveBox" hidden><h3>Réserve (sideboard)</h3><div class="note" id="reserveTotal"></div><div id="bandReserve"></div></div>
   </section>
 </main>
+
+<div id="listModal" class="modal" hidden>
+  <div class="modal-box">
+    <div class="modal-actions">
+      <button id="listCopy">Copier le texte</button>
+      <button id="listPrint">🖨 Imprimer</button>
+      <button id="listClose">✕ Fermer</button>
+    </div>
+    <pre id="listText"></pre>
+  </div>
+</div>
 
 <script src="cartes.js"></script>
 <script>
@@ -1114,6 +1141,50 @@
     };
   }
 
+  // ---- Liste lisible ------------------------------------------------------------------------------
+  function listText() {
+    const d = exportData();
+    const L = [];
+    const lim = Number(state.limite);
+    L.push(`${d.nom} — ${d.faction}${d.theme ? ` — thème ${d.theme}` : ''}`);
+    L.push(`${totalCost()}${lim ? ' / ' + lim : ''} riz · ${chosenModels().length} figurine(s)`);
+    L.push('');
+    L.push('PROFILS');
+    for (const it of itemsOf('profil')) {
+      const c = card(it.id);
+      const ms = chosenModels().filter(m => m.it === it);
+      const simple = ms.length === 1 && c.figurines.length === 1 && ms[0].nom === c.nom;
+      L.push(simple ? `- ${c.nom} — ${itemCost(it)} riz (${ms[0].taille} mm)`
+        : `- ${c.nom} — ${itemCost(it)} riz : ${ms.map(m => `${m.nom} (${m.taille} mm)`).join(', ') || 'aucune figurine'}`);
+      for (const m of ms) {
+        for (const u of itemsOf('amelioration', 'equipement').filter(u => u.cible === m.key)) {
+          L.push(`    + ${card(u.id).nom} (${GENRE_LABEL[card(u.id).genre]}, ${itemCost(u)} riz)${ms.length > 1 ? ' sur ' + m.nom : ''}`);
+        }
+      }
+    }
+    const loose = itemsOf('amelioration', 'equipement').filter(u => !chosenModels().some(m => m.key === u.cible));
+    for (const u of loose) L.push(`    + ${card(u.id).nom} (non rattaché, ${itemCost(u)} riz)`);
+    const section = (title, items) => {
+      if (!items.length) return;
+      L.push('', title);
+      for (const it of items) L.push(`- ${card(it.id).nom} — ${itemCost(it)} riz${it.auDeploiement === false ? ' (posé en partie)' : ''}`);
+    };
+    section('EVENTS', itemsOf('evenement', 'autre'));
+    section('TERRAINS DE BANDE', itemsOf('terrain'));
+    section('CARTES COMMUNALES', itemsOf('communale'));
+    if (reserveItems().length) {
+      L.push('', `RÉSERVE (${reserveCost()} / ${state.reserveLimite || '—'} riz)`);
+      for (const it of reserveItems()) L.push(`- ${card(it.id).nom} — ${itemCost(it)} riz`);
+    }
+    const w = warnings();
+    if (w.length) { L.push('', 'AVERTISSEMENTS'); for (const x of w) L.push(`! ${x}`); }
+    return L.join('\n');
+  }
+  function openList() {
+    $('listText').textContent = listText();
+    $('listModal').hidden = false;
+  }
+
   function downloadJson(obj, name) {
     const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
     const a = h('a', { href: URL.createObjectURL(blob), download: name });
@@ -1280,6 +1351,15 @@
   $('openFile').addEventListener('change', () => { const f = $('openFile').files[0]; if (f) f.text().then(openFile); });
   $('btnExport').addEventListener('click', exportBand);
   $('btnSend').addEventListener('click', sendToApp);
+  $('btnList').addEventListener('click', openList);
+  $('listClose').addEventListener('click', () => { $('listModal').hidden = true; });
+  $('listModal').addEventListener('click', e => { if (e.target === $('listModal')) $('listModal').hidden = true; });
+  $('listPrint').addEventListener('click', () => window.print());
+  $('listCopy').addEventListener('click', () => {
+    const t = $('listText').textContent;
+    try { navigator.clipboard.writeText(t).then(() => { $('listCopy').textContent = '✔ Copié'; setTimeout(() => { $('listCopy').textContent = 'Copier le texte'; }, 1500); }); }
+    catch { /* copie manuelle (sélectionner le texte) */ }
+  });
 
   if (!DATA.factions.length) {
     document.querySelector('main').textContent = 'cartes.js est introuvable ou vide.';
