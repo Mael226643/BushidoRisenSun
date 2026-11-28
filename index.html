@@ -699,6 +699,7 @@
       <li>Seul le joueur qui a <b>la main</b> agit (mise en place comprise) ; l'autre voit la partie se mettre à jour en direct, en lecture seule (zoom, vue, mesure et aide restent libres)</li>
       <li><b>Fin de mon tour ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider)</li>
       <li><b>Cartes</b> : cliquer sur une figurine, ou sur le nom du thème, d'une carte communale, d'un terrain de bande ou d'un Event dans la colonne d'un joueur (ou sur un terrain de bande posé), affiche sa carte au bord du plateau ; un second clic sur le même nom la ferme. Le thème et les cartes communales (avec leur réserve de Ki) sont en haut de la colonne</li>
+      <li><b>Mouvement de l'adversaire</b> : en ligne, le joueur inactif voit le mouvement en cours du joueur actif (cercle de portée, tracé, distances, total, sortie de mêlée), jusqu'à Valider / Revenir</li>
       <li><b>Pas votre tour</b> : un clic sur n'importe quelle figurine (la vôtre ou une adverse) la sélectionne et affiche sa carte, sans la déplacer ; cliquer-glisser déplace la vue. La sélection reste quand l'adversaire joue</li>
       <li><b>Votre colonne</b> reste modifiable même quand ce n'est pas votre tour : PV, Ki, activations, états et jetons (aussi depuis la palette, sur vos figurines), Pass Tokens, SP / VP, prières, VIM, Events joués, Ki communal — pour refléter une mêlée ou un tir. La colonne adverse est en lecture seule (on peut cliquer sur les noms). Poser / retirer un terrain ou une invocation, Flank, Déployer restent réservés au joueur qui a la main</li>
       <li>Les lancers de dés sont partagés. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
@@ -4773,6 +4774,7 @@
       format: SAVE_FORMAT, version: SAVE_VERSION, date: withDate ? new Date().toISOString() : null,
       main: net.hand, // joueur qui a la main (partie en ligne)
       partie: gameGen, // identifiant de partie (colonnes en ligne ; ignoré au chargement d'un fichier)
+      mouvement: moveForSync(), // mouvement en cours, affiché chez l'adversaire (ignoré au chargement d'un fichier)
       des: { j1: dice.j1, j2: dice.j2 }, // pools et résultats du simulateur de dés
       evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
       kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
@@ -4811,6 +4813,21 @@
   }
 
   // Vide le plateau (socles, décors, déplacement en attente, mesures)
+  // Mouvement en cours (mesure, portée, tracé) transmis à l'adversaire en ligne : il est redessiné
+  // chez lui à l'identique par renderMeasure() (même état de partie, même type de mouvement)
+  const ptOf = q => ({ x: Number(q.x) || 0, y: Number(q.y) || 0 });
+  function moveForSync() {
+    if (!lastMove || !bases.includes(lastMove.base)) return null;
+    return { fig: bases.indexOf(lastMove.base), start: ptOf(lastMove.start), waypoints: (lastMove.waypoints || []).map(ptOf),
+      end: ptOf(lastMove.end), path: Number(lastMove.path) || 0 };
+  }
+  function moveFromSync(m) {
+    const base = m && bases[Number(m.fig)];
+    if (!base || !m.start || !m.end) return null;
+    return { base, start: ptOf(m.start), waypoints: Array.isArray(m.waypoints) ? m.waypoints.map(ptOf) : [],
+      end: ptOf(m.end), path: Number(m.path) || 0, remote: true };
+  }
+
   function clearBoard() {
     if (pending) cancelMove();
     eventsPlayed = { j1: [], j2: [] }; // nouvelle partie / chargement
@@ -4928,8 +4945,10 @@
     document.getElementById('placeGroup').hidden = !isPlacement();
     crossSelect.value = CROSS_MODES.includes(data.traversee) ? data.traversee : 'normale'; // absent avant v23
     document.getElementById('crossGroup').hidden = isPlacement();
+    if (remote) lastMove = moveFromSync(data.mouvement); // mouvement en cours de l'adversaire
     // Étape de mise en place (absente avant la version 5 : partie déjà en cours)
     setPhase(PHASES.includes(data.etape) ? data.etape : 'jeu', { keepView: remote });
+    if (remote) renderMeasure();
     if (!document.getElementById('diceModal').hidden) renderDice();
     refreshNetUi();
   }
@@ -5326,6 +5345,9 @@
     try { navigator.clipboard.writeText(net.code); netError(''); } catch { /* copie manuelle */ }
   });
   setInterval(() => { netSend(false); netSendCol(); }, NET_TICK);
+  // Pendant un glisser / une rotation : synchronisation accélérée (mouvement suivi en direct)
+  const NET_TICK_FAST = 150;
+  setInterval(() => { if (drag || rot || decorDrag || decorRot) netSend(false); }, NET_TICK_FAST);
 
   // ---- Bandes : étape de mise en place et éditeur ---------------------------
   // Étape « Bandes » : une liste déroulante par joueur, aperçu, bouton ✎ Éditer
