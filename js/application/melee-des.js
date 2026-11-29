@@ -1,0 +1,208 @@
+// Mêlée (choix secret des dés d'attaque / défense) et fenêtre de lancer de dés.
+// Fichier de l'application (index.html), chargé par une balise <script> (voir l'ordre dans index.html) :
+// tous les fichiers js/application/ partagent les mêmes noms (constantes, fonctions, état).
+'use strict';
+
+// ---- Mêlée : choix secret des dés --------------------------------------------------
+// « ⚔ Mêlée » ouvre un bloc en haut de la fiche de chaque joueur : figurine engagée (son Melee est
+// affiché comme repère), dés d'attaque et de défense, puis « J'ai choisi » (chiffres masqués).
+// Quand les deux ont choisi, les pools du simulateur de dés sont remplis, lancés et affichés.
+// En ligne : chacun règle son bloc sur son poste (même sans la main) ; les choix passent par des
+// messages « melee » ; le joueur qui a la main lance les dés (sa synchronisation les transmet).
+// État éphémère, non enregistré (comme le simulateur de dés).
+let melee = null; // { j1: { fig, att, def, ready }, j2: …, revealed }
+const figKey = b => (b ? String(bases.indexOf(b)) : '');
+const figOf = k => { const b = k === '' || k == null ? null : bases[Number(k)]; return b && !b.elsewhere && !b.reserve ? b : null; };
+const poolOf = b => { const v = parseInt(b && b.stats ? b.stats.melee : '', 10); return Number.isNaN(v) ? null : v; };
+const meleeSplit = b => { const n = poolOf(b); return n === null ? { att: 3, def: 2 } : { att: Math.ceil(n / 2), def: Math.floor(n / 2) }; };
+const meleeSide = b => ({ fig: figKey(b), ...meleeSplit(b), ready: false });
+function netMsg(obj) {
+  if (!net.active || !net.connected || !net.conn) return;
+  try { net.conn.send(obj); } catch (e) { netError('Envoi impossible : ' + e.message); }
+}
+
+function startMelee() {
+  if (netLocked()) return;
+  if (pending) { flashConfirm(); return; }
+  // Figurines pré-choisies : la figurine sélectionnée et l'ennemi à son contact
+  const figs = { j1: null, j2: null };
+  if (selected && !selected.reserve && !selected.elsewhere) {
+    figs[playerOfList(selected.list)] = selected;
+    const o = contactOf(selected);
+    if (o && o.list !== selected.list) figs[playerOfList(o.list)] = o;
+  }
+  melee = { j1: meleeSide(figs.j1), j2: meleeSide(figs.j2), revealed: false };
+  netMsg({ type: 'melee', op: 'start', melee });
+  renderTracker();
+}
+
+function endMelee() {
+  if (netLocked()) return;
+  melee = null;
+  netMsg({ type: 'melee', op: 'end' });
+  renderTracker();
+}
+
+// Nouvel échange : mêmes figurines et mêmes dés proposés, choix à refaire
+function meleeAgain() {
+  if (netLocked() || !melee) return;
+  for (const k of ['j1', 'j2']) melee[k].ready = false;
+  melee.revealed = false;
+  netMsg({ type: 'melee', op: 'again' });
+  renderTracker();
+}
+
+// Modification du choix d'un joueur (son poste)
+function setMeleeChoice(k, patch) {
+  if (!melee || !colEditable(k) || melee.revealed) return;
+  Object.assign(melee[k], patch);
+  netMsg({ type: 'melee', op: 'choice', seat: k, side: melee[k] });
+  checkMeleeReveal();
+  renderTracker();
+}
+
+// Les deux ont choisi : le poste qui a la main (ou l'unique poste) lance les dés
+function checkMeleeReveal() {
+  if (!melee || melee.revealed || !melee.j1.ready || !melee.j2.ready) return;
+  if (net.active && netLocked()) return; // l'adversaire (qui a la main) lance et envoie le résultat
+  for (const k of ['j1', 'j2']) { dice[k].att = melee[k].att; dice[k].def = melee[k].def; }
+  rollDice();
+  melee.revealed = true;
+  netMsg({ type: 'melee', op: 'reveal', melee, dice: { j1: dice.j1, j2: dice.j2 } });
+  openModal(document.getElementById('diceModal'));
+}
+
+function meleeReceive(msg) {
+  if (msg.op === 'start') melee = msg.melee;
+  else if (msg.op === 'end') melee = null;
+  else if (msg.op === 'again' && melee) { for (const k of ['j1', 'j2']) melee[k].ready = false; melee.revealed = false; }
+  else if (msg.op === 'choice' && (msg.seat === 'j1' || msg.seat === 'j2')) {
+    if (!melee) melee = { j1: meleeSide(null), j2: meleeSide(null), revealed: false };
+    if (msg.seat !== net.seat) melee[msg.seat] = msg.side; // jamais le bloc de ce poste
+    checkMeleeReveal();
+  } else if (msg.op === 'reveal' && msg.dice) {
+    melee = msg.melee;
+    for (const k of ['j1', 'j2']) if (msg.dice[k]) dice[k] = msg.dice[k];
+    renderDice();
+    openModal(document.getElementById('diceModal'));
+  }
+  renderTracker();
+}
+
+function renderMelee() {
+  for (const k of ['j1', 'j2']) {
+    const box = document.getElementById(k === 'j1' ? 'meleeJ1' : 'meleeJ2');
+    box.hidden = !melee || phase !== 'jeu';
+    if (box.hidden) { box.replaceChildren(); continue; }
+    box.style.setProperty('--pc', alignColor(k));
+    const m = melee[k], fig = figOf(m.fig), edit = colEditable(k);
+    const kids = [elh('h3', { textContent: `⚔ Mêlée — ${playerName(k)}` })];
+    const figName = fig ? (fig.name || BASE_SIZES[fig.sizeMm]) : '—';
+    if (melee.revealed) {
+      kids.push(elh('div', { className: 'mlrow' }, [elh('span', { className: 'lbl', textContent: 'Figurine' }), elh('b', { textContent: figName })]),
+        elh('div', { className: 'mlrow' }, [`Attaque `, elh('b', { textContent: m.att }), ` · Défense `, elh('b', { textContent: m.def })]));
+    } else if (m.ready) {
+      kids.push(elh('div', { className: 'mlrow mldone', textContent: edit ? '✔ Choix fait — en attente de l\'adversaire' : '✔ a choisi' }));
+      if (edit) kids.push(elh('div', { className: 'mlrow' }, [elh('button', { textContent: 'Modifier', title: 'Changer son choix (tant que l\'adversaire n\'a pas choisi)',
+        onclick: e => { e.currentTarget.blur(); setMeleeChoice(k, { ready: false }); } })]));
+      if (melee.j1.ready && melee.j2.ready) kids.push(elh('div', { className: 'mlrow mlwait', textContent: 'Révélation…' }));
+    } else if (!edit) {
+      kids.push(elh('div', { className: 'mlrow mlwait', textContent: 'en train de choisir…' }));
+    } else {
+      // Figurine engagée (sur la table) : son Melee sert de repère
+      const listKey = listOfPlayer(k);
+      const sel = elh('select', { title: 'Figurine engagée dans la mêlée' }, [elh('option', { value: '', textContent: '— figurine —' }),
+        ...onTable().filter(b => b.list === listKey).map(b => elh('option', { value: figKey(b), textContent: b.name || BASE_SIZES[b.sizeMm] }))]);
+      sel.value = fig ? m.fig : '';
+      sel.addEventListener('change', () => { const b = figOf(sel.value); setMeleeChoice(k, { fig: sel.value, ...meleeSplit(b) }); });
+      const pool = poolOf(fig);
+      kids.push(elh('div', { className: 'mlrow' }, [sel, elh('span', { textContent: pool === null ? 'Melee —' : `Melee ${pool}`, style: 'color: var(--muted)' })]));
+      for (const [key, label] of [['att', 'Attaque'], ['def', 'Défense']]) {
+        const set = n => setMeleeChoice(k, { [key]: Math.max(0, Math.min(MAX_DICE, n)) });
+        kids.push(elh('div', { className: 'mlrow' }, [elh('span', { className: 'lbl', textContent: label }),
+          elh('button', { textContent: '−', disabled: m[key] <= 0, onclick: () => set(m[key] - 1) }),
+          elh('span', { className: 'val', textContent: m[key] }),
+          elh('button', { textContent: '+', disabled: m[key] >= MAX_DICE, onclick: () => set(m[key] + 1) }),
+          elh('span', { textContent: 'dés', style: 'color: var(--muted)' })]));
+      }
+      if (pool !== null && m.att + m.def > pool) kids.push(elh('div', { className: 'mlwarn', textContent: `Total ${m.att + m.def} supérieur au Melee (${pool}) : bonus ?` }));
+      kids.push(elh('div', { className: 'mlrow' }, [elh('button', { className: 'primary', textContent: '✔ J\'ai choisi', disabled: m.att + m.def === 0,
+        title: 'Valider en secret ; les dés sont révélés quand les deux joueurs ont choisi',
+        onclick: e => { e.currentTarget.blur(); setMeleeChoice(k, { ready: true }); } })]));
+    }
+    // Actions communes (le joueur qui a la main en ligne)
+    const locked = netLocked();
+    kids.push(elh('div', { className: 'mlrow' }, [
+      melee.revealed ? elh('button', { textContent: '↻ Nouvel échange', disabled: locked, onclick: e => { e.currentTarget.blur(); meleeAgain(); } }) : '',
+      elh('button', { textContent: melee.revealed ? 'Terminer' : 'Annuler la mêlée', disabled: locked, onclick: e => { e.currentTarget.blur(); endMelee(); } }),
+      melee.revealed ? elh('button', { textContent: '🎲 Voir les dés', onclick: e => { e.currentTarget.blur(); renderDice(); openModal(document.getElementById('diceModal')); } }) : '']));
+    box.replaceChildren(...kids);
+  }
+}
+
+// ---- Simulateur de dés -------------------------------------------------------
+// Chaque joueur a un pool d'attaque et un pool de défense (D6). « Lancer » tire tous les dés ;
+// on peut ensuite sélectionner des dés (clic) et les relancer. Aucune règle de jeu appliquée.
+// État éphémère : non enregistré dans la sauvegarde.
+const MAX_DICE = 10;
+const dice = {
+  j1: { att: 3, def: 2, res: { att: [], def: [] } },
+  j2: { att: 3, def: 2, res: { att: [], def: [] } },
+};
+const d6 = () => 1 + Math.floor(Math.random() * 6);
+const allDice = () => ['j1', 'j2'].flatMap(k => [...dice[k].res.att, ...dice[k].res.def]);
+
+function rollDice() {
+  for (const k of ['j1', 'j2']) {
+    for (const pool of ['att', 'def']) {
+      dice[k].res[pool] = Array.from({ length: dice[k][pool] }, () => ({ v: d6(), sel: false, rerolled: false }));
+    }
+  }
+  renderDice();
+}
+
+function rerollSelected() {
+  for (const d of allDice()) if (d.sel) { d.v = d6(); d.sel = false; d.rerolled = true; }
+  renderDice();
+}
+
+function renderDice() {
+  const cols = ['j1', 'j2'].map(k => {
+    const col = elh('div', { className: 'dice-col' }, [elh('div', { className: 'pname', textContent: playerName(k) })]);
+    col.style.setProperty('--pc', alignColor(k));
+    for (const [pool, label] of [['att', 'Attaque'], ['def', 'Défense']]) {
+      // Changer le nombre de dés efface les résultats de ce pool
+      const setCount = n => { dice[k][pool] = Math.max(0, Math.min(MAX_DICE, n)); dice[k].res[pool] = []; renderDice(); };
+      const res = dice[k].res[pool];
+      const row = elh('div', { className: 'dice-row' }, res.length ? res.map(d => elh('button', {
+        className: 'die' + (d.sel ? ' sel' : '') + (d.rerolled ? ' rerolled' : ''), textContent: d.v,
+        title: d.sel ? 'Sélectionné pour la relance' : 'Cliquer pour sélectionner',
+        onclick: e => { e.currentTarget.blur(); d.sel = !d.sel; renderDice(); },
+      })) : [elh('span', { className: 'dice-empty', textContent: dice[k][pool] ? 'pas encore lancé' : 'aucun dé' })]);
+      col.append(elh('div', { className: 'dice-pool' }, [
+        elh('div', { className: 'ptitle' }, [
+          elh('span', { className: 'lbl', textContent: label }),
+          elh('button', { textContent: '−', disabled: dice[k][pool] <= 0, onclick: () => setCount(dice[k][pool] - 1) }),
+          elh('span', { className: 'val', textContent: dice[k][pool] }),
+          elh('button', { textContent: '+', disabled: dice[k][pool] >= MAX_DICE, onclick: () => setCount(dice[k][pool] + 1) }),
+          elh('span', { textContent: 'dés', style: 'color: var(--muted)' }),
+        ]),
+        row,
+      ]));
+    }
+    return col;
+  });
+  document.getElementById('diceCols').replaceChildren(...cols);
+  const nSel = allDice().filter(d => d.sel).length;
+  const reroll = document.getElementById('diceReroll');
+  reroll.disabled = nSel === 0;
+  reroll.textContent = `↻ Relancer la sélection${nSel ? ` (${nSel})` : ''}`;
+}
+
+document.getElementById('diceRoll').addEventListener('click', e => { e.currentTarget.blur(); rollDice(); });
+document.getElementById('diceReroll').addEventListener('click', e => { e.currentTarget.blur(); rerollSelected(); });
+document.getElementById('diceClear').addEventListener('click', e => {
+  e.currentTarget.blur();
+  for (const k of ['j1', 'j2']) dice[k].res = { att: [], def: [] };
+  renderDice();
+});

@@ -1,0 +1,324 @@
+// Colonne de chaque joueur : fiche (Pass Tokens, SP, VP…), liste des modèles, cartes de la bande ;
+// colonne modifiable sans la main en ligne (colState / applyCol).
+// Fichier de l'application (index.html), chargé par une balise <script> (voir l'ordre dans index.html) :
+// tous les fichiers js/application/ partagent les mêmes noms (constantes, fonctions, état).
+'use strict';
+
+// ---- Colonne de chaque joueur (partie en ligne) ----
+// Chaque joueur modifie sa colonne (compteurs) même sans la main, jamais celle de l'adversaire ;
+// les actions qui touchent au plateau restent réservées au joueur qui a la main. Hors ligne : tout.
+const colEditable = k => !net.active || net.seat === k;
+const boardActOk = k => !netLocked() && colEditable(k);
+// Identifiant de la partie en cours : change à chaque Nouvelle partie / Chargement / remise à zéro
+// des SP par l'adversaire, pour ne pas réappliquer une colonne périmée
+const newGen = () => Math.random().toString(36).slice(2, 8);
+let gameGen = newGen();
+// Compteurs de la colonne k (copie)
+function colState(k) {
+  return JSON.parse(JSON.stringify({
+    gen: gameGen,
+    models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats })),
+    passTokens: passTokens[k], events: eventsPlayed[k], kiCommun: kiCommun[k] || {},
+    player: scen ? scen.players[k] : null,
+  }));
+}
+// Applique les compteurs d'une colonne (mêmes figurines dans le même ordre, sinon rien)
+function applyCol(k, c) {
+  const mine = bases.filter(b => b.list === listOfPlayer(k));
+  if (!c || !Array.isArray(c.models) || c.models.length !== mine.length) return false;
+  const clamp = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
+  mine.forEach((b, i) => {
+    const m = c.models[i] || {};
+    b.vie = clamp(m.vie, b.vieMax); b.ki = clamp(m.ki, b.kiMax); b.act = clamp(m.act, MAX_ACTIVATIONS);
+    b.etats = normEtats(m.etats);
+    b.g.classList.toggle('ko', b.vie === 0);
+    drawActivations(b);
+  });
+  passTokens[k] = clamp(c.passTokens, PASS_MAX);
+  eventsPlayed[k] = Array.isArray(c.events) ? c.events.map(Number) : [];
+  kiCommun[k] = { ...(c.kiCommun || {}) };
+  if (scen && c.player && scen.players[k]) Object.assign(scen.players[k], c.player);
+  scheduleNames();
+  renderStates();
+  renderTracker();
+  if (stateEdit) renderStateEditor();
+  return true;
+}
+
+// Cartes du constructeur sous la liste des modèles : thème, Events, communales (pour information)
+// et terrains de bande (Poser / Retirer)
+// Nom de carte : bouton qui affiche la carte (ou simple texte si la carte est introuvable)
+function cardLink(key, kind, idx, text, extraClass = '') {
+  const f = { key, kind, idx };
+  if (!hasFocusCard(f)) return elh('span', { className: extraClass, textContent: text });
+  return elh('button', { className: `cardlink ${extraClass}` + (sameFocus(cardFocus, f) ? ' on' : ''), textContent: text,
+    title: 'Afficher la carte', onclick: e => { e.currentTarget.blur(); showCardFocus(f); } });
+}
+
+// Haut de la colonne (au-dessus des figurines) : faction · thème, puis les cartes communales et
+// leur réserve de Ki (à portée de main pendant la partie)
+function bandTopList(key) {
+  const band = bandOf(key);
+  const box = elh('div', { className: 'bandcards bandtop' });
+  if (!band) return box;
+  if (band.theme || band.faction) {
+    const info = elh('div', { className: 'bcinfo' }, [band.faction || '']);
+    if (band.theme) info.append(band.faction ? ' · Thème : ' : 'Thème : ', cardLink(key, 'theme', 0, band.theme));
+    box.append(info);
+  }
+  if (band.communales.length) {
+    box.append(elh('h3', { textContent: 'Cartes communales' }));
+    band.communales.forEach((n, i) => {
+      // Réserve de Ki commune de la carte (Ki des modèles de la communauté)
+      const v = (kiCommun[key] || {})[n] || 0;
+      const set = d => { if (!colEditable(key)) return; kiCommun[key] = { ...(kiCommun[key] || {}), [n]: Math.max(0, v + d) }; renderTracker(); };
+      box.append(elh('div', { className: 'bcrow', title: 'Ki de la réserve commune de la carte' }, [
+        cardLink(key, 'communale', i, n, 'bcname'),
+        elh('button', { textContent: '−', disabled: v <= 0, onclick: () => set(-1) }),
+        elh('span', { className: 'bccost', textContent: `Ki ${v}` }),
+        elh('button', { textContent: '+', onclick: () => set(1) })]));
+    });
+  }
+  return box;
+}
+
+function bandCardsList(key) {
+  const band = bandOf(key);
+  const box = elh('div', { className: 'bandcards' });
+  if (!band) return box;
+  if (band.terrains.length) {
+    box.append(elh('h3', { textContent: 'Terrains de bande' }));
+    band.terrains.forEach((t, i) => {
+      const onTable = decors.find(d => d.bande && d.owner === key && d.bandIdx === i && !d.reserve);
+      const btn = onTable
+        ? elh('button', { className: 'board-act', textContent: 'Retirer', title: t.auDeploiement ? 'Remettre ce terrain dans la réserve' : 'Retirer ce terrain de la table',
+          onclick: e => {
+            e.currentTarget.blur(); if (!boardActOk(key)) return; if (pending) { flashConfirm(); return; }
+            if (t.auDeploiement) { onTable.reserve = true; layoutReserve(); } else removeDecor(onTable);
+            renderTracker(); renderMeasure();
+          } })
+        : elh('button', { className: 'board-act', textContent: 'Poser', title: 'Poser ce terrain au centre de la vue',
+          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) placeBandTerrain(key, i); } });
+      box.append(elh('div', { className: 'bcrow', title: `${t.nom} ${decorTraits(t)} — ${decorDims(t)}${t.texte ? '\n' + t.texte : ''}` },
+        [cardLink(key, 'terrain', i, t.nom, 'bcname'), btn]));
+    });
+  }
+  if (band.invocations.length) {
+    const listKey = listOfPlayer(key);
+    box.append(elh('h3', { textContent: 'Invocations' }));
+    band.invocations.forEach((inv, i) => {
+      const n = bases.filter(b => b.list === listKey && b.invoque && b.invIdx === i).length;
+      box.append(elh('div', { className: 'bcrow', title: `${inv.nom} (${inv.carte}) — socle ${inv.taille} mm · Mv ${inv.deplacement} · PV ${inv.vie} · Ki ${inv.ki}` }, [
+        elh('span', { className: 'bcname', textContent: inv.nom }),
+        elh('span', { className: 'bccost', textContent: `${n}/${inv.max}` }),
+        elh('button', { className: 'board-act', textContent: 'Poser', disabled: n >= inv.max, title: 'Invoquer : poser la figurine au centre de la vue',
+          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) summonBase(key, i); } })]));
+    });
+  }
+  if (band.evenements.length) {
+    box.append(elh('h3', { textContent: 'Events' }));
+    band.evenements.forEach((ev, i) => {
+      // Case « joué » (pour mémoire, aucun effet)
+      const played = eventsPlayed[key].includes(i);
+      const cb = elh('input', { type: 'checkbox', checked: played, title: 'Event joué' });
+      cb.addEventListener('change', () => {
+        if (!colEditable(key)) { cb.checked = played; return; }
+        eventsPlayed[key] = cb.checked ? [...new Set([...eventsPlayed[key], i])] : eventsPlayed[key].filter(x => x !== i);
+        renderTracker();
+      });
+      box.append(elh('div', { className: 'bcrow' + (played ? ' played' : ''), title: ev.texte || ev.nom },
+        [cb, cardLink(key, 'evenement', i, ev.nom, 'bcname'), elh('span', { className: 'bccost', textContent: ev.cout ?? '' })]));
+    });
+  }
+  return box;
+}
+
+// Fiche d'un joueur (panneau latéral de son côté)
+function renderPlayerCard(key, container, def) {
+  const card = elh('div', { className: 'pcard' });
+  card.style.setProperty('--pc', alignColor(key));
+  card.append(elh('div', { className: 'pname', textContent: playerName(key) }));
+  container.classList.toggle('col-ro', !colEditable(key)); // en ligne : colonne adverse en lecture seule
+  container.replaceChildren(card, bandTopList(key), modelList(key), bandCardsList(key));
+  // Pass Tokens du joueur (aussi en partie libre) : simple compteur, géré par les joueurs
+  const pt = passTokens[key];
+  const setPt = n => { if (!colEditable(key)) return; passTokens[key] = Math.max(0, Math.min(PASS_MAX, n)); renderTracker(); };
+  card.append(elh('div', { className: 'counter pass-tokens', title: 'Pass Tokens : nombre calculé en Starting Phase, défaussés en End Phase (à régler par les joueurs)' }, [
+    elh('span', { className: 'lbl', textContent: 'Pass Tokens' }),
+    elh('button', { textContent: '−', disabled: pt <= 0, onclick: () => setPt(pt - 1) }),
+    elh('span', { className: 'val', textContent: pt }),
+    elh('button', { textContent: '+', disabled: pt >= PASS_MAX, onclick: () => setPt(pt + 1) }),
+    elh('span', { className: 'pt-discs', textContent: '●'.repeat(pt) }),
+    pt ? elh('button', { textContent: '✕', title: 'Défausser tous les Pass Tokens', onclick: () => setPt(0) }) : '',
+  ]));
+  if (!def) { card.append(elh('div', { textContent: 'Partie libre', style: 'color: var(--muted)' })); return; }
+  const pl = scen.players[key];
+  const counter = (label, value, onMinus, onPlus, extra = []) => elh('div', { className: 'counter' }, [
+    elh('span', { className: 'lbl', textContent: label }),
+    elh('button', { textContent: '−', onclick: onMinus }),
+    elh('span', { className: 'val', textContent: value }),
+    elh('button', { textContent: '+', onclick: onPlus }), ...extra,
+  ]);
+  const upd = fn => () => { if (!colEditable(key)) return; fn(); renderTracker(); };
+  // SP : boutons rapides selon l'alignement (Friendly 1, Neutral 2, Enemy 3)
+  card.append(counter('SP', pl.sp, upd(() => { pl.sp = Math.max(0, pl.sp - 1); }), upd(() => { pl.sp++; }),
+    [2, 3].map(n => elh('button', { textContent: `+${n}`, title: n === 2 ? 'Neutral' : 'Enemy',
+      onclick: upd(() => { pl.sp += n; }) }))));
+  card.append(counter('VP', pl.vp, upd(() => { pl.vp = Math.max(0, pl.vp - 1); }),
+    upd(() => { pl.vp = Math.min(3, pl.vp + 1); })));
+  if (def.prieres) {
+    card.append(counter('Prières', `${pl.prieres}/${def.prieres}`,
+      upd(() => { pl.prieres = Math.max(0, pl.prieres - 1); }),
+      upd(() => { pl.prieres = Math.min(def.prieres, pl.prieres + 1); })));
+  }
+  if (def.objectifs.length) {
+    const n = scenarioObjectives().filter(d => d.align === key).length;
+    card.append(elh('div', { className: 'counter' }, [
+      elh('span', { className: 'lbl', textContent: 'Objectifs' }),
+      elh('span', { className: 'val', textContent: n }),
+      elh('span', { textContent: 'Friendly', style: 'color: var(--muted)' })]));
+  }
+  if (def.vim) {
+    const input = elh('input', { type: 'text', value: pl.vim, placeholder: 'Nom du VIM' });
+    // Figurines éligibles (bande du constructeur) proposées dans la liste
+    const vims = (bandOf(key)?.modeles || []).filter(m => m.vim).map(m => m.nom);
+    if (vims.length) {
+      const dl = elh('datalist', { id: `vimList-${key}` }, vims.map(n => elh('option', { value: n })));
+      input.setAttribute('list', dl.id);
+      input.title = 'Éligibles : ' + vims.join(', ');
+      card.append(dl);
+    }
+    input.disabled = !colEditable(key);
+    input.addEventListener('input', () => { if (colEditable(key)) pl.vim = input.value; });
+    card.append(elh('div', { className: 'counter' }, [elh('span', { className: 'lbl', textContent: 'VIM' }), input]));
+  }
+}
+
+// Fenêtre « Scénario » : fiche, conditions de VP, notes, objectifs et zones
+function renderScenarioDetails(def) {
+  if (!def) { closeModal(document.getElementById('scenarioModal')); return; }
+  document.getElementById('scenarioModalTitle').textContent = `${def.nom} — ${def.niveau}`;
+  document.getElementById('scenarioInfo').replaceChildren(...scenarioSheet(def));
+  document.getElementById('vpList').replaceChildren(...def.vp.map(v => {
+    const when = v.tour === 'dernier' ? 'fin du dernier tour' : `fin du tour ${v.tour}`;
+    const done = gameOver() || (typeof v.tour === 'number' && v.tour < scen.tour);
+    return elh('li', { textContent: `${v.texte}, ${when}`, className: vpDue(def, v) ? 'due' : done ? 'done' : '' });
+  }));
+  document.getElementById('turnNotes').replaceChildren(...scen.notes.map(n => elh('div', { textContent: n })));
+
+  // Objectifs : alignement (Influence) et retrait (Decreasing)
+  const objs = scenarioObjectives();
+  document.getElementById('objSection').hidden = !def.objectifs.length;
+  const alignSelect = (value, onChange) => {
+    const s = elh('select');
+    for (const a of ['j1', 'neutre', 'j2']) {
+      s.append(elh('option', { value: a, textContent: a === 'neutre' ? 'Neutral' : playerName(a), selected: a === value }));
+    }
+    s.addEventListener('change', () => { onChange(s.value); s.blur(); });
+    return s;
+  };
+  document.getElementById('objList').replaceChildren(...(objs.length ? objs.map(d => {
+    const dot = elh('span', { className: 'dot' });
+    dot.style.background = alignColor(d.align);
+    const row = elh('div', { className: 'orow' }, [dot, elh('span', { className: 'oname', textContent: d.nom }),
+      alignSelect(d.align, a => { d.align = a; refreshAlignments(); renderTracker(); })]);
+    if (def.decreasing) row.append(elh('button', { textContent: '✕', title: 'Retirer (Decreasing)',
+      onclick: () => { if (confirm(`Retirer ${d.nom} ?`)) { removeDecor(d); refreshAlignments(); renderTracker(); renderMeasure(); } } }));
+    return row;
+  }) : [elh('div', { textContent: 'Aucun objectif restant.', style: 'color: var(--muted)' })]));
+
+  // Zones : alignement (fixe, ou suit l'objectif central)
+  document.getElementById('zoneSection').hidden = !scenarioZones.length;
+  document.getElementById('zoneList').replaceChildren(...scenarioZones.map((z, i) => {
+    const dot = elh('span', { className: 'dot' });
+    dot.style.background = alignColor(z.align);
+    const name = elh('span', { className: 'oname', textContent: `Zone ${i + 1} (${z.diametre}")` });
+    const ctl = z.suit !== undefined
+      ? elh('span', { textContent: `suit l'objectif ${z.suit + 1}`, style: 'color: var(--muted)' })
+      : alignSelect(z.align, a => { z.align = a; refreshAlignments(); renderTracker(); });
+    return elh('div', { className: 'orow' }, [dot, name, ctl]);
+  }));
+}
+
+// Liste des modèles d'un joueur : nom (clic = sélection), PV et Ki avec − / +
+function modelList(key) {
+  const listKey = listOfPlayer(key);
+  const mine = bases.filter(b => b.list === listKey);
+  const recruited = mine.filter(b => !b.invoque).length;
+  const box = elh('div', { className: 'models' }, [
+    elh('h3', { textContent: `Modèles (${recruited}/${MAX_MODELS_PER_LIST})` + (recruited < mine.length ? ` + ${mine.length - recruited} invoqué(s)` : '') }),
+    elh('button', { className: 'actReset', textContent: `↺ Activations à ${MAX_ACTIVATIONS}`,
+      title: 'Remettre toutes les figurines de ce joueur à 2 activations',
+      onclick: e => { e.currentTarget.blur(); resetActivations(listKey); } })]);
+  for (const b of mine) {
+    const stat = (label, stat, max) => elh('span', { className: 'stat' }, [
+      elh('span', { className: 'slbl', textContent: label }),
+      elh('button', { textContent: '−', disabled: b[stat] <= 0, onclick: () => adjustStat(b, stat, -1) }),
+      elh('span', { className: 'sval', textContent: `${b[stat]}/${max}` }),
+      elh('button', { textContent: '+', disabled: b[stat] >= max, onclick: () => adjustStat(b, stat, 1) }),
+    ]);
+    const name = elh('button', { className: 'mname', textContent: b.name || BASE_SIZES[b.sizeMm],
+      title: b.elsewhere ? 'Elsewhere (hors de la table)' : 'Sélectionner sur le plateau', disabled: b.elsewhere,
+      onclick: e => { e.currentTarget.blur(); select(b); } });
+    // Tag : Elsewhere / arrivée en cours / hors de combat ; bouton d'action Flank à droite
+    let tag = '', action = '';
+    const flankBtn = () => elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank',
+      title: 'Partir en Flank (Elsewhere)', onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) openFlankModal(b); } });
+    if (b.elsewhere) {
+      tag = elh('span', { className: 'flTag', textContent: 'Elsewhere · Flank' });
+    } else if (b.arriving) {
+      tag = elh('span', { className: 'flTag', textContent: 'arrivée par Flank' });
+      action = elh('button', { className: 'flBtn board-act', textContent: '✔ Arrivée', title: 'Terminer l\'arrivée (la figurine reste où elle est)',
+        onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) finishFlankArrival(b); } });
+    } else if (b.reserve) {
+      tag = elh('span', { className: 'flTag', textContent: 'en réserve' });
+      action = flankBtn();
+    } else if (b.invoque) {
+      tag = elh('span', { className: b.vie === 0 ? 'koTag' : 'flTag', textContent: b.vie === 0 ? 'invoqué · hors de combat' : 'invoqué' });
+      action = elh('button', { className: 'flBtn board-act', textContent: '✕ Retirer', title: 'Retirer la figurine invoquée de la table',
+        onclick: e => { e.currentTarget.blur(); if (!boardActOk(key)) return; if (pending) { flashConfirm(); return; } removeBase(b); renderTracker(); renderMeasure(); } });
+    } else {
+      if (b.vie === 0) tag = elh('span', { className: 'koTag', textContent: 'hors de combat' });
+      action = flankBtn();
+    }
+    // Elsewhere : tour et bord d'arrivée affichés (on fait confiance aux joueurs) ; « Déployer »
+    let flInfo = '';
+    if (b.elsewhere) {
+      const due = !scen || b.flankTurn === null || scen.tour >= b.flankTurn;
+      flInfo = elh('div', { className: 'flInfo' }, [
+        elh('span', { textContent: `tour ${b.flankTurn ?? '?'} · ${edgeLabel(b.flankEdge)}` }),
+        elh('button', { className: 'flBtn board-act', textContent: 'Déployer', disabled: !due,
+          title: due ? 'Poser la figurine contre son bord neutre' : `Arrivée au tour ${b.flankTurn}`,
+          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) startFlankArrival(b); } })]);
+    }
+    const actStat = b.elsewhere
+      ? elh('span', { className: 'stat' }, [elh('span', { className: 'slbl', textContent: 'Act' }),
+        elh('span', { className: 'sval', textContent: '—', title: 'Pas d\'activation Elsewhere' })])
+      : stat('Act', 'act', MAX_ACTIVATIONS);
+    const row = elh('div', { className: 'mrow' + (b.vie === 0 ? ' ko' : '') + (b === selected ? ' sel' : '')
+      + (b.elsewhere ? ' elsewhere' : '') }, [
+      elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '']),
+      traitsOf(b).length ? elh('div', { className: 'mtraits', textContent: traitsOf(b).join(' · ') }) : '',
+      b.stats ? elh('div', { className: 'mstatsline', textContent: statsText(b.stats) }) : '',
+      b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),
+        title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
+      flInfo,
+      phase === 'jeu' ? elh('div', { className: 'mstates' }, [
+        elh('span', { textContent: stateList(b).map(([d, v]) => stateLabel(d, v)).join('  ') }),
+        elh('button', { textContent: '＋ États', title: 'Poser / retirer des marqueurs d\'état sur cette figurine',
+          onclick: e => { e.currentTarget.blur(); openStateEditor(b); } })]) : '',
+      elh('div', { className: 'mstats' }, b.kami ? [stat('Ki = PV', 'ki', b.kiMax), actStat]
+        : [stat('PV', 'vie', b.vieMax), stat('Ki', 'ki', b.kiMax), actStat]),
+    ]);
+    box.append(row);
+  }
+  return box;
+}
+
+// Events joués (rang dans band.evenements), par joueur : état de partie (sauvegardé)
+let eventsPlayed = { j1: [], j2: [] };
+// Ki de la réserve commune des cartes communales, par joueur : { j1: { nomCarte: n }, j2: … }
+let kiCommun = { j1: {}, j2: {} };
+// Pass Tokens de chaque joueur (compteur manuel, sauvegardé)
+const PASS_MAX = 15;
+let passTokens = { j1: 0, j2: 0 };

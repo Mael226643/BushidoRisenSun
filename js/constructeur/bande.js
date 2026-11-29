@@ -1,0 +1,137 @@
+// Colonne de la bande : profils et figurines, rattachements, Events, terrains, réserve (tournoi).
+// Fichier du constructeur de bande (constructeur.html), chargé par une balise <script> (voir l'ordre
+// dans constructeur.html) : tous les fichiers js/constructeur/ partagent les mêmes noms.
+'use strict';
+
+function removeBtn(uid) {
+  const it = state.items.find(x => x.uid === uid);
+  const res = Number(state.reserveLimite) > 0 && it && !it.reserve
+    ? h('button', { class: 'small', title: 'Mettre en réserve (sideboard)', onclick: () => toReserve(uid, true) }, '↓') : null;
+  return [res, h('button', { class: 'small', title: 'Retirer de la bande', onclick: () => removeItem(uid) }, '✕')];
+}
+function toReserve(uid, on) {
+  const it = state.items.find(x => x.uid === uid);
+  if (!it) return;
+  it.reserve = on;
+  if (on && genreOf(it) === 'profil') for (const u of state.items) if (u.cible && u.cible.startsWith(uid + ':')) u.cible = '';
+  if (on) it.cible = it.cible && genreOf(it) !== 'profil' ? '' : it.cible;
+  changed();
+}
+function renderReserve() {
+  const on = Number(state.reserveLimite) > 0 || reserveItems().length > 0;
+  $('reserveBox').hidden = !on;
+  if (!on) return;
+  const rt = reserveCost(), lim = Number(state.reserveLimite);
+  $('reserveTotal').textContent = `${rt} / ${lim || '—'} riz — non comptée dans la bande ; la bande avec et sans réserve doit rester valide.`;
+  const box = $('bandReserve');
+  box.textContent = '';
+  if (!reserveItems().length) box.append(h('div', { class: 'empty', text: 'Utilisez ↓ sur une carte de la bande pour la mettre en réserve.' }));
+  for (const it of reserveItems()) {
+    const c = card(it.id);
+    box.append(h('div', { class: 'bitem' }, h('div', { class: 'bhead' },
+      h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: GENRE_LABEL[c.genre] })),
+      h('span', { class: 'cost', text: itemCost(it) }),
+      h('button', { class: 'small', title: 'Remettre dans la bande', onclick: () => toReserve(it.uid, false) }, '↑'),
+      h('button', { class: 'small', title: 'Retirer', onclick: () => removeItem(it.uid) }, '✕'))));
+  }
+}
+
+function renderBand() {
+  const tot = totalCost();
+  const lim = Number(state.limite);
+  $('riceTotal').textContent = tot;
+  $('riceTotal').className = 'big' + (lim > 0 && tot > lim ? ' over' : '');
+  $('riceLimit').textContent = lim > 0 ? `/ ${lim} riz` : 'riz (limite libre)';
+  const models = chosenModels();
+  $('modelCount').textContent = models.length;
+  $('modelCount').className = 'big' + (models.length > MAX_MODELS ? ' over' : '');
+
+  // Profils
+  const pbox = $('bandProfiles');
+  pbox.textContent = '';
+  const profs = itemsOf('profil');
+  if (!profs.length) pbox.append(h('div', { class: 'empty', text: 'Ajoutez des profils depuis le catalogue.' }));
+  for (const it of profs) {
+    const c = card(it.id);
+    const box = h('div', { class: 'bitem' + (it.slots.some(Boolean) && allowed(it.id) ? '' : ' warn') },
+      h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
+        vimOk(c) ? h('span', { class: 'tag vim', text: 'VIM' }) : null),
+        h('span', { class: 'cost', text: itemCost(it), title: themeDiscount(it) ? `dont −${themeDiscount(it)} riz (thème)` : null },
+          themeDiscount(it) ? h('span', { class: 'note', text: ` (−${themeDiscount(it)} thème)` }) : null), removeBtn(it.uid)));
+    c.figurines.forEach((f, i) => {
+      const multi = c.figurines.length > 1;
+      const sizeSel = f.tailles.length > 1
+        ? h('select', { title: 'Socle', onchange: e => { it.tailles[i] = Number(e.target.value); changed(); } },
+          f.tailles.map(t => { const o = h('option', { value: t, text: t + ' mm' }); if (t === it.tailles[i]) o.selected = true; return o; }))
+        : h('span', { class: 'note', text: f.tailles[0] + ' mm' });
+      const flags = Object.keys(f.traits || {}).map(k => TRAIT_LABELS[k]).filter(Boolean).join(', ');
+      const cb = multi ? h('input', { type: 'checkbox', checked: it.slots[i], title: 'Recruter cette figurine',
+        onchange: e => { it.slots[i] = e.target.checked; if (!e.target.checked) detach(`${it.uid}:${i}`); changed(); } }) : null;
+      // Nom sur la table (facultatif) : remplace le nom de la carte / figurine à l'export
+      const nameIn = h('input', { type: 'text', class: 'rename', maxlength: 40, value: (it.noms || {})[i] || '',
+        placeholder: multi ? f.nom : c.nom, title: 'Nom de la figurine sur la table (facultatif)' });
+      nameIn.addEventListener('change', () => { it.noms = { ...(it.noms || {}), [i]: nameIn.value.trim() }; if (!it.noms[i]) delete it.noms[i]; changed(); });
+      box.append(h('div', { class: 'slot' }, cb,
+        h('span', { class: 'sname', text: (multi ? `${f.cout} riz` : `Mv ${f.deplacement} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? ` · ${flags}` : '') }),
+        nameIn, sizeSel));
+    });
+    pbox.append(box);
+  }
+
+  // Enhancements & Equipment
+  const ubox = $('bandUpgrades');
+  ubox.textContent = '';
+  const ups = itemsOf('amelioration', 'equipement');
+  if (!ups.length) ubox.append(h('div', { class: 'empty', text: 'Aucune.' }));
+  else ubox.append(h('label', { class: 'note', title: 'Proposer aussi les figurines qui ne respectent pas les Requirement / Exclusion' },
+    h('input', { type: 'checkbox', checked: showAllTargets, onchange: e => { showAllTargets = e.target.checked; renderBand(); } }), ' proposer toutes les figurines'));
+  for (const it of ups) {
+    const c = card(it.id);
+    const options = models.filter(m => showAllTargets || m.key === it.cible || !upgradeProblems(c, m).length);
+    const sel = h('select', { onchange: e => { it.cible = e.target.value; changed(); } },
+      h('option', { value: '', text: options.length ? '— rattacher à… —' : '— aucune figurine valide —' }),
+      options.map(m => {
+        const bad = upgradeProblems(c, m).length > 0;
+        const o = h('option', { value: m.key, text: (bad ? '⚠ ' : '') + m.label }); if (m.key === it.cible) o.selected = true; return o;
+      }));
+    const target = models.find(m => m.key === it.cible);
+    const ok = !!target && !upgradeProblems(c, target).length;
+    ubox.append(h('div', { class: 'bitem' + (ok ? '' : ' warn') },
+      h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: GENRE_LABEL[c.genre] })),
+        h('span', { class: 'cost', text: c.cout == null ? '—' : itemCost(it) }), removeBtn(it.uid)),
+      h('div', { class: 'bsub' }, 'Figurine :', sel)));
+  }
+
+  // Events
+  simpleList($('bandEvents'), itemsOf('evenement', 'autre'));
+  // Terrains
+  const tbox = $('bandTerrains');
+  tbox.textContent = '';
+  const ters = itemsOf('terrain');
+  if (!ters.length) tbox.append(h('div', { class: 'empty', text: 'Aucun.' }));
+  for (const it of ters) {
+    const c = card(it.id);
+    tbox.append(h('div', { class: 'bitem' },
+      h('div', { class: 'bhead' }, h('span', { class: 'name', text: c.nom }), h('span', { class: 'cost', text: fmtCost(c.cout) }), removeBtn(it.uid)),
+      h('label', { class: 'bsub' }, h('input', { type: 'checkbox', checked: it.auDeploiement,
+        onchange: e => { it.auDeploiement = e.target.checked; changed(); } }),
+        'poser sur la table au déploiement (sinon : bouton « Poser » en partie)')));
+  }
+  simpleList($('bandCommunal'), itemsOf('communale'));
+  renderSummons();
+  renderReserve();
+}
+
+function simpleList(box, items) {
+  box.textContent = '';
+  if (!items.length) box.append(h('div', { class: 'empty', text: 'Aucune.' }));
+  for (const it of items) {
+    const c = card(it.id);
+    box.append(h('div', { class: 'bitem' },
+      h('div', { class: 'bhead' }, h('span', { class: 'name', text: c.nom }), h('span', { class: 'cost', text: fmtCost(c.cout) }), removeBtn(it.uid))));
+  }
+}
+
+function detach(key) {
+  for (const u of state.items) if (u.cible === key) u.cible = '';
+}

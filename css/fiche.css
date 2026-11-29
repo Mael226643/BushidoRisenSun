@@ -1,0 +1,11 @@
+/* Fiche complète d'une carte (js/commun/fiche.js) : styles communs à l'application et au constructeur.
+   Chargé avant le style propre à chaque page (qui peut le compléter). */
+.fiche { margin-top: 6px; border-top: 1px dashed #555; padding-top: 5px; font-size: 12px; line-height: 1.4; color: #d8d8d8; }
+.fiche .fsec { margin-top: 5px; }
+.fiche .ftitle { color: #e0b84a; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.fiche .fig { font-weight: 600; margin-top: 6px; color: var(--text); }
+.fiche .fline { margin: 2px 0 2px 8px; }
+.fiche .fline b { color: var(--text); }
+.fiche .fmeta { color: #4fd1ff; }
+.fiche .ftext { white-space: pre-wrap; color: #cfcfcf; margin-left: 8px; }
+.fiche .elem { color: var(--muted); }
