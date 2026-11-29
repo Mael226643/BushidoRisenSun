@@ -344,5 +344,6 @@ li.done { color: var(--muted); }
 .base.selected .rim { stroke: #ffd54a; }
 .base-name { font: 600 12px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
   paint-order: stroke; pointer-events: none; }
-.base-name.ko { fill: #9a9a9a; }  .measure-text { font: 600 14px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
+.base-name.ko { fill: #9a9a9a; }
+.measure-text { font: 600 14px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
   paint-order: stroke; pointer-events: none; }

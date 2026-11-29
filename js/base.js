@@ -33,19 +33,25 @@ const zoneLayer = document.getElementById('zoneLayer');
 const overlay = document.getElementById('overlay');
 const zoomLabel = document.getElementById('zoomLevel');
 
-// ---- État -----------------------------------------------------------------
-const view = { scale: 1, tx: 0, ty: 0, fitScale: 1 };
-const bases = [];
-const decors = [];      // décors posés sur la table
-let nextId = 1;
-let selected = null;
-let drag = null;        // déplacement de socle en cours
+// ---- État général (partagé par tous les fichiers) ---------------------------
+// Chaque fichier garde aussi son propre état près du code qui le gère (ex. scen dans scenario.js,
+// phase dans tours-etapes.js, melee / dice dans melee-des.js, passTokens dans colonnes.js) ;
+// tout ce qui fait partie de la partie est enregistré par serializeGame() (sauvegarde.js).
+const view = { scale: 1, tx: 0, ty: 0, fitScale: 1 }; // vue : pixels par pouce et décalage (zoom)
+const bases = [];       // socles des figurines (sur la table, en réserve ou Elsewhere)
+const decors = [];      // décors (sur la table, objectifs de scénario, terrains de bande en réserve)
+let nextId = 1;         // identifiant du prochain socle
+let selected = null;    // socle sélectionné
+let drag = null;        // déplacement de socle en cours (bouton gauche maintenu)
 let pan = null;         // déplacement de la vue en cours
-let rot = null;         // rotation de socle en cours
-let pending = null;     // déplacement terminé en attente de validation
+let rot = null;         // rotation de socle en cours (bouton droit maintenu)
+let pending = null;     // déplacement terminé en attente de validation (Valider / Revenir)
+let lastMove = null;    // dernier déplacement mesuré (reste affiché)
 // Partie en ligne : seat = joueur de ce poste (j1 hôte / j2 invité), hand = joueur qui a la main
 const net = { peer: null, conn: null, seat: null, hand: 'j1', active: false, connected: false, lastSent: '', code: '' };
 const netLocked = () => net.active && net.hand !== net.seat; // ce poste est en lecture seule
+
+// ---- Barre d'outils (type de mouvement) et boutons de validation ------------
 const confirmBox = document.getElementById('confirm');
 const tooltip = document.getElementById('tooltip');
 const moveTypeSelect = document.getElementById('moveType');
@@ -59,7 +65,7 @@ const CROSS_MODES = ['normale', 'cloudwalk', 'intangible'];
 const crossMode = () => moveTypeSelect.value === 'placement' ? 'normale' : crossSelect.value;
 const stepButton = document.getElementById('confirmStep');
 const faceButton = document.getElementById('confirmFace');
-const okButton = document.getElementById('confirmOk');  let lastMove = null;    // dernier déplacement mesuré (reste affiché)
+const okButton = document.getElementById('confirmOk');
 
 // Joueurs : 'j1' (bord bas, socles de la liste 'liste1') et 'j2' (bord haut, 'liste2')
 const listOfPlayer = k => (k === 'j2' ? 'liste2' : 'liste1');
