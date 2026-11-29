@@ -1,0 +1,285 @@
+// Colonne de chaque joueur : liste des modèles, cartes de la bande, compteurs ; info-bulle ; chargement des listes.
+// Fichier de l'application index.html, chargé par une balise <script> (voir l'ordre dans index.html) :
+// tous les fichiers js/ partagent les mêmes noms (constantes, fonctions, état).
+'use strict';
+
+// ---- Colonne de chaque joueur (partie en ligne) ----
+// Chaque joueur modifie sa colonne (compteurs) même sans la main, jamais celle de l'adversaire ;
+// les actions qui touchent au plateau restent réservées au joueur qui a la main. Hors ligne : tout.
+const colEditable = k => !net.active || net.seat === k;
+const boardActOk = k => !netLocked() && colEditable(k);
+// Identifiant de la partie en cours : change à chaque Nouvelle partie / Chargement / remise à zéro
+// des SP par l'adversaire, pour ne pas réappliquer une colonne périmée
+const newGen = () => Math.random().toString(36).slice(2, 8);
+let gameGen = newGen();
+const listOfPlayer = k => (k === 'j2' ? 'liste2' : 'liste1');
+// Compteurs de la colonne k (copie)
+function colState(k) {
+  return JSON.parse(JSON.stringify({
+    gen: gameGen,
+    models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats })),
+    passTokens: passTokens[k], events: eventsPlayed[k], kiCommun: kiCommun[k] || {},
+    player: scen ? scen.players[k] : null,
+  }));
+}
+// Applique les compteurs d'une colonne (mêmes figurines dans le même ordre, sinon rien)
+function applyCol(k, c) {
+  const mine = bases.filter(b => b.list === listOfPlayer(k));
+  if (!c || !Array.isArray(c.models) || c.models.length !== mine.length) return false;
+  const clamp = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
+  mine.forEach((b, i) => {
+    const m = c.models[i] || {};
+    b.vie = clamp(m.vie, b.vieMax); b.ki = clamp(m.ki, b.kiMax); b.act = clamp(m.act, MAX_ACTIVATIONS);
+    b.etats = normEtats(m.etats);
+    b.g.classList.toggle('ko', b.vie === 0);
+    drawActivations(b);
+  });
+  passTokens[k] = clamp(c.passTokens, PASS_MAX);
+  eventsPlayed[k] = Array.isArray(c.events) ? c.events.map(Number) : [];
+  kiCommun[k] = { ...(c.kiCommun || {}) };
+  if (scen && c.player && scen.players[k]) Object.assign(scen.players[k], c.player);
+  scheduleNames();
+  renderStates();
+  renderTracker();
+  if (stateEdit) renderStateEditor();
+  return true;
+}
+
+// Cartes du constructeur sous la liste des modèles : thème, Events, communales (pour information)
+// et terrains de bande (Poser / Retirer)
+// Nom de carte : bouton qui affiche la carte (ou simple texte si la carte est introuvable)
+function cardLink(key, kind, idx, text, extraClass = '') {
+  const f = { key, kind, idx };
+  if (!hasFocusCard(f)) return elh('span', { className: extraClass, textContent: text });
+  return elh('button', { className: `cardlink ${extraClass}` + (sameFocus(cardFocus, f) ? ' on' : ''), textContent: text,
+    title: 'Afficher la carte', onclick: e => { e.currentTarget.blur(); showCardFocus(f); } });
+}
+
+// Haut de la colonne (au-dessus des figurines) : faction · thème, puis les cartes communales et
+// leur réserve de Ki (à portée de main pendant la partie)
+function bandTopList(key) {
+  const band = bandOf(key);
+  const box = elh('div', { className: 'bandcards bandtop' });
+  if (!band) return box;
+  if (band.theme || band.faction) {
+    const info = elh('div', { className: 'bcinfo' }, [band.faction || '']);
+    if (band.theme) info.append(band.faction ? ' · Thème : ' : 'Thème : ', cardLink(key, 'theme', 0, band.theme));
+    box.append(info);
+  }
+  if (band.communales.length) {
+    box.append(elh('h3', { textContent: 'Cartes communales' }));
+    band.communales.forEach((n, i) => {
+      // Réserve de Ki commune de la carte (Ki des modèles de la communauté)
+      const v = (kiCommun[key] || {})[n] || 0;
+      const set = d => { if (!colEditable(key)) return; kiCommun[key] = { ...(kiCommun[key] || {}), [n]: Math.max(0, v + d) }; renderTracker(); };
+      box.append(elh('div', { className: 'bcrow', title: 'Ki de la réserve commune de la carte' }, [
+        cardLink(key, 'communale', i, n, 'bcname'),
+        elh('button', { textContent: '−', disabled: v <= 0, onclick: () => set(-1) }),
+        elh('span', { className: 'bccost', textContent: `Ki ${v}` }),
+        elh('button', { textContent: '+', onclick: () => set(1) })]));
+    });
+  }
+  return box;
+}
+
+function bandCardsList(key) {
+  const band = bandOf(key);
+  const box = elh('div', { className: 'bandcards' });
+  if (!band) return box;
+  if (band.terrains.length) {
+    box.append(elh('h3', { textContent: 'Terrains de bande' }));
+    band.terrains.forEach((t, i) => {
+      const onTable = decors.find(d => d.bande && d.owner === key && d.bandIdx === i && !d.reserve);
+      const btn = onTable
+        ? elh('button', { className: 'board-act', textContent: 'Retirer', title: t.auDeploiement ? 'Remettre ce terrain dans la réserve' : 'Retirer ce terrain de la table',
+          onclick: e => {
+            e.currentTarget.blur(); if (!boardActOk(key)) return; if (pending) { flashConfirm(); return; }
+            if (t.auDeploiement) { onTable.reserve = true; layoutReserve(); } else removeDecor(onTable);
+            renderTracker(); renderMeasure();
+          } })
+        : elh('button', { className: 'board-act', textContent: 'Poser', title: 'Poser ce terrain au centre de la vue',
+          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) placeBandTerrain(key, i); } });
+      box.append(elh('div', { className: 'bcrow', title: `${t.nom} ${decorTraits(t)} — ${decorDims(t)}${t.texte ? '\n' + t.texte : ''}` },
+        [cardLink(key, 'terrain', i, t.nom, 'bcname'), btn]));
+    });
+  }
+  if (band.invocations.length) {
+    const listKey = key === 'j1' ? 'liste1' : 'liste2';
+    box.append(elh('h3', { textContent: 'Invocations' }));
+    band.invocations.forEach((inv, i) => {
+      const n = bases.filter(b => b.list === listKey && b.invoque && b.invIdx === i).length;
+      box.append(elh('div', { className: 'bcrow', title: `${inv.nom} (${inv.carte}) — socle ${inv.taille} mm · Mv ${inv.deplacement} · PV ${inv.vie} · Ki ${inv.ki}` }, [
+        elh('span', { className: 'bcname', textContent: inv.nom }),
+        elh('span', { className: 'bccost', textContent: `${n}/${inv.max}` }),
+        elh('button', { className: 'board-act', textContent: 'Poser', disabled: n >= inv.max, title: 'Invoquer : poser la figurine au centre de la vue',
+          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) summonBase(key, i); } })]));
+    });
+  }
+  if (band.evenements.length) {
+    box.append(elh('h3', { textContent: 'Events' }));
+    band.evenements.forEach((ev, i) => {
+      // Case « joué » (pour mémoire, aucun effet)
+      const played = eventsPlayed[key].includes(i);
+      const cb = elh('input', { type: 'checkbox', checked: played, title: 'Event joué' });
+      cb.addEventListener('change', () => {
+        if (!colEditable(key)) { cb.checked = played; return; }
+        eventsPlayed[key] = cb.checked ? [...new Set([...eventsPlayed[key], i])] : eventsPlayed[key].filter(x => x !== i);
+        renderTracker();
+      });
+      box.append(elh('div', { className: 'bcrow' + (played ? ' played' : ''), title: ev.texte || ev.nom },
+        [cb, cardLink(key, 'evenement', i, ev.nom, 'bcname'), elh('span', { className: 'bccost', textContent: ev.cout ?? '' })]));
+    });
+  }
+  return box;
+}
+
+// Fiche d'un joueur (panneau latéral de son côté)
+function renderPlayerCard(key, container, def) {
+  const card = elh('div', { className: 'pcard' });
+  card.style.setProperty('--pc', alignColor(key));
+  card.append(elh('div', { className: 'pname', textContent: playerName(key) }));
+  container.classList.toggle('col-ro', !colEditable(key)); // en ligne : colonne adverse en lecture seule
+  container.replaceChildren(card, bandTopList(key), modelList(key), bandCardsList(key));
+  // Pass Tokens du joueur (aussi en partie libre) : simple compteur, géré par les joueurs
+  const pt = passTokens[key];
+  const setPt = n => { if (!colEditable(key)) return; passTokens[key] = Math.max(0, Math.min(PASS_MAX, n)); renderTracker(); };
+  card.append(elh('div', { className: 'counter pass-tokens', title: 'Pass Tokens : nombre calculé en Starting Phase, défaussés en End Phase (à régler par les joueurs)' }, [
+    elh('span', { className: 'lbl', textContent: 'Pass Tokens' }),
+    elh('button', { textContent: '−', disabled: pt <= 0, onclick: () => setPt(pt - 1) }),
+    elh('span', { className: 'val', textContent: pt }),
+    elh('button', { textContent: '+', disabled: pt >= PASS_MAX, onclick: () => setPt(pt + 1) }),
+    elh('span', { className: 'pt-discs', textContent: '●'.repeat(pt) }),
+    pt ? elh('button', { textContent: '✕', title: 'Défausser tous les Pass Tokens', onclick: () => setPt(0) }) : '',
+  ]));
+  if (!def) { card.append(elh('div', { textContent: 'Partie libre', style: 'color: var(--muted)' })); return; }
+  const pl = scen.players[key];
+  const counter = (label, value, onMinus, onPlus, extra = []) => elh('div', { className: 'counter' }, [
+    elh('span', { className: 'lbl', textContent: label }),
+    elh('button', { textContent: '−', onclick: onMinus }),
+    elh('span', { className: 'val', textContent: value }),
+    elh('button', { textContent: '+', onclick: onPlus }), ...extra,
+  ]);
+  const upd = fn => () => { if (!colEditable(key)) return; fn(); renderTracker(); };
+  // SP : boutons rapides selon l'alignement (Friendly 1, Neutral 2, Enemy 3)
+  card.append(counter('SP', pl.sp, upd(() => { pl.sp = Math.max(0, pl.sp - 1); }), upd(() => { pl.sp++; }),
+    [2, 3].map(n => elh('button', { textContent: `+${n}`, title: n === 2 ? 'Neutral' : 'Enemy',
+      onclick: upd(() => { pl.sp += n; }) }))));
+  card.append(counter('VP', pl.vp, upd(() => { pl.vp = Math.max(0, pl.vp - 1); }),
+    upd(() => { pl.vp = Math.min(3, pl.vp + 1); })));
+  if (def.prieres) {
+    card.append(counter('Prières', `${pl.prieres}/${def.prieres}`,
+      upd(() => { pl.prieres = Math.max(0, pl.prieres - 1); }),
+      upd(() => { pl.prieres = Math.min(def.prieres, pl.prieres + 1); })));
+  }
+  if (def.objectifs.length) {
+    const n = scenarioObjectives().filter(d => d.align === key).length;
+    card.append(elh('div', { className: 'counter' }, [
+      elh('span', { className: 'lbl', textContent: 'Objectifs' }),
+      elh('span', { className: 'val', textContent: n }),
+      elh('span', { textContent: 'Friendly', style: 'color: var(--muted)' })]));
+  }
+  if (def.vim) {
+    const input = elh('input', { type: 'text', value: pl.vim, placeholder: 'Nom du VIM' });
+    // Figurines éligibles (bande du constructeur) proposées dans la liste
+    const vims = (bandOf(key)?.modeles || []).filter(m => m.vim).map(m => m.nom);
+    if (vims.length) {
+      const dl = elh('datalist', { id: `vimList-${key}` }, vims.map(n => elh('option', { value: n })));
+      input.setAttribute('list', dl.id);
+      input.title = 'Éligibles : ' + vims.join(', ');
+      card.append(dl);
+    }
+    input.disabled = !colEditable(key);
+    input.addEventListener('input', () => { if (colEditable(key)) pl.vim = input.value; });
+    card.append(elh('div', { className: 'counter' }, [elh('span', { className: 'lbl', textContent: 'VIM' }), input]));
+  }
+}
+
+// Fenêtre « Scénario » : fiche, conditions de VP, notes, objectifs et zones
+function renderScenarioDetails(def) {
+  if (!def) { closeModal(document.getElementById('scenarioModal')); return; }
+  document.getElementById('scenarioModalTitle').textContent = `${def.nom} — ${def.niveau}`;
+  document.getElementById('scenarioInfo').replaceChildren(...scenarioSheet(def));
+  document.getElementById('vpList').replaceChildren(...def.vp.map(v => {
+    const when = v.tour === 'dernier' ? 'fin du dernier tour' : `fin du tour ${v.tour}`;
+    const done = gameOver() || (typeof v.tour === 'number' && v.tour < scen.tour);
+    return elh('li', { textContent: `${v.texte}, ${when}`, className: vpDue(def, v) ? 'due' : done ? 'done' : '' });
+  }));
+  document.getElementById('turnNotes').replaceChildren(...scen.notes.map(n => elh('div', { textContent: n })));
+
+  // Objectifs : alignement (Influence) et retrait (Decreasing)
+  const objs = scenarioObjectives();
+  document.getElementById('objSection').hidden = !def.objectifs.length;
+  const alignSelect = (value, onChange) => {
+    const s = elh('select');
+    for (const a of ['j1', 'neutre', 'j2']) {
+      s.append(elh('option', { value: a, textContent: a === 'neutre' ? 'Neutral' : playerName(a), selected: a === value }));
+    }
+    s.addEventListener('change', () => { onChange(s.value); s.blur(); });
+    return s;
+  };
+  document.getElementById('objList').replaceChildren(...(objs.length ? objs.map(d => {
+    const dot = elh('span', { className: 'dot' });
+    dot.style.background = alignColor(d.align);
+    const row = elh('div', { className: 'orow' }, [dot, elh('span', { className: 'oname', textContent: d.nom }),
+      alignSelect(d.align, a => { d.align = a; refreshAlignments(); renderTracker(); })]);
+    if (def.decreasing) row.append(elh('button', { textContent: '✕', title: 'Retirer (Decreasing)',
+      onclick: () => { if (confirm(`Retirer ${d.nom} ?`)) { removeDecor(d); refreshAlignments(); renderTracker(); renderMeasure(); } } }));
+    return row;
+  }) : [elh('div', { textContent: 'Aucun objectif restant.', style: 'color: var(--muted)' })]));
+
+  // Zones : alignement (fixe, ou suit l'objectif central)
+  document.getElementById('zoneSection').hidden = !scenarioZones.length;
+  document.getElementById('zoneList').replaceChildren(...scenarioZones.map((z, i) => {
+    const dot = elh('span', { className: 'dot' });
+    dot.style.background = alignColor(z.align);
+    const name = elh('span', { className: 'oname', textContent: `Zone ${i + 1} (${z.diametre}")` });
+    const ctl = z.suit !== undefined
+      ? elh('span', { textContent: `suit l'objectif ${z.suit + 1}`, style: 'color: var(--muted)' })
+      : alignSelect(z.align, a => { z.align = a; refreshAlignments(); renderTracker(); });
+    return elh('div', { className: 'orow' }, [dot, name, ctl]);
+  }));
+}
+
+// ---- Info-bulle : nom du modèle -------------------------------------------
+let hovered = null;
+function showTooltip(b, e) {
+  if (!b.name) return; // pas de nom défini : pas d'info-bulle
+  hovered = b;
+  tooltip.textContent = b.name + traitsOf(b).map(t => ' — ' + t).join('')
+    + (b.stats ? ` — ${statsText(b.stats)}` : '')
+    + (b.equipements.length ? ` — ⚙ ${b.equipements.join(', ')}` : '')
+    + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}/${MAX_ACTIVATIONS}` + (b.vie === 0 ? ' — hors de combat' : '')
+    + (stateList(b).length ? ' — États : ' + stateList(b).map(([d, v]) => stateLabel(d, v)).join(', ') : '');
+  tooltip.classList.remove('wrap');
+  tooltip.classList.add('visible');
+  moveTooltip(e);
+}
+function moveTooltip(e) {
+  const p = screenPoint(e);
+  tooltip.style.left = (p.x + 14) + 'px';
+  tooltip.style.top = (p.y + 16) + 'px';
+}
+function hideTooltip() {
+  hovered = null;
+  tooltip.classList.remove('visible');
+}
+
+// ---- Chargement des listes (socles.js) ------------------------------------
+// liste1 : bord bas, avant vers le haut ; liste2 : bord haut, avant vers le bas.
+// Les socles sont alignés en rangées centrées ; une rangée pleine passe à la suivante.
+// Positions calculées pour le Joueur 1 (bord bas / coin bas-gauche) ; le Joueur 2 est placé
+// par symétrie centrale (les trois déploiements sont symétriques autour du centre du plateau).
+// band : bande de la bibliothèque (modèles déjà validés, 15 au maximum)
+function deployList(band, key, player) {
+  if (!band) return;
+  // Les figurines commencent dans la réserve du joueur ; on les glisse sur la table au déploiement
+  band.modeles.forEach((s, i) => {
+    createBase(s.taille, 0, 0, {
+      srcIndex: i, reserve: true, // rang dans la bande (ordre de la réserve)
+      color: alignColor(player), angle: 0, name: s.nom, list: key,
+      move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements, stats: s.stats,
+      kami: s.kami === true, ...(s.kami ? { ki: s.ki } : {}),
+    });
+  });
+  deployBandTerrains(band, player);
+}

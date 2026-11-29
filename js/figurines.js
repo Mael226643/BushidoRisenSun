@@ -1,0 +1,152 @@
+// Socles des figurines : création, affichage, sélection ; noms affichés sous les socles.
+// Fichier de l'application index.html, chargé par une balise <script> (voir l'ordre dans index.html) :
+// tous les fichiers js/ partagent les mêmes noms (constantes, fonctions, état).
+'use strict';
+
+// ---- Socles ---------------------------------------------------------------
+// Traits des modèles (booléens dans socles.js, ex. `evasive: true`) :
+//  - cloudwalk  : pendant le mouvement, ignore terrain, figurines et ZoC ; peut finir dans une ZoC
+//                 ennemie ; ne peut finir ni sur un Impassable ni sur une figurine ; ne sort pas
+//                 d'une mêlée sans Agile.
+//  - intangible : pendant le mouvement, ignore ZoC, figurines et terrain (comme Cloudwalk) ; ignore le
+//                 BtB en déclarant une action et peut sortir du BtB librement.
+//  - evasive    : ignore les ZoC ennemies pendant le mouvement et en déclarant une action.
+//  - agile      : peut ignorer les ennemis en BtB en déclarant une action et sortir du BtB sans Disengage.
+//  - splitAttack: en mêlée / charge, peut aller au contact de 2 ennemis ou plus en ignorant leurs ZoC
+//                 (déjà le cas ici : les ZoC ne bloquent pas en mêlée / charge).
+//  - aware      : ligne de vue à 360°.
+//  - flank      : peut rester Elsewhere au déploiement et arriver par un bord neutre (voir Flank).
+const TRAITS = [
+  { key: 'cloudwalk', label: 'Cloudwalk' }, { key: 'intangible', label: 'Intangible' },
+  { key: 'evasive', label: 'Evasive' }, { key: 'agile', label: 'Agile' },
+  { key: 'splitAttack', label: 'Split Attack' }, { key: 'aware', label: 'Aware' },
+  { key: 'flank', label: 'Flank' },
+];
+const traitsOf = b => TRAITS.filter(t => b[t.key]).map(t => t.label);
+// Traversent tout pendant le mouvement (terrain, figurines, ZoC)
+const passesThrough = b => b.cloudwalk || b.intangible || crossMode() !== 'normale';
+const traitFlags = o => Object.fromEntries(TRAITS.map(t => [t.key, o[t.key] === true]));
+
+function createBase(sizeMm, x, y, opts = {}) {
+  const { color = '#888', angle = 0, name = '', list = null, move = 0,
+    vieMax = DEFAULT_VIE, kiMax = DEFAULT_KI, vie = null, ki = 0, act = MAX_ACTIVATIONS } = opts;
+  const r = sizeMm / MM_PER_INCH / 2;
+  // angle en degrés (0 = avant vers le haut) ; impassable : bloque le passage des autres socles ;
+  // move : portée de déplacement en pouces (0 = non définie) ; traits : voir TRAITS
+  // vie / ki : compteurs courants, bornés par vieMax / kiMax (PV pleins et Ki à 0 au départ)
+  const base = { id: nextId++, sizeMm, r, x, y, angle, impassable: true, name, list, move, color,
+    vieMax, kiMax, vie: vie === null ? vieMax : Math.max(0, Math.min(vieMax, vie)), ki: Math.max(0, Math.min(kiMax, ki)),
+    act: Math.max(0, Math.min(MAX_ACTIVATIONS, act)) };
+  for (const t of TRAITS) base[t.key] = opts[t.key] === true;
+  // Flank : elsewhere = hors de la table ; flankTurn / flankEdge = tour et bord d'arrivée (cachés) ;
+  // arriving = en cours de pose le long du bord ; srcIndex = rang dans la liste de socles.js
+  Object.assign(base, { elsewhere: false, flankTurn: opts.flankTurn ?? null, flankEdge: opts.flankEdge ?? null,
+    arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null });
+  // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
+  base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
+  base.stats = opts.stats ? normStats(opts.stats) : null; // Mêlée / Tir / Ki généré / Ki Boost (affichage)
+  // Trait Kami : le Ki tient lieu de points de vie (un seul compteur « Ki = PV », hors de combat à 0)
+  base.kami = opts.kami === true && base.kiMax > 0;
+  if (base.kami) { base.vieMax = base.kiMax; base.vie = base.ki; }
+  // Figurine invoquée en partie (réserve « Invocations ») : hors limite de 15, invIdx = rang dans band.invocations
+  base.invoque = opts.invoque === true;
+  base.invIdx = Number.isInteger(opts.invIdx) ? opts.invIdx : null;
+  // En réserve (à côté du plateau, avant d'être déployée) : hors de la table
+  base.reserve = opts.reserve === true;
+  // Marqueurs d'état posés par les joueurs (aucune règle appliquée) : { id: true | n | [valeurs] }
+  base.etats = normEtats(opts.etats);
+
+  const g = el('g', { class: 'base' }, baseLayer);
+  el('circle', { class: 'body', r, fill: color, 'fill-opacity': 0.85 }, g);
+  // Bord complet (arrière)
+  el('circle', { class: 'rim', r: r - 0.02, fill: 'none', stroke: '#111', 'stroke-width': 0.04 }, g);
+  // Moitié avant du bord, marquée (orientée vers le haut du plateau)
+  const fr = r - 0.09;
+  el('path', { d: `M ${-fr} 0 A ${fr} ${fr} 0 0 1 ${fr} 0`, fill: 'none',
+    stroke: 'var(--accent)', 'stroke-width': 0.18, 'stroke-linecap': 'round' }, g);
+  // Trait au milieu de l'arc avant (direction exacte de l'avant)
+  el('line', { x1: 0, y1: -r * 0.45, x2: 0, y2: -r, stroke: 'var(--accent)',
+    'stroke-width': 0.08, 'stroke-linecap': 'round' }, g);
+  // Point central
+  el('circle', { r: 0.05, fill: '#fff', stroke: '#000', 'stroke-width': 0.015 }, g);
+
+  base.g = g;
+  g.classList.toggle('ko', base.vie === 0); // 0 PV : hors de combat (grisé)
+  base.actG = el('g', { 'pointer-events': 'none' }, g); // pastilles d'activation
+  drawActivations(base);
+  // Zone de contrôle : demi-anneau de FRONT_ZONE pouces devant la moitié avant du socle.
+  // Dans un calque sous les socles pour ne pas les masquer ; suit position et rotation.
+  const R = r + FRONT_ZONE;
+  base.zone = el('path', {
+    d: `M ${-R} 0 A ${R} ${R} 0 0 1 ${R} 0 L ${r} 0 A ${r} ${r} 0 0 0 ${-r} 0 Z`,
+    // Remplissage plus dense + contour clair : lisible sur le vert du plateau
+    fill: color, 'fill-opacity': 0.45, stroke: '#fff', 'stroke-opacity': 0.9, 'stroke-width': 1.5,
+    'stroke-dasharray': '5 3', 'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none',
+  }, zoneLayer);
+  if (base.reserve) base.zone.style.display = 'none'; // pas de zone de contrôle en réserve
+  g.addEventListener('pointerdown', e => startDrag(e, base));
+  // Nom du modèle au survol
+  g.addEventListener('pointerenter', e => showTooltip(base, e));
+  g.addEventListener('pointermove', e => { if (hovered === base) moveTooltip(e); });
+  g.addEventListener('pointerleave', () => { if (hovered === base) hideTooltip(); });
+  bases.push(base);
+  placeBase(base);
+  return base;
+}
+
+function placeBase(b) {
+  const t = `translate(${b.x} ${b.y}) rotate(${b.angle})`;
+  b.g.setAttribute('transform', t);
+  b.zone.setAttribute('transform', t);
+  scheduleNames(); // nom sous le socle (couche écran)
+}
+
+// ---- Noms des modèles sous les socles ------------------------------------------------
+// Couche écran (#nameOverlay) : texte horizontal, taille constante quel que soit le zoom ;
+// redessinée au plus une fois par image (scheduleNames) et à chaque changement de vue.
+const NAME_MAX = 14;
+let namesQueued = false;
+function scheduleNames() {
+  if (namesQueued) return;
+  namesQueued = true;
+  requestAnimationFrame(() => { namesQueued = false; renderNames(); renderStates(); });
+}
+
+function renderNames() {
+  const layer = document.getElementById('nameOverlay');
+  layer.replaceChildren();
+  for (const b of bases) {
+    if (b.elsewhere) continue;
+    const full = b.name || BASE_SIZES[b.sizeMm];
+    const txt = full.length > NAME_MAX ? full.slice(0, NAME_MAX - 1).trimEnd() + '…' : full;
+    // Nom du côté de l'arrière du socle (pas devant, sur l'arc avant / la zone de contrôle) :
+    // au-dessus si l'avant regarde vers le bas de l'écran (ex. Joueur 2), en dessous sinon
+    const c = toScreen(b), off = b.r * view.scale;
+    const facesDown = -Math.cos(b.angle * Math.PI / 180) > 1e-6;
+    el('text', { class: 'base-name' + (b.vie === 0 ? ' ko' : ''), x: c.x,
+      y: facesDown ? c.y - off - 5 : c.y + off + 13, 'text-anchor': 'middle' }, layer).textContent = txt;
+  }
+}
+
+// Le socle touche-t-il un bord du plateau (centre en p) ? Pas d'aimantation dans ce cas : il reste calé contre
+const touchesEdge = (b, p) => p.x - b.r < 1e-6 || p.y - b.r < 1e-6
+  || BOARD_SIZE - p.x - b.r < 1e-6 || BOARD_SIZE - p.y - b.r < 1e-6;
+
+// Garde le socle entièrement sur le plateau (les bords sont infranchissables)
+function clampToBoard(b, x, y) {
+  return {
+    x: Math.min(BOARD_SIZE - b.r, Math.max(b.r, x)),
+    y: Math.min(BOARD_SIZE - b.r, Math.max(b.r, y)),
+  };
+}
+
+function select(b) {
+  cardFocus = null; // carte de thème / Event / terrain / communale remplacée (ou fermée)
+  if (b) selectDecor(null);
+  if (selected) selected.g.classList.remove('selected');
+  selected = b;
+  if (b) b.g.classList.add('selected');
+  if (isShootMode()) renderMeasure(); // distances de tir du modèle sélectionné
+  renderTracker();                     // mise en évidence dans la liste des modèles
+  renderCardPanel();
+}
