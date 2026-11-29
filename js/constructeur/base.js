@@ -1,4 +1,4 @@
-// Constantes, état de la bande (state), outils (h, $), coûts en riz, ajout / retrait de cartes.
+// Constantes, état de la bande (state), raccourci $, coûts en riz, ajout / retrait de cartes.
 // Fichier du constructeur de bande (constructeur.html), chargé par une balise <script> (voir l'ordre
 // dans constructeur.html) : tous les fichiers js/constructeur/ partagent les mêmes noms.
 'use strict';
@@ -6,30 +6,15 @@
 const DATA = window.CARTES || { factions: [], cartes: {} };
 const CARDS = DATA.cartes;
 const MAX_MODELS = 15;
-const DRAFT_KEY = 'bushido-constructeur-brouillon';
-const TABS = [
-  { id: 'profil', label: 'Profils', genres: ['profil'] },
-  { id: 'upgrade', label: 'Enhancements & Equipment', genres: ['amelioration', 'equipement'] },
-  { id: 'evenement', label: 'Events', genres: ['evenement', 'autre'] },
-  { id: 'terrain', label: 'Terrains', genres: ['terrain'] },
-  { id: 'communale', label: 'Communales', genres: ['communale'] },
-  { id: 'invocation', label: 'Invocations', genres: ['invocation'] },
-];
 const GENRE_LABEL = { amelioration: 'Enhancement', equipement: 'Equipment', evenement: 'Event', autre: 'Autre',
   terrain: 'Terrain', communale: 'Communale', theme: 'Thème', profil: 'Profil', invocation: 'Invocation' };
-const TRAIT_LABELS = { cloudwalk: 'Cloudwalk', intangible: 'Intangible', evasive: 'Evasive', agile: 'Agile',
-  splitAttack: 'Split Attack', aware: 'Aware', flank: 'Flank' };
 
 // ---- État ---------------------------------------------------------------------------
 // items : cartes choisies — { uid, id, slots?: [bool], tailles?: [mm], cible?: 'uid:slot', auDeploiement? }
 // Identifiant de la bande dans la bibliothèque de l'application (stable : un nouvel envoi la met à jour)
 const newAppId = () => 'cb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-const APP_STORE_KEY = 'bushido-bandes'; // bibliothèque de l'application (index.html, même navigateur)
 
 let state = blankState();
-let tab = 'profil';
-let expanded = new Set();
-let showAllTargets = false; // liste « rattacher à » : toutes les figurines, même non valides
 let nextUid = 1;
 
 function blankState() {
@@ -38,18 +23,6 @@ function blankState() {
 }
 
 const $ = id => document.getElementById(id);
-function h(tag, attrs = {}, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k === 'class') e.className = v;
-    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-    else if (k === 'text') e.textContent = v;
-    else e.setAttribute(k, v === true ? '' : v);
-  }
-  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k);
-  return e;
-}
 
 const card = id => CARDS[id];
 const faction = () => DATA.factions.find(f => f.id === state.faction) || { cartes: [], nom: '?' };

@@ -1,10 +1,56 @@
-// Catalogue des cartes : onglets, recherche, filtres, tri, fiche dépliée (js/commun/fiche.js).
+// Catalogue des cartes : onglets, recherche, filtres, tri, libellés (statistiques, coût), fiche dépliée
+// (js/commun/fiche.js).
 // Fichier du constructeur de bande (constructeur.html), chargé par une balise <script> (voir l'ordre
 // dans constructeur.html) : tous les fichiers js/constructeur/ partagent les mêmes noms.
 'use strict';
 
+// Onglets du catalogue, onglet affiché, cartes dont la fiche est dépliée
+const TABS = [
+  { id: 'profil', label: 'Profils', genres: ['profil'] },
+  { id: 'upgrade', label: 'Enhancements & Equipment', genres: ['amelioration', 'equipement'] },
+  { id: 'evenement', label: 'Events', genres: ['evenement', 'autre'] },
+  { id: 'terrain', label: 'Terrains', genres: ['terrain'] },
+  { id: 'communale', label: 'Communales', genres: ['communale'] },
+  { id: 'invocation', label: 'Invocations', genres: ['invocation'] },
+];
+let tab = 'profil';
+let expanded = new Set();
+
 // ---- Fiche complète d'une carte : fiche.js (partagé avec l'application) ----------------
 const { ficheOf } = window.Fiche;
+
+function matches(c, q) {
+  if (!q) return true;
+  const hay = [c.nom, c.texte, (c.types || []).join(' '), ...(c.figurines || []).map(f => f.nom + ' ' + (f.traitsTexte || ''))]
+    .join(' ').toLowerCase();
+  return q.split(/\s+/).every(w => hay.includes(w));
+}
+
+function statsLine(c) {
+  if (c.genre === 'profil') {
+    const f = c.figurines[0];
+    const tailles = [...new Set(c.figurines.flatMap(x => x.tailles))].map(t => t + ' mm').join(' / ');
+    return h('div', { class: 'stats' },
+      `Socle ${tailles} · Mv `, h('b', { text: f.deplacement }), ' · Ki ', h('b', { text: `${f.kiStat}/${f.ki}` }),
+      ' · PV ', h('b', { text: f.vie }), ` · Mêlée ${f.melee || '—'} · Tir ${f.tir || '—'}`);
+  }
+  if (c.genre === 'terrain') {
+    const dims = c.forme === 'rond' ? `socle ${c.diametreMm} mm` : `gabarit ${c.largeur}" × ${c.profondeur}"`;
+    return h('div', { class: 'stats', text: `[${c.passage}, ${c.visibilite}, ${c.taille}]${c.destructible ? ' [Destructible]' : ''} · ${dims} · Max ${c.max || 1}` });
+  }
+  return h('div', { class: 'stats', text: `${GENRE_LABEL[c.genre] || c.genre} · Max ${c.max || 1}` });
+}
+
+function costLabel(c) {
+  if (c.genre === 'profil' && c.figurines.length > 1) {
+    const costs = [...new Set(c.figurines.map(f => f.cout))];
+    const base = Number(c.cout) || 0;
+    const all = groupCost(c, { slots: c.figurines.map(() => true) }); // prix groupé (« 30 for Both »)
+    return (base ? `${base} + ` : '') + (costs.length === 1 ? `${costs[0]} / fig. (×${c.figurines.length})` : costs.join(' / ') + ' / fig.')
+      + (all !== null ? ` · ${all} ${c.figurines.length === 2 ? 'les deux' : 'toutes'}` : '');
+  }
+  return fmtCost(c.cout);
+}
 
 // Liste des types de la faction (filtre « Type »), remplie quand la faction change
 let typeFilterFor = null;

@@ -169,14 +169,6 @@ function deleteBand() {
   if (changed && phase !== 'jeu') bandChanged(); else renderBandSection();
 }
 
-function downloadJson(obj, fname) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url; a.download = fname;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function exportBand() {
   const b = editBand;
   const slug = (b.nom || 'bande').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase();

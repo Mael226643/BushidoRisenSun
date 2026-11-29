@@ -3,6 +3,10 @@
 // dans constructeur.html) : tous les fichiers js/constructeur/ partagent les mêmes noms.
 'use strict';
 
+const TRAIT_LABELS = { cloudwalk: 'Cloudwalk', intangible: 'Intangible', evasive: 'Evasive', agile: 'Agile',
+  splitAttack: 'Split Attack', aware: 'Aware', flank: 'Flank' };
+let showAllTargets = false; // liste « rattacher à » : toutes les figurines, même non valides
+
 function removeBtn(uid) {
   const it = state.items.find(x => x.uid === uid);
   const res = Number(state.reserveLimite) > 0 && it && !it.reserve

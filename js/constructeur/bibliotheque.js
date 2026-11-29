@@ -55,6 +55,7 @@ function renderLibrary() {
 }
 
 // ---- Brouillon (confort, par navigateur) ------------------------------------------------
+const DRAFT_KEY = 'bushido-constructeur-brouillon';
 function saveDraft() {
   try { localStorage.setItem(DRAFT_KEY, JSON.stringify(exportData())); } catch { /* stockage indisponible */ }
 }

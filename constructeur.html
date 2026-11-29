@@ -6,22 +6,7 @@
 <title>Constructeur de bande</title>
 <link rel="stylesheet" href="css/fiche.css?v=3">
 <link rel="stylesheet" href="css/constructeur.css?v=3">
-<script>
-  // Mesure d'audience GoatCounter (sans cookies, sans données personnelles), seulement sur le site
-  // publié (pas en local) — tableau de bord : https://bushido-mael.goatcounter.com
-  if (location.hostname.endsWith('github.io')) {
-    const gc = document.createElement('script');
-    gc.async = true;
-    gc.src = 'https://gc.zgo.at/count.js';
-    gc.dataset.goatcounter = 'https://bushido-mael.goatcounter.com/count';
-    document.head.appendChild(gc);
-  }
-  // Événement compté (lancement d'une partie, partie en ligne, bande envoyée…) ; sans effet en local
-  window.trackEvent = (path, title) => {
-    try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path, title, event: true }); }
-    catch { /* mesure indisponible */ }
-  };
-</script>
+<script src="js/commun/outils.js?v=3"></script>
 </head>
 <body>
 <header>

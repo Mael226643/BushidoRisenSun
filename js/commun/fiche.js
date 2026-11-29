@@ -1,20 +1,8 @@
 // Fiche complète d'une carte Bushido (format du constructeur de bande) : caractéristiques, Ki Boost,
 // traits, armes, Ki Feats, Unique Effects. Partagé par constructeur.html et index.html (carte de la
-// figurine sélectionnée). Styles : classes .fiche, .fsec, .ftitle, .fig, .fline, .fmeta, .ftext, .elem.
+// figurine sélectionnée). Styles : css/fiche.css (classes .fiche, .fsec, .ftitle, .fig, .fline, .fmeta, .ftext, .elem).
+// Utilise h() de js/commun/outils.js (chargé avant).
 (() => {
-  function h(tag, attrs = {}, ...kids) {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (v === undefined || v === null || v === false) continue;
-      if (k === 'class') e.className = v;
-      else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
-      else if (k === 'text') e.textContent = v;
-      else e.setAttribute(k, v === true ? '' : v);
-    }
-    for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k);
-    return e;
-  }
-
   const BOOST_LABELS = { melee: 'Mêlée', tir: 'Tir', mv: 'Mv', ki: 'Ki' };
   function ficheArmes(armes) {
     return armes.map(a => h('div', { class: 'fline' },

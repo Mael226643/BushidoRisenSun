@@ -3,6 +3,8 @@
 // dans constructeur.html) : tous les fichiers js/constructeur/ partagent les mêmes noms.
 'use strict';
 
+const APP_STORE_KEY = 'bushido-bandes'; // bibliothèque de l'application (index.html, même navigateur)
+
 // ---- Export / ouverture -----------------------------------------------------------------
 function exportData() {
   const models = chosenModels();
@@ -37,14 +39,6 @@ function exportData() {
       faction: state.faction, limite: Number(state.limite), theme: state.theme,
       items: state.items.map(({ uid, ...rest }) => ({ uid, ...rest })) },
   };
-}
-
-function downloadJson(obj, name) {
-  const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
-  const a = h('a', { href: URL.createObjectURL(blob), download: name });
-  document.body.append(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
 }
 
 function exportBand() {

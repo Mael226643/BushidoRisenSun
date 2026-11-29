@@ -7,18 +7,6 @@
 if (!DATA.factions.length) {
   document.querySelector('main').textContent = 'cartes.js est introuvable ou vide.';
 } else {
-  $('btnUndo').addEventListener('click', () => travel(-1));
-  $('btnRedo').addEventListener('click', () => travel(1));
-  // Nom / couleur : enregistrés dans l'historique à la fin de la saisie
-  $('bandName').addEventListener('change', () => { record(); updateUndo(); renderLibrary(); });
-  $('bandColor').addEventListener('change', () => { record(); updateUndo(); });
-  document.addEventListener('keydown', e => {
-    if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-    const k = e.key.toLowerCase();
-    if (k === 'z' && !e.shiftKey) { e.preventDefault(); travel(-1); }
-    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); travel(1); }
-  });
-
   loadDraft();
   record();
   renderAll();
