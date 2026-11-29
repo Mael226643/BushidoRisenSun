@@ -600,7 +600,7 @@
       <li><b>Traits</b> (au survol et dans la liste des modèles) : <b>Cloudwalk</b> / <b>Intangible</b> passent par-dessus figurines, décors et zones de contrôle (en ligne droite) sans pouvoir finir sur un socle ni un décor Impassable ; <b>Evasive</b> ignore les zones de contrôle ennemies ; <b>Agile</b> / <b>Intangible</b> peuvent quitter le contact et tirer au contact ; <b>Split Attack</b> : en mêlée / charge les zones de contrôle ne bloquent déjà pas</li>
       <li>Seules les zones de contrôle <b>ennemies</b> bloquent</li>
       <li>Quitter le contact d'un ennemi affiche « Sortie de mêlée : Disengage requis » (rappel, non bloquant), sauf Agile / Intangible</li>
-      <li><b>Tir</b> : se déplace comme une marche ; le modèle sélectionné affiche vers chaque ennemi la distance la plus courte avec ligne de vue (bord à bord), « couvert » si la cible en bénéficie, ou « pas de LdV » ; « Tir impossible » s'il est au contact ou dans la zone de contrôle d'un ennemi. Trait <b>Aware</b> : vue à 360°</li>
+      <li><b>Tir</b> : se déplace comme une marche ; le modèle sélectionné affiche vers chaque ennemi la distance de tir à vol d'oiseau (bord à bord, sans tenir compte des obstacles) sur un seul trait : bleu s'il y a une ligne de vue (« couvert » si la cible en bénéficie : à 1" ou moins d'un décor Obscuring, d'un Blocking qui la cache en partie, ou d'une haie / muret bas que la ligne traverse ; les figurines ne donnent pas de couvert), gris « pas de LdV » sinon ; « Tir impossible » s'il est au contact ou dans la zone de contrôle d'un ennemi. Trait <b>Aware</b> : vue à 360°</li>
       <li><b>Course / Charge</b> : ligne droite uniquement, depuis la position de départ vers le pointeur ; la figurine s'arrête au contact du premier obstacle sur la ligne (figurine, décor Impassable, zone de contrôle ennemie en course), sans glisser ni contourner ; Difficult compte double et Ideal donne +2" sur la ligne ; pas d'étape intermédiaire. Cloudwalk / Intangible : la ligne passe par-dessus, sans finir sur un socle ni un Impassable</li>
       <li><b>Move</b> : choisir la distance (1" à 10") ; n'importe quel chemin, seuls les socles et les décors Impassable bloquent (pas de zone de contrôle, pas de terrain Difficult / Ideal) ; l'orientation se change ensuite au clic droit</li>
       <li><b>Traversée</b> (à côté du type de mouvement) : <b>Cloudwalk</b> ou <b>Intangible</b> fait traverser ce mouvement comme une figurine qui a le trait (utile quand un effet ou un Ki Feat le donne) ; se combine avec Marche, Course, Charge, Move… ; Intangible retire aussi le rappel de sortie de mêlée. Les figurines qui ont le trait traversent toujours, même en « Normale »</li>
@@ -4308,14 +4308,18 @@
   }
 
   // ---- Tir : ligne de vue (LdV), distance et couvert ----------------------------
-  // Mode « Tir » : comme une marche, et le modèle sélectionné affiche vers chaque ennemi la
-  // distance bord à bord la plus courte pour laquelle il y a une ligne de vue.
-  //  - La cible doit être dans l'arc avant du tireur (demi-plan devant son centre), 360° si Aware.
-  //  - Bloquent : les autres modèles et les décors Blocking, sauf s'ils sont plus petits que la cible
-  //    ou que le tireur ; un tireur sur un décor Enhancing ignore aussi ce qui est plus petit que ce décor.
-  //  - Couvert : cible à 1" ou moins d'un décor Obscuring traversé par une ligne de vue vers son socle,
-  //    ou d'un décor Blocking qui en cache une partie (une autre ligne restant dégagée).
-  // Calcul par échantillonnage du bord des deux socles (légère surestimation sur un tir rasant).
+  // Mode « Tir » : comme une marche, et le modèle sélectionné affiche vers chaque ennemi :
+  //  - la DISTANCE de tir : à vol d'oiseau, bord à bord, sur l'axe des centres (exacte), sans tenir
+  //    compte des obstacles (figurines, décors, Impassable) ;
+  //  - la LIGNE DE VUE (oui / non) et le couvert, calculés séparément :
+  //    - La cible doit être dans l'arc avant du tireur (demi-plan devant son centre), 360° si Aware.
+  //    - Bloquent : les autres modèles et les décors Blocking, sauf s'ils sont plus petits que la cible
+  //      ou que le tireur ; un tireur sur un décor Enhancing ignore aussi ce qui est plus petit que ce décor.
+  //    - Couvert (décors seulement, jamais les figurines) : cible à 1" ou moins d'un décor Obscuring
+  //      traversé par une ligne de vue vers son socle, d'un décor Blocking qui en cache une partie (une
+  //      autre ligne restant dégagée), ou d'un décor Blocking trop petit pour bloquer la vue (haie basse,
+  //      muret Tiny, ou ignoré grâce à Enhancing) traversé par une ligne de vue.
+  // Ligne de vue et couvert par échantillonnage du bord des deux socles.
   const SIZE_RANK = { Zero: 0, Tiny: 1, Small: 2, Medium: 3, Large: 4, Huge: 5 };
   const LOS_SAMPLES = 48;
   const COVER_RANGE = 1;
@@ -4363,6 +4367,14 @@
     return out;
   }
 
+  // Décors Blocking ignorés pour la ligne de vue (trop petits) : ils donnent quand même un couvert
+  function lowBlockingDecors(s, t) {
+    const lim = Math.max(baseSize(s), baseSize(t));
+    const high = enhancingUnder(s);
+    return tableDecors().filter(d => d.visibilite === 'Blocking'
+      && (decorSize(d) < lim || (high && decorSize(d) < decorSize(high))));
+  }
+
   const blockedBy = (p, q, k) => k.kind === 'base'
     ? segPointDist(p, q, k.b) < k.b.r - 1e-3
     : segHits(p, q, k.P);
@@ -4372,8 +4384,15 @@
     const from = rimPoints(s, LOS_SAMPLES);
     const obscuring = tableDecors().filter(d => d.visibilite === 'Obscuring').map(d => ({ d, P: decorPoly(d) }));
     return onTable().filter(t => t.list !== s.list).map(t => {
+      // Distance de tir : à vol d'oiseau, bord à bord (segment le plus court entre les deux socles)
+      const cd = Math.hypot(t.x - s.x, t.y - s.y) || 1e-9;
+      const ux = (t.x - s.x) / cd, uy = (t.y - s.y) / cd;
+      const direct = { a: { x: s.x + ux * s.r, y: s.y + uy * s.r }, b: { x: t.x - ux * t.r, y: t.y - uy * t.r },
+        dist: Math.max(0, cd - s.r - t.r) };
       const to = rimPoints(t, LOS_SAMPLES).filter(p => inFacing(s, p));
       const blockers = losBlockers(s, t);
+      // Décors Blocking trop petits pour bloquer la vue : donnent quand même un couvert
+      const lowCover = lowBlockingDecors(s, t).map(d => ({ d, P: decorPoly(d) }));
       const near = P => pointPolyDistance(t, P) - t.r <= COVER_RANGE + 1e-6;
       const pairs = [];
       for (const p of from) for (const q of to) pairs.push({ p, q, d: Math.hypot(q.x - p.x, q.y - p.y) });
@@ -4383,7 +4402,7 @@
       for (const pr of pairs) {
         if (!blockers.some(k => blockedBy(pr.p, pr.q, k))) { best = pr; break; }
       }
-      if (!best) return { target: t, visible: false };
+      if (!best) return { target: t, visible: false, ...direct, cover: false };
       // Couvert : lignes vers le socle de la cible (sous-échantillon des paires)
       let cover = false;
       const step = Math.max(1, Math.floor(pairs.length / 600));
@@ -4394,11 +4413,11 @@
           // Ligne coupée par un décor Blocking proche de la cible (alors qu'une autre ligne est dégagée)
           cover = hit.every(k => k.kind === 'decor') && hit.some(k => near(k.P));
         } else {
-          // Ligne dégagée qui traverse un décor Obscuring proche de la cible
-          cover = obscuring.some(o => segHits(p, q, o.P) && near(o.P));
+          // Ligne dégagée qui traverse un décor Obscuring (ou un Blocking bas) proche de la cible
+          cover = obscuring.some(o => segHits(p, q, o.P) && near(o.P)) || lowCover.some(o => segHits(p, q, o.P) && near(o.P));
         }
       }
-      return { target: t, visible: true, a: best.p, b: best.q, dist: best.d, cover };
+      return { target: t, visible: true, ...direct, cover };
     });
   }
 
@@ -4422,22 +4441,17 @@
       el('circle', { cx: s.x, cy: s.y, r: s.r + 0.12, fill: 'none', stroke: '#4fd1ff', 'stroke-width': 2,
         'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke' }, trailLayer);
     }
+    // Un seul trait par cible : la distance de tir (vol d'oiseau) ; sa couleur dit s'il y a une
+    // ligne de vue (bleu) ou non (gris)
     for (const r of computeShots(s)) {
-      const t = r.target;
-      if (!r.visible) {
-        const c = toScreen(t);
-        const lbl = el('text', { class: 'measure-text', x: c.x, y: c.y + t.r * view.scale + 16,
-          'text-anchor': 'middle', fill: '#a0a3a8' }, overlay);
-        lbl.textContent = 'pas de LdV';
-        continue;
-      }
-      el('line', { x1: r.a.x, y1: r.a.y, x2: r.b.x, y2: r.b.y, stroke: '#4fd1ff', 'stroke-width': 2,
-        'stroke-dasharray': '6 4', 'vector-effect': 'non-scaling-stroke' }, trailLayer);
+      const color = r.visible ? '#4fd1ff' : '#a0a3a8';
+      el('line', { x1: r.a.x, y1: r.a.y, x2: r.b.x, y2: r.b.y, stroke: color, 'stroke-width': r.visible ? 2 : 1.5,
+        'stroke-opacity': r.visible ? 1 : 0.6, 'stroke-dasharray': r.visible ? '6 4' : '3 4',
+        'vector-effect': 'non-scaling-stroke' }, trailLayer);
       // Étiquette vers la cible (les lignes y sont plus écartées qu'au départ du tireur)
       const m = toScreen({ x: r.a.x + (r.b.x - r.a.x) * 0.78, y: r.a.y + (r.b.y - r.a.y) * 0.78 });
-      const lbl = el('text', { class: 'measure-text', x: m.x, y: m.y - 8, 'text-anchor': 'middle',
-        fill: '#4fd1ff' }, overlay);
-      lbl.textContent = `${r.dist.toFixed(2)}"` + (r.cover ? ' · couvert' : '');
+      const lbl = el('text', { class: 'measure-text', x: m.x, y: m.y - 8, 'text-anchor': 'middle', fill: color }, overlay);
+      lbl.textContent = `${r.dist.toFixed(2)}"` + (r.cover ? ' · couvert' : '') + (r.visible ? '' : ' · pas de LdV');
     }
     const why = shootForbidden(s);
     if (why) {
