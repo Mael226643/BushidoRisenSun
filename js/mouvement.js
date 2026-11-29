@@ -135,6 +135,14 @@ const isPlacement = () => moveTypeSelect.value === 'placement';
 const placeDistance = () => Number(placeDistSelect.value);
 const placementGap = (b, start, p) => Math.max(0, Math.hypot(p.x - start.x, p.y - start.y) - 2 * b.r);
 
+// Options de la barre d'outils propres au type choisi : distance de Placement, distance de Move,
+// Traversée (sans objet en Placement)
+function refreshMoveOptions() {
+  document.getElementById('placeGroup').hidden = !isPlacement();
+  document.getElementById('moveDistGroup').hidden = !isMoveAction();
+  document.getElementById('crossGroup').hidden = isPlacement();
+}
+
 function placementMove(b, target, snap) {
   const S = drag.start;
   const maxC = placeDistance() + 2 * b.r;

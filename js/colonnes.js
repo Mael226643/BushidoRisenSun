@@ -13,7 +13,6 @@ const boardActOk = k => !netLocked() && colEditable(k);
 // des SP par l'adversaire, pour ne pas réappliquer une colonne périmée
 const newGen = () => Math.random().toString(36).slice(2, 8);
 let gameGen = newGen();
-const listOfPlayer = k => (k === 'j2' ? 'liste2' : 'liste1');
 // Compteurs de la colonne k (copie)
 function colState(k) {
   return JSON.parse(JSON.stringify({
@@ -105,7 +104,7 @@ function bandCardsList(key) {
     });
   }
   if (band.invocations.length) {
-    const listKey = key === 'j1' ? 'liste1' : 'liste2';
+    const listKey = listOfPlayer(key);
     box.append(elh('h3', { textContent: 'Invocations' }));
     band.invocations.forEach((inv, i) => {
       const n = bases.filter(b => b.list === listKey && b.invoque && b.invIdx === i).length;
@@ -243,7 +242,7 @@ function renderScenarioDetails(def) {
 
 // Liste des modèles d'un joueur : nom (clic = sélection), PV et Ki avec − / +
 function modelList(key) {
-  const listKey = key === 'j1' ? 'liste1' : 'liste2';
+  const listKey = listOfPlayer(key);
   const mine = bases.filter(b => b.list === listKey);
   const recruited = mine.filter(b => !b.invoque).length;
   const box = elh('div', { className: 'models' }, [
@@ -263,6 +262,8 @@ function modelList(key) {
       onclick: e => { e.currentTarget.blur(); select(b); } });
     // Tag : Elsewhere / arrivée en cours / hors de combat ; bouton d'action Flank à droite
     let tag = '', action = '';
+    const flankBtn = () => elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank',
+      title: 'Partir en Flank (Elsewhere)', onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) openFlankModal(b); } });
     if (b.elsewhere) {
       tag = elh('span', { className: 'flTag', textContent: 'Elsewhere · Flank' });
     } else if (b.arriving) {
@@ -271,16 +272,14 @@ function modelList(key) {
         onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) finishFlankArrival(b); } });
     } else if (b.reserve) {
       tag = elh('span', { className: 'flTag', textContent: 'en réserve' });
-      action = elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
-        onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) openFlankModal(b); } });
+      action = flankBtn();
     } else if (b.invoque) {
       tag = elh('span', { className: b.vie === 0 ? 'koTag' : 'flTag', textContent: b.vie === 0 ? 'invoqué · hors de combat' : 'invoqué' });
       action = elh('button', { className: 'flBtn board-act', textContent: '✕ Retirer', title: 'Retirer la figurine invoquée de la table',
         onclick: e => { e.currentTarget.blur(); if (!boardActOk(key)) return; if (pending) { flashConfirm(); return; } removeBase(b); renderTracker(); renderMeasure(); } });
     } else {
       if (b.vie === 0) tag = elh('span', { className: 'koTag', textContent: 'hors de combat' });
-      action = elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
-        onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) openFlankModal(b); } });
+      action = flankBtn();
     }
     // Elsewhere : tour et bord d'arrivée affichés (on fait confiance aux joueurs) ; « Déployer »
     let flInfo = '';

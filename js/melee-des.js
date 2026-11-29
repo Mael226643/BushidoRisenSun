@@ -15,7 +15,6 @@ const figKey = b => (b ? String(bases.indexOf(b)) : '');
 const figOf = k => { const b = k === '' || k == null ? null : bases[Number(k)]; return b && !b.elsewhere && !b.reserve ? b : null; };
 const poolOf = b => { const v = parseInt(b && b.stats ? b.stats.melee : '', 10); return Number.isNaN(v) ? null : v; };
 const meleeSplit = b => { const n = poolOf(b); return n === null ? { att: 3, def: 2 } : { att: Math.ceil(n / 2), def: Math.floor(n / 2) }; };
-const canEditMelee = k => !net.active || net.seat === k;
 const meleeSide = b => ({ fig: figKey(b), ...meleeSplit(b), ready: false });
 function netMsg(obj) {
   if (!net.active || !net.connected || !net.conn) return;
@@ -55,7 +54,7 @@ function meleeAgain() {
 
 // Modification du choix d'un joueur (son poste)
 function setMeleeChoice(k, patch) {
-  if (!melee || !canEditMelee(k) || melee.revealed) return;
+  if (!melee || !colEditable(k) || melee.revealed) return;
   Object.assign(melee[k], patch);
   netMsg({ type: 'melee', op: 'choice', seat: k, side: melee[k] });
   checkMeleeReveal();
@@ -96,7 +95,7 @@ function renderMelee() {
     box.hidden = !melee || phase !== 'jeu';
     if (box.hidden) { box.replaceChildren(); continue; }
     box.style.setProperty('--pc', alignColor(k));
-    const m = melee[k], fig = figOf(m.fig), edit = canEditMelee(k);
+    const m = melee[k], fig = figOf(m.fig), edit = colEditable(k);
     const kids = [elh('h3', { textContent: `⚔ Mêlée — ${playerName(k)}` })];
     const figName = fig ? (fig.name || BASE_SIZES[fig.sizeMm]) : '—';
     if (melee.revealed) {
@@ -111,7 +110,7 @@ function renderMelee() {
       kids.push(elh('div', { className: 'mlrow mlwait', textContent: 'en train de choisir…' }));
     } else {
       // Figurine engagée (sur la table) : son Melee sert de repère
-      const listKey = k === 'j1' ? 'liste1' : 'liste2';
+      const listKey = listOfPlayer(k);
       const sel = elh('select', { title: 'Figurine engagée dans la mêlée' }, [elh('option', { value: '', textContent: '— figurine —' }),
         ...onTable().filter(b => b.list === listKey).map(b => elh('option', { value: figKey(b), textContent: b.name || BASE_SIZES[b.sizeMm] }))]);
       sel.value = fig ? m.fig : '';

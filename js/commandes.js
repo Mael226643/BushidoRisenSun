@@ -65,9 +65,7 @@ document.getElementById('confirmCancel').addEventListener('click', cancelMove);
 stepButton.addEventListener('click', addStep);
 faceButton.addEventListener('click', faceToFace);
 moveTypeSelect.addEventListener('change', () => {
-  document.getElementById('placeGroup').hidden = !isPlacement();
-  document.getElementById('moveDistGroup').hidden = !isMoveAction();
-  document.getElementById('crossGroup').hidden = isPlacement();
+  refreshMoveOptions();
   // Course / Charge : ligne droite depuis l'origine, les étapes intermédiaires sont abandonnées
   if (pending && isStraight() && pending.waypoints.length) pending.waypoints.length = 0;
   renderMeasure();

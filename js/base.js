@@ -61,6 +61,11 @@ const stepButton = document.getElementById('confirmStep');
 const faceButton = document.getElementById('confirmFace');
 const okButton = document.getElementById('confirmOk');  let lastMove = null;    // dernier déplacement mesuré (reste affiché)
 
+// Joueurs : 'j1' (bord bas, socles de la liste 'liste1') et 'j2' (bord haut, 'liste2')
+const listOfPlayer = k => (k === 'j2' ? 'liste2' : 'liste1');
+const playerOfList = l => (l === 'liste2' ? 'j2' : 'j1');
+const otherPlayer = p => (p === 'j1' ? 'j2' : 'j1');
+
 const el = (tag, attrs = {}, parent) => {
   const n = document.createElementNS(SVG_NS, tag);
   for (const k in attrs) n.setAttribute(k, attrs[k]);

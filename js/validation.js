@@ -41,6 +41,11 @@ function updateStepButton() {
   updateFaceButton();
 }
 
+// Rétablit l'orientation d'origine de l'adversaire tourné par « face à face »
+function restoreFaced() {
+  if (pending.faced) { pending.faced.other.angle = pending.faced.angle; placeBase(pending.faced.other); }
+}
+
 function cancelMove() {
   if (!pending) return;
   const b = pending.base;
@@ -49,7 +54,7 @@ function cancelMove() {
   b.angle = pending.startAngle;
   placeBase(b);
   // Annule aussi la rotation « face à face » de l'adversaire
-  if (pending.faced) { pending.faced.other.angle = pending.faced.angle; placeBase(pending.faced.other); }
+  restoreFaced();
   closePending();
 }
 
@@ -83,7 +88,7 @@ function faceToFace() {
   if (!o) return;
   // Mémorise l'orientation d'origine de l'adversaire (une seule fois) pour « Revenir »
   if (!pending.faced || pending.faced.other !== o) {
-    if (pending.faced) { pending.faced.other.angle = pending.faced.angle; placeBase(pending.faced.other); }
+    restoreFaced();
     pending.faced = { other: o, angle: o.angle };
   }
   b.angle = angleToward(b, o);

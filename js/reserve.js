@@ -11,7 +11,6 @@
 const RES_GAP = 1, RES_W = 6; // pouces : écart au plateau, largeur d'une réserve
 const reserveLayer = document.getElementById('reserveLayer');
 const deployGhostLayer = document.getElementById('deployGhostLayer');
-const playerOfList = l => (l === 'liste2' ? 'j2' : 'j1');
 const reserveRect = p => (p === 'j1' ? [-RES_GAP - RES_W, 0, -RES_GAP, BOARD_SIZE]
   : [BOARD_SIZE + RES_GAP, 0, BOARD_SIZE + RES_GAP + RES_W, BOARD_SIZE]);
 const reserveShown = () => phase !== 'jeu' || bases.some(b => b.reserve) || decors.some(d => d.reserve);

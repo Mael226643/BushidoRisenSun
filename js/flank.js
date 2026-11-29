@@ -52,7 +52,7 @@ function setElsewhere(b, on) {
 // Positions possibles du centre le long du bord e : socle au contact du bord, dans le segment,
 // hors de la zone de déploiement adverse et sans chevaucher un socle ou un décor Impassable
 function edgeSlots(b, e) {
-  const enemy = b.list === 'liste1' ? 'j2' : 'j1';
+  const enemy = otherPlayer(playerOfList(b.list));
   const enemyPolys = deployRects(enemy).map(rectPoly);
   const blocking = blockingShapesFor(b);
   const out = [];

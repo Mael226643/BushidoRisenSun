@@ -198,10 +198,8 @@ function loadGame(data, { remote = false } = {}) {
   if (MOVE_TYPES[data.moveType] !== undefined) moveTypeSelect.value = data.moveType;
   if (data.placeDist) placeDistSelect.value = String(data.placeDist);
   moveDistSelect.value = String(data.moveDist || 3); // absent avant la version 6
-  document.getElementById('moveDistGroup').hidden = !isMoveAction();
-  document.getElementById('placeGroup').hidden = !isPlacement();
   crossSelect.value = CROSS_MODES.includes(data.traversee) ? data.traversee : 'normale'; // absent avant v23
-  document.getElementById('crossGroup').hidden = isPlacement();
+  refreshMoveOptions();
   if (remote) lastMove = moveFromSync(data.mouvement); // mouvement en cours de l'adversaire
   remoteShooter = remote && Number.isInteger(data.tireur) ? bases[data.tireur] || null : null; // tireur de l'adversaire
   // Étape de mise en place (absente avant la version 5 : partie déjà en cours)

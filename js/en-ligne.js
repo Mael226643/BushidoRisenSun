@@ -36,13 +36,18 @@ function refreshNetUi() {
 
 const netError = msg => { netEl('netError').textContent = msg || ''; };
 
+// Envoie l'état complet de la partie à l'adversaire
+function netSendState(data) {
+  try { net.conn.send({ type: 'state', data }); } catch (e) { netError('Envoi impossible : ' + e.message); }
+}
+
 function netSend(force = false) {
   if (!net.connected || !net.conn || netLocked()) return;
   const data = serializeGame({ withDate: false });
   const txt = JSON.stringify(data);
   if (!force && txt === net.lastSent) return;
   net.lastSent = txt;
-  try { net.conn.send({ type: 'state', data }); } catch (e) { netError('Envoi impossible : ' + e.message); }
+  netSendState(data);
 }
 
 function netReceive(msg) {
@@ -148,10 +153,10 @@ function netQuit(silent = false) {
 function netPassHand() {
   if (!net.connected || netLocked()) return;
   if (pending) { flashConfirm(); return; }
-  net.hand = net.seat === 'j1' ? 'j2' : 'j1';
+  net.hand = otherPlayer(net.seat);
   const data = serializeGame({ withDate: false });
   net.lastSent = JSON.stringify(data);
-  try { net.conn.send({ type: 'state', data }); } catch (e) { netError('Envoi impossible : ' + e.message); }
+  netSendState(data);
   select(null);
   refreshNetUi();
 }

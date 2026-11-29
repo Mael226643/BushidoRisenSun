@@ -46,14 +46,14 @@ function nextTurn() {
   // Flank : révélation des figurines qui arrivent ce tour-ci (à déployer depuis la liste des modèles)
   for (const b of bases) {
     if (b.elsewhere && b.flankTurn === scen.tour) {
-      scen.notes.push(`Flank : ${b.name || BASE_SIZES[b.sizeMm]} (${playerName(b.list === 'liste1' ? 'j1' : 'j2')}) `
+      scen.notes.push(`Flank : ${b.name || BASE_SIZES[b.sizeMm]} (${playerName(playerOfList(b.list))}) `
         + `arrive par le ${edgeLabel(b.flankEdge)} — bouton « Déployer » dans la liste des modèles.`);
     }
   }
   // Decreasing : si un seul joueur a marqué un VP au tour qui s'achève, l'autre peut retirer un objectif
   if (def.decreasing && scenarioObjectives().length) {
     if (scorers.length === 1) {
-      const chooser = scorers[0] === 'j1' ? 'j2' : 'j1';
+      const chooser = otherPlayer(scorers[0]);
       scen.notes.push(`Decreasing (fin du tour ${endedTurn}) : ${playerName(scorers[0])} a marqué un VP, `
         + `${playerName(chooser)} peut retirer un objectif.`);
       renderTracker();
@@ -74,7 +74,7 @@ function nextTurn() {
 function openDecreasing(chooser, endedTurn) {
   document.getElementById('decTitle').textContent = `Decreasing — fin du tour ${endedTurn}`;
   document.getElementById('decText').textContent =
-    `${playerName(chooser === 'j1' ? 'j2' : 'j1')} a marqué un VP : ${playerName(chooser)} peut retirer un objectif.`;
+    `${playerName(otherPlayer(chooser))} a marqué un VP : ${playerName(chooser)} peut retirer un objectif.`;
   const pick = d => {
     if (d) {
       removeDecor(d);

@@ -13,7 +13,6 @@ const DEPLOY_DEPTH = 60 / MM_PER_INCH;
 // Bords de table échangés (choix du bord avant le déploiement) : le Joueur 1 prend le bord haut /
 // coin haut-droit et le Joueur 2 le bord bas. sideOf(p) = côté géométrique ('j1' = bas) du joueur p.
 let edgesSwapped = false;
-const otherPlayer = p => (p === 'j1' ? 'j2' : 'j1');
 const sideOf = p => (edgesSwapped ? otherPlayer(p) : p);
 // Alignement d'un objectif / d'une zone écrit pour « ton bord » = bas → joueur concerné
 const alignForSide = a => (a === 'j1' || a === 'j2' ? sideOf(a) : a);

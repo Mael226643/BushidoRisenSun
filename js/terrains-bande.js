@@ -75,7 +75,7 @@ function summonBase(key, idx) {
   const w = toWorld({ x: r.width / 2, y: r.height / 2 });
   const c = clampDecor(w.x, w.y);
   const b = createBase(inv.taille, c.x, c.y, {
-    color: alignColor(key), angle: sideOf(key) === 'j2' ? 180 : 0, name: inv.nom, list: key === 'j1' ? 'liste1' : 'liste2',
+    color: alignColor(key), angle: sideOf(key) === 'j2' ? 180 : 0, name: inv.nom, list: listOfPlayer(key),
     move: inv.deplacement, ...traitFlags(inv.traits), vieMax: inv.vie, kiMax: inv.ki, invoque: true, invIdx: idx, stats: inv.stats,
     kami: inv.kami === true, ...(inv.kami ? { ki: inv.ki } : {}),
   });
