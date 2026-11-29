@@ -1,4 +1,4 @@
-// Plus court chemin autour des obstacles ; effets des décors sur le mouvement (Difficult, Ideal) ; compteurs PV / Ki / activations.
+// Plus court chemin autour des obstacles ; effets des décors sur le mouvement (Difficult ×2, Ideal +2").
 // Fichier de l'application index.html, chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
@@ -156,62 +156,3 @@ function lenInside(p, q, shapes) {
 // Bonus Ideal du mouvement en cours si l'un des trajets passe sur un décor Ideal
 const idealBonus = (b, crossed) =>
   crossed && terrainEffects(b) && IDEAL_TYPES.includes(moveTypeSelect.value) ? IDEAL_BONUS : 0;
-
-// Point situé à la distance s le long d'une ligne brisée
-function pointAlong(points, s) {
-  for (let i = 0; i < points.length - 1; i++) {
-    const p = points[i], q = points[i + 1];
-    const d = Math.hypot(q.x - p.x, q.y - p.y);
-    if (s <= d || i === points.length - 2) {
-      const k = d > 0 ? Math.min(1, s / d) : 0;
-      return { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k };
-    }
-    s -= d;
-  }
-  return points[0];
-}
-
-function removeBase(b) {
-  const i = bases.indexOf(b);
-  if (i < 0) return;
-  bases.splice(i, 1);
-  b.g.remove();
-  b.zone.remove();
-  scheduleNames();
-  if (selected === b) selected = null;
-  if (pending && pending.base === b) closePending();
-  if (hovered === b) hideTooltip();
-  if (lastMove && lastMove.base === b) { lastMove = null; renderMeasure(); }
-  renderTracker(); // liste des modèles du joueur
-}
-
-// Pastilles d'activation à l'arrière du socle (repère du socle : l'avant est vers -y) :
-// pleine = activation disponible, vide = utilisée
-function drawActivations(b) {
-  b.actG.replaceChildren();
-  const pr = Math.max(0.07, b.r * 0.16), y = b.r * 0.55;
-  for (let i = 0; i < MAX_ACTIVATIONS; i++) {
-    const x = (i - (MAX_ACTIVATIONS - 1) / 2) * pr * 2.6;
-    el('circle', { cx: x, cy: y, r: pr, fill: i < b.act ? '#fff' : 'none', stroke: '#000',
-      'stroke-width': 0.03 }, b.actG);
-  }
-}
-
-// Remet toutes les figurines d'une liste à 2 activations (bouton manuel, jamais automatique)
-function resetActivations(listKey) {
-  if (!colEditable(playerOfList(listKey))) return;
-  for (const b of bases) if (b.list === listKey) { b.act = MAX_ACTIVATIONS; drawActivations(b); }
-  renderTracker();
-}
-
-// Ajoute / retire des compteurs de PV, de Ki ou d'activation, sans dépasser le maximum ni descendre sous 0
-function adjustStat(b, stat, delta) {
-  if (!colEditable(playerOfList(b.list))) return; // en ligne : seulement ses propres figurines
-  const max = stat === 'vie' ? b.vieMax : stat === 'ki' ? b.kiMax : MAX_ACTIVATIONS;
-  b[stat] = Math.max(0, Math.min(max, b[stat] + delta));
-  if (b.kami && stat === 'ki') b.vie = b.ki; // Kami : le Ki sert de PV
-  b.g.classList.toggle('ko', b.vie === 0);
-  scheduleNames(); // nom grisé à 0 PV
-  drawActivations(b);
-  renderTracker();
-}

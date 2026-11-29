@@ -292,7 +292,3 @@ document.addEventListener('pointerdown', e => {
   if (stateEditorEl.contains(t) || statePaletteEl.contains(t) || (t.closest && (t.closest('.state-tok') || t.closest('.mstates')))) return;
   closeStateEditor();
 }, true);
-
-// Pixels réservés de chaque côté du plateau pour la carte (largeur minimale 240 + marges)
-const CARD_ROOM = 262;
-const cardRoom = () => (cardShown && (bases.some(b => cardOfBase(b)) || anyBandCards()) ? CARD_ROOM : 0);

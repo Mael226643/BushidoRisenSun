@@ -140,3 +140,5 @@ function confirmFlankModal() {
   setElsewhere(b, true);
   flankTarget = null;
 }
+
+document.getElementById('flankConfirm').addEventListener('click', e => { e.currentTarget.blur(); confirmFlankModal(); });

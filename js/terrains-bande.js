@@ -1,4 +1,4 @@
-// Terrains de bande et invocations (bandes du constructeur) ; emplacements du déploiement automatique.
+// Terrains de bande et invocations (bandes du constructeur).
 // Fichier de l'application index.html, chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
@@ -100,81 +100,6 @@ function placeBandTerrain(key, idx) {
     layoutReserve();
   } else d = createBandTerrain(t, key, idx, c.x, c.y, 0);
   selectDecor(d);
-  renderTracker();
-  renderMeasure();
-}
-
-const diamOf = s => s.taille / MM_PER_INCH;
-
-// Baseline : rangées centrées contre le bord bas, chaque socle touchant le bord (ou la rangée précédente)
-function slotsBaseline(items) {
-  const usable = BOARD_SIZE - 2 * DEPLOY_MARGIN, rows = [], out = [];
-  let row = [], width = 0;
-  for (const s of items) {
-    const d = diamOf(s);
-    if (row.length && width + DEPLOY_GAP + d > usable) { rows.push(row); row = []; width = 0; }
-    width += (row.length ? DEPLOY_GAP : 0) + d;
-    row.push(s);
-  }
-  if (row.length) rows.push(row);
-  let depth = DEPLOY_MARGIN;
-  for (const r of rows) {
-    const ds = r.map(diamOf);
-    const rowW = ds.reduce((a, d) => a + d, 0) + DEPLOY_GAP * (r.length - 1);
-    let x = (BOARD_SIZE - rowW) / 2;
-    ds.forEach(d => { out.push({ x: x + d / 2, y: BOARD_SIZE - depth - d / 2, angle: 0 }); x += d + DEPLOY_GAP; });
-    depth += Math.max(...ds) + DEPLOY_GAP;
-  }
-  return out;
-}
-
-// Corner Square : rangées dans le carré 6" × 6" du coin bas-gauche, avant vers le centre
-function slotsCornerSquare(items) {
-  const out = [], W = CORNER_SQUARE;
-  let x = 0, base = 0, rowH = 0;
-  for (const s of items) {
-    const d = diamOf(s);
-    if (x > 0 && x + d > W) { x = 0; base += rowH + DEPLOY_GAP / 2; rowH = 0; }
-    out.push({ x: x + d / 2, y: BOARD_SIZE - base - d / 2, angle: 45 });
-    x += d + DEPLOY_GAP / 2;
-    rowH = Math.max(rowH, d);
-  }
-  return out;
-}
-
-// Corner Edge : socles au contact du bord, à 8" max du coin bas-gauche — d'abord le long du bord
-// bas, puis le long du bord gauche ; au-delà, nouvelle rangée le long du bord bas
-function slotsCornerEdge(items) {
-  const out = [], L = CORNER_EDGE;
-  let xb = 0, yl = null, extra = 0;
-  for (const s of items) {
-    const d = diamOf(s);
-    if (xb + d <= L) { out.push({ x: xb + d / 2, y: BOARD_SIZE - d / 2, angle: 45 }); xb += d + DEPLOY_GAP / 2; continue; }
-    if (yl === null) yl = out.length ? diamOf(items[0]) + DEPLOY_GAP / 2 : 0; // au-dessus du socle du coin
-    if (yl + d <= L) { out.push({ x: d / 2, y: BOARD_SIZE - yl - d / 2, angle: 45 }); yl += d + DEPLOY_GAP / 2; continue; }
-    // Plus de place contre les bords : rangée suivante (hors zone, à replacer à la main)
-    out.push({ x: L / 2 + extra, y: BOARD_SIZE - 3 - d / 2, angle: 45 });
-    extra += d + DEPLOY_GAP / 2;
-  }
-  return out;
-}
-
-// Pose les bandes choisies par les deux joueurs (Joueur 1 = liste1 en bas, Joueur 2 = liste2 en haut)
-function loadLists() {
-  deployList(bandOf('j1'), 'liste1', 'j1');
-  deployList(bandOf('j2'), 'liste2', 'j2');
-  layoutReserve();
-}
-
-// Remplace tous les socles par ceux des bandes choisies (mise en place uniquement)
-function redeployAll() {
-  if (pending) cancelMove();
-  select(null);
-  for (const b of bases.slice()) removeBase(b);
-  removeBandTerrains();
-  loadLists();
-  renderDeployment();
-  refreshAlignments();
   renderTracker();
   renderMeasure();
 }

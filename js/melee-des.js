@@ -1,4 +1,4 @@
-// Mêlée (choix secret des dés d'attaque / défense) et simulateur de dés.
+// Mêlée (choix secret des dés d'attaque / défense) et fenêtre de lancer de dés.
 // Fichier de l'application index.html, chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
@@ -200,4 +200,10 @@ function renderDice() {
   reroll.textContent = `↻ Relancer la sélection${nSel ? ` (${nSel})` : ''}`;
 }
 
-document.getElementById('flankConfirm').addEventListener('click', e => { e.currentTarget.blur(); confirmFlankModal(); });
+document.getElementById('diceRoll').addEventListener('click', e => { e.currentTarget.blur(); rollDice(); });
+document.getElementById('diceReroll').addEventListener('click', e => { e.currentTarget.blur(); rerollSelected(); });
+document.getElementById('diceClear').addEventListener('click', e => {
+  e.currentTarget.blur();
+  for (const k of ['j1', 'j2']) dice[k].res = { att: [], def: [] };
+  renderDice();
+});

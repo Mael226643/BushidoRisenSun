@@ -1,4 +1,5 @@
-// Carte (fiche) affichée à côté du plateau : figurine sélectionnée, thème, Events, terrains de bande, cartes communales.
+// Carte (fiche) affichée à côté du plateau : figurine sélectionnée, thème, Events, terrains de bande,
+// cartes communales ; place réservée à la carte de chaque côté du plateau.
 // Fichier de l'application index.html, chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
@@ -175,3 +176,7 @@ function setCardShown(on) {
   fitView(); // plateau réduit (ou agrandi) pour laisser la place à la carte
   renderCardPanel();
 }
+
+// Pixels réservés de chaque côté du plateau pour la carte (largeur minimale 240 + marges)
+const CARD_ROOM = 262;
+const cardRoom = () => (cardShown && (bases.some(b => cardOfBase(b)) || anyBandCards()) ? CARD_ROOM : 0);

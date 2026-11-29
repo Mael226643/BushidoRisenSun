@@ -1,59 +1,11 @@
-// Règle de mesure et commandes : souris sur le plateau, boutons de la barre d'outils.
+// Branchements : souris sur le plateau (sélection, glisser, vue), barre d'outils, bandeau de partie,
+// boutons de mise en place, raccourcis clavier. Chargé après les autres fichiers : toutes les
+// fonctions existent déjà.
 // Fichier de l'application index.html, chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
 
-// ---- Événements -----------------------------------------------------------
-// ---- Outil de mesure ------------------------------------------------------
-// Mode activé par le bouton ou la touche M : le clic gauche (même sur un socle) trace une règle.
-const rulerOverlay = document.getElementById('rulerOverlay');
-const rulerBtn = document.getElementById('rulerBtn');
-let measureMode = false;
-let ruler = null; // { a, b, pointerId? } en coordonnées plateau (pouces)
-
-function setMeasureMode(on) {
-  measureMode = on;
-  rulerBtn.classList.toggle('active', on);
-  svg.classList.toggle('measuring', on);
-  if (!on) { ruler = null; renderRuler(); }
-  rulerBtn.blur();
-}
-
-function renderRuler() {
-  rulerOverlay.replaceChildren();
-  if (!ruler) return;
-  const a = toScreen(ruler.a), b = toScreen(ruler.b);
-  const d = Math.hypot(ruler.b.x - ruler.a.x, ruler.b.y - ruler.a.y);
-  const line = { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
-  el('line', { ...line, stroke: '#000', 'stroke-width': 4, 'stroke-opacity': 0.5 }, rulerOverlay);
-  el('line', { ...line, stroke: '#4fd1ff', 'stroke-width': 2 }, rulerOverlay);
-  for (const p of [a, b]) el('circle', { cx: p.x, cy: p.y, r: 4, fill: '#4fd1ff', stroke: '#000' }, rulerOverlay);
-  // Graduations tous les pouces
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  if (len > 1) {
-    const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
-    for (let i = 1; i < d; i++) {
-      const px = a.x + ux * i * view.scale, py = a.y + uy * i * view.scale;
-      el('line', { x1: px - uy * 5, y1: py + ux * 5, x2: px + uy * 5, y2: py - ux * 5,
-        stroke: '#4fd1ff', 'stroke-width': 1.5 }, rulerOverlay);
-    }
-  }
-  const t = el('text', { class: 'measure-text', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 12,
-    'text-anchor': 'middle', fill: '#4fd1ff' }, rulerOverlay);
-  t.textContent = `${d.toFixed(2)}"`;
-}
-
-// Phase de capture : passe avant les gestionnaires des socles
-svg.addEventListener('pointerdown', e => {
-  if (!measureMode || e.button !== 0 || drag || rot) return;
-  e.stopPropagation();
-  e.preventDefault();
-  const w = toWorld(screenPoint(e));
-  ruler = { a: w, b: w, pointerId: e.pointerId };
-  hideTooltip();
-  svg.setPointerCapture(e.pointerId);
-  renderRuler();
-}, true);
+// ---- Plateau : clic, glisser, molette ----
 
 let lockedClickBase = null; // figurine cliquée sans la main (sélectionnée si le pointeur ne bouge pas)
 let lockedClickDecor = null; // terrain de bande cliqué sans la main (sa carte s'affiche)
@@ -128,7 +80,6 @@ crossSelect.addEventListener('change', () => { renderMeasure(); crossSelect.blur
 rulerBtn.addEventListener('click', () => setMeasureMode(!measureMode));
 cardBtn.addEventListener('click', e => { e.currentTarget.blur(); setCardShown(!cardShown); });
 document.getElementById('statesBtn').addEventListener('click', e => { e.currentTarget.blur(); setPaletteShown(!paletteShown); });
-fillStatePalette();
 document.getElementById('cardPanelClose').addEventListener('click', e => { e.currentTarget.blur(); setCardShown(false); });
 decorCatalog.addEventListener('change', () => { refreshCatalogCounts(); decorCatalog.blur(); });
 document.getElementById('decorPlace').addEventListener('click', e => {
@@ -158,3 +109,39 @@ document.getElementById('setupPrev').addEventListener('click', e => { e.currentT
 document.getElementById('turnNext').addEventListener('click', e => { nextTurn(); e.currentTarget.blur(); });
 document.getElementById('turnPrev').addEventListener('click', e => { prevTurn(); e.currentTarget.blur(); });
 document.getElementById('rollD6').addEventListener('click', e => { rollEnd(); e.currentTarget.blur(); });
+
+// ---- Barre d'outils, bandeau de partie, clavier ----
+document.getElementById('diceBtn').addEventListener('click', e => {
+  e.currentTarget.blur();
+  renderDice();
+  openModal(document.getElementById('diceModal'));
+});
+document.getElementById('helpBtn').addEventListener('click', e => {
+  e.currentTarget.blur();
+  openModal(document.getElementById('helpModal'));
+});
+document.getElementById('meleeBtn').addEventListener('click', e => { e.currentTarget.blur(); startMelee(); });
+document.getElementById('scenarioBtn').addEventListener('click', e => {
+  e.currentTarget.blur();
+  openModal(document.getElementById('scenarioModal'));
+});
+
+window.addEventListener('keydown', e => {
+  if (drag) return;
+  // Fenêtre ouverte : Échap la ferme, les raccourcis du plateau sont ignorés
+  const modal = openModalEl();
+  if (modal) { if (e.key === 'Escape') closeModal(modal); return; }
+  if (e.key === 'Escape' && stateEdit) { closeStateEditor(); return; }
+  if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return; // saisie en cours
+  // Partie en ligne sans la main : seule la mesure (M / Échap) reste disponible
+  if (netLocked() && !(e.key === 'm' || e.key === 'M' || (e.key === 'Escape' && measureMode))) return;
+  if (e.key === 'm' || e.key === 'M') setMeasureMode(!measureMode);
+  else if (e.key === 'Escape' && measureMode) setMeasureMode(false);
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) removeBase(selected);
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedDecor && (!decorLock.checked || selectedDecor.bande)) {
+    if (pending) flashConfirm(); else { const wasBand = selectedDecor.bande; removeDecor(selectedDecor); if (wasBand) renderTracker(); }
+  }
+  else if (e.key === 'Enter' && pending) { e.preventDefault(); if (!okButton.disabled) validateMove(); }
+  else if (e.key === 'Escape' && pending) cancelMove();
+});
+window.addEventListener('resize', () => applyView());

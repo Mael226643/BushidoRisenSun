@@ -4,6 +4,8 @@
 'use strict';
 
 // ---- Démarrage ------------------------------------------------------------
+fillStatePalette();
+
 drawBoard();
 fillCatalog();
 fillScenarioSelect();

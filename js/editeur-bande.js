@@ -1,4 +1,4 @@
-// Étape « Bandes » de la mise en place et éditeur de bande ; raccourcis clavier.
+// Étape « Bandes » de la mise en place et éditeur de bande (fenêtre ✎ Éditer / ＋ Nouvelle bande).
 // Fichier de l'application index.html, chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
@@ -208,46 +208,3 @@ document.getElementById('bandExport').addEventListener('click', e => { e.current
 const bandFile = document.getElementById('bandFile');
 document.getElementById('bandImport').addEventListener('click', e => { e.currentTarget.blur(); bandFile.value = ''; bandFile.click(); });
 bandFile.addEventListener('change', () => { const f = bandFile.files[0]; if (f) f.text().then(importBands); });
-
-document.getElementById('diceBtn').addEventListener('click', e => {
-  e.currentTarget.blur();
-  renderDice();
-  openModal(document.getElementById('diceModal'));
-});
-document.getElementById('diceRoll').addEventListener('click', e => { e.currentTarget.blur(); rollDice(); });
-document.getElementById('diceReroll').addEventListener('click', e => { e.currentTarget.blur(); rerollSelected(); });
-document.getElementById('diceClear').addEventListener('click', e => {
-  e.currentTarget.blur();
-  for (const k of ['j1', 'j2']) dice[k].res = { att: [], def: [] };
-  renderDice();
-});
-
-document.getElementById('helpBtn').addEventListener('click', e => {
-  e.currentTarget.blur();
-  openModal(document.getElementById('helpModal'));
-});
-document.getElementById('meleeBtn').addEventListener('click', e => { e.currentTarget.blur(); startMelee(); });
-document.getElementById('scenarioBtn').addEventListener('click', e => {
-  e.currentTarget.blur();
-  openModal(document.getElementById('scenarioModal'));
-});
-
-window.addEventListener('keydown', e => {
-  if (drag) return;
-  // Fenêtre ouverte : Échap la ferme, les raccourcis du plateau sont ignorés
-  const modal = openModalEl();
-  if (modal) { if (e.key === 'Escape') closeModal(modal); return; }
-  if (e.key === 'Escape' && stateEdit) { closeStateEditor(); return; }
-  if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return; // saisie en cours
-  // Partie en ligne sans la main : seule la mesure (M / Échap) reste disponible
-  if (netLocked() && !(e.key === 'm' || e.key === 'M' || (e.key === 'Escape' && measureMode))) return;
-  if (e.key === 'm' || e.key === 'M') setMeasureMode(!measureMode);
-  else if (e.key === 'Escape' && measureMode) setMeasureMode(false);
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) removeBase(selected);
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedDecor && (!decorLock.checked || selectedDecor.bande)) {
-    if (pending) flashConfirm(); else { const wasBand = selectedDecor.bande; removeDecor(selectedDecor); if (wasBand) renderTracker(); }
-  }
-  else if (e.key === 'Enter' && pending) { e.preventDefault(); if (!okButton.disabled) validateMove(); }
-  else if (e.key === 'Escape' && pending) cancelMove();
-});
-window.addEventListener('resize', () => applyView());

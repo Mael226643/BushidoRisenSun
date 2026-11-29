@@ -1,4 +1,5 @@
-// Colonne de chaque joueur : liste des modèles, cartes de la bande, compteurs ; info-bulle ; chargement des listes.
+// Colonne de chaque joueur : fiche (Pass Tokens, SP, VP…), liste des modèles, cartes de la bande ;
+// colonne modifiable sans la main en ligne (colState / applyCol).
 // Fichier de l'application index.html, chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
@@ -240,46 +241,85 @@ function renderScenarioDetails(def) {
   }));
 }
 
-// ---- Info-bulle : nom du modèle -------------------------------------------
-let hovered = null;
-function showTooltip(b, e) {
-  if (!b.name) return; // pas de nom défini : pas d'info-bulle
-  hovered = b;
-  tooltip.textContent = b.name + traitsOf(b).map(t => ' — ' + t).join('')
-    + (b.stats ? ` — ${statsText(b.stats)}` : '')
-    + (b.equipements.length ? ` — ⚙ ${b.equipements.join(', ')}` : '')
-    + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}/${MAX_ACTIVATIONS}` + (b.vie === 0 ? ' — hors de combat' : '')
-    + (stateList(b).length ? ' — États : ' + stateList(b).map(([d, v]) => stateLabel(d, v)).join(', ') : '');
-  tooltip.classList.remove('wrap');
-  tooltip.classList.add('visible');
-  moveTooltip(e);
-}
-function moveTooltip(e) {
-  const p = screenPoint(e);
-  tooltip.style.left = (p.x + 14) + 'px';
-  tooltip.style.top = (p.y + 16) + 'px';
-}
-function hideTooltip() {
-  hovered = null;
-  tooltip.classList.remove('visible');
+// Liste des modèles d'un joueur : nom (clic = sélection), PV et Ki avec − / +
+function modelList(key) {
+  const listKey = key === 'j1' ? 'liste1' : 'liste2';
+  const mine = bases.filter(b => b.list === listKey);
+  const recruited = mine.filter(b => !b.invoque).length;
+  const box = elh('div', { className: 'models' }, [
+    elh('h3', { textContent: `Modèles (${recruited}/${MAX_MODELS_PER_LIST})` + (recruited < mine.length ? ` + ${mine.length - recruited} invoqué(s)` : '') }),
+    elh('button', { className: 'actReset', textContent: `↺ Activations à ${MAX_ACTIVATIONS}`,
+      title: 'Remettre toutes les figurines de ce joueur à 2 activations',
+      onclick: e => { e.currentTarget.blur(); resetActivations(listKey); } })]);
+  for (const b of mine) {
+    const stat = (label, stat, max) => elh('span', { className: 'stat' }, [
+      elh('span', { className: 'slbl', textContent: label }),
+      elh('button', { textContent: '−', disabled: b[stat] <= 0, onclick: () => adjustStat(b, stat, -1) }),
+      elh('span', { className: 'sval', textContent: `${b[stat]}/${max}` }),
+      elh('button', { textContent: '+', disabled: b[stat] >= max, onclick: () => adjustStat(b, stat, 1) }),
+    ]);
+    const name = elh('button', { className: 'mname', textContent: b.name || BASE_SIZES[b.sizeMm],
+      title: b.elsewhere ? 'Elsewhere (hors de la table)' : 'Sélectionner sur le plateau', disabled: b.elsewhere,
+      onclick: e => { e.currentTarget.blur(); select(b); } });
+    // Tag : Elsewhere / arrivée en cours / hors de combat ; bouton d'action Flank à droite
+    let tag = '', action = '';
+    if (b.elsewhere) {
+      tag = elh('span', { className: 'flTag', textContent: 'Elsewhere · Flank' });
+    } else if (b.arriving) {
+      tag = elh('span', { className: 'flTag', textContent: 'arrivée par Flank' });
+      action = elh('button', { className: 'flBtn board-act', textContent: '✔ Arrivée', title: 'Terminer l\'arrivée (la figurine reste où elle est)',
+        onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) finishFlankArrival(b); } });
+    } else if (b.reserve) {
+      tag = elh('span', { className: 'flTag', textContent: 'en réserve' });
+      action = elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
+        onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) openFlankModal(b); } });
+    } else if (b.invoque) {
+      tag = elh('span', { className: b.vie === 0 ? 'koTag' : 'flTag', textContent: b.vie === 0 ? 'invoqué · hors de combat' : 'invoqué' });
+      action = elh('button', { className: 'flBtn board-act', textContent: '✕ Retirer', title: 'Retirer la figurine invoquée de la table',
+        onclick: e => { e.currentTarget.blur(); if (!boardActOk(key)) return; if (pending) { flashConfirm(); return; } removeBase(b); renderTracker(); renderMeasure(); } });
+    } else {
+      if (b.vie === 0) tag = elh('span', { className: 'koTag', textContent: 'hors de combat' });
+      action = elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank', title: 'Partir en Flank (Elsewhere)',
+        onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) openFlankModal(b); } });
+    }
+    // Elsewhere : tour et bord d'arrivée affichés (on fait confiance aux joueurs) ; « Déployer »
+    let flInfo = '';
+    if (b.elsewhere) {
+      const due = !scen || b.flankTurn === null || scen.tour >= b.flankTurn;
+      flInfo = elh('div', { className: 'flInfo' }, [
+        elh('span', { textContent: `tour ${b.flankTurn ?? '?'} · ${edgeLabel(b.flankEdge)}` }),
+        elh('button', { className: 'flBtn board-act', textContent: 'Déployer', disabled: !due,
+          title: due ? 'Poser la figurine contre son bord neutre' : `Arrivée au tour ${b.flankTurn}`,
+          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) startFlankArrival(b); } })]);
+    }
+    const actStat = b.elsewhere
+      ? elh('span', { className: 'stat' }, [elh('span', { className: 'slbl', textContent: 'Act' }),
+        elh('span', { className: 'sval', textContent: '—', title: 'Pas d\'activation Elsewhere' })])
+      : stat('Act', 'act', MAX_ACTIVATIONS);
+    const row = elh('div', { className: 'mrow' + (b.vie === 0 ? ' ko' : '') + (b === selected ? ' sel' : '')
+      + (b.elsewhere ? ' elsewhere' : '') }, [
+      elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '']),
+      traitsOf(b).length ? elh('div', { className: 'mtraits', textContent: traitsOf(b).join(' · ') }) : '',
+      b.stats ? elh('div', { className: 'mstatsline', textContent: statsText(b.stats) }) : '',
+      b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),
+        title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
+      flInfo,
+      phase === 'jeu' ? elh('div', { className: 'mstates' }, [
+        elh('span', { textContent: stateList(b).map(([d, v]) => stateLabel(d, v)).join('  ') }),
+        elh('button', { textContent: '＋ États', title: 'Poser / retirer des marqueurs d\'état sur cette figurine',
+          onclick: e => { e.currentTarget.blur(); openStateEditor(b); } })]) : '',
+      elh('div', { className: 'mstats' }, b.kami ? [stat('Ki = PV', 'ki', b.kiMax), actStat]
+        : [stat('PV', 'vie', b.vieMax), stat('Ki', 'ki', b.kiMax), actStat]),
+    ]);
+    box.append(row);
+  }
+  return box;
 }
 
-// ---- Chargement des listes (socles.js) ------------------------------------
-// liste1 : bord bas, avant vers le haut ; liste2 : bord haut, avant vers le bas.
-// Les socles sont alignés en rangées centrées ; une rangée pleine passe à la suivante.
-// Positions calculées pour le Joueur 1 (bord bas / coin bas-gauche) ; le Joueur 2 est placé
-// par symétrie centrale (les trois déploiements sont symétriques autour du centre du plateau).
-// band : bande de la bibliothèque (modèles déjà validés, 15 au maximum)
-function deployList(band, key, player) {
-  if (!band) return;
-  // Les figurines commencent dans la réserve du joueur ; on les glisse sur la table au déploiement
-  band.modeles.forEach((s, i) => {
-    createBase(s.taille, 0, 0, {
-      srcIndex: i, reserve: true, // rang dans la bande (ordre de la réserve)
-      color: alignColor(player), angle: 0, name: s.nom, list: key,
-      move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements, stats: s.stats,
-      kami: s.kami === true, ...(s.kami ? { ki: s.ki } : {}),
-    });
-  });
-  deployBandTerrains(band, player);
-}
+// Events joués (rang dans band.evenements), par joueur : état de partie (sauvegardé)
+let eventsPlayed = { j1: [], j2: [] };
+// Ki de la réserve commune des cartes communales, par joueur : { j1: { nomCarte: n }, j2: … }
+let kiCommun = { j1: {}, j2: {} };
+// Pass Tokens de chaque joueur (compteur manuel, sauvegardé)
+const PASS_MAX = 15;
+let passTokens = { j1: 0, j2: 0 };
