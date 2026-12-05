@@ -63,7 +63,6 @@ document.getElementById('zoomFit').addEventListener('click', fitView);
 document.getElementById('confirmOk').addEventListener('click', validateMove);
 document.getElementById('confirmCancel').addEventListener('click', cancelMove);
 stepButton.addEventListener('click', addStep);
-faceButton.addEventListener('click', faceToFace);
 moveTypeSelect.addEventListener('change', () => {
   refreshMoveOptions();
   // Course / Charge : ligne droite depuis l'origine, les étapes intermédiaires sont abandonnées
@@ -120,6 +119,7 @@ document.getElementById('helpBtn').addEventListener('click', e => {
   openModal(document.getElementById('helpModal'));
 });
 document.getElementById('meleeBtn').addEventListener('click', e => { e.currentTarget.blur(); startMelee(); });
+faceButton.addEventListener('click', e => { e.currentTarget.blur(); faceToFace(); });
 document.getElementById('scenarioBtn').addEventListener('click', e => {
   e.currentTarget.blur();
   openModal(document.getElementById('scenarioModal'));

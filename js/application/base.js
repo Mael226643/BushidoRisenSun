@@ -42,6 +42,7 @@ const bases = [];       // socles des figurines (sur la table, en réserve ou El
 const decors = [];      // décors (sur la table, objectifs de scénario, terrains de bande en réserve)
 let nextId = 1;         // identifiant du prochain socle
 let selected = null;    // socle sélectionné
+let selected2 = null;   // 2e socle sélectionné (Maj + clic) pour « Face à face » (validation.js)
 let drag = null;        // déplacement de socle en cours (bouton gauche maintenu)
 let pan = null;         // déplacement de la vue en cours
 let rot = null;         // rotation de socle en cours (bouton droit maintenu)
@@ -64,7 +65,7 @@ const crossSelect = document.getElementById('crossMode');
 const CROSS_MODES = ['normale', 'cloudwalk', 'intangible'];
 const crossMode = () => moveTypeSelect.value === 'placement' ? 'normale' : crossSelect.value;
 const stepButton = document.getElementById('confirmStep');
-const faceButton = document.getElementById('confirmFace');
+const faceButton = document.getElementById('faceBtn'); // « ⚔ Face à face » du bandeau de partie
 const okButton = document.getElementById('confirmOk');
 
 // Joueurs : 'j1' (bord bas, socles de la liste 'liste1') et 'j2' (bord haut, 'liste2')

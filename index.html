@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=6">
-<link rel="stylesheet" href="css/application.css?v=6">
-<script src="js/commun/outils.js?v=6"></script>
+<link rel="stylesheet" href="css/fiche.css?v=7">
+<link rel="stylesheet" href="css/application.css?v=7">
+<script src="js/commun/outils.js?v=7"></script>
 </head>
 <body>
 <div id="app">
@@ -99,6 +99,7 @@
     <span class="gb-note" id="gbNote" hidden></span>
     <button id="statesBtn" class="gb-right" title="Afficher la palette des marqueurs d'état (à glisser sur une figurine)">🏷 États</button>
     <button id="meleeBtn" title="Échange de mêlée : chaque joueur choisit en secret ses dés d'attaque et de défense">⚔ Mêlée</button>
+    <button id="faceBtn" disabled>⚔ Face à face</button>
     <button id="scenarioBtn">📋 Scénario</button>
   </div>
   <div id="statePalette" hidden></div>
@@ -209,7 +210,6 @@
     <div id="confirm" class="lockable">
       <button id="confirmOk">✔ Valider le déplacement</button>
       <button id="confirmStep">➜ Étape intermédiaire</button>
-      <button id="confirmFace" hidden>⚔ Face à face</button>
       <button id="confirmCancel">↺ Revenir à la position d'origine</button>
     </div>
   </div>
@@ -250,12 +250,16 @@
       <li><b>Valider</b> : garder la position (<kbd>Entrée</kbd>)</li>
       <li><b>Étape intermédiaire</b> : fixer un point de passage et continuer</li>
       <li><b>Revenir</b> : retour à la position d'origine (<kbd>Échap</kbd>)</li>
-      <li><b>Face à face</b> (charge / mêlée, socles au contact) : tourne les deux modèles l'un vers l'autre</li>
     </ul>
     <h3>Tourner un modèle</h3>
     <ul>
       <li><kbd>Clic droit</kbd> maintenu sur le socle, puis tourner autour</li>
       <li><kbd>Maj</kbd> : rotation par pas de 10°</li>
+    </ul>
+    <h3>Face à face</h3>
+    <ul>
+      <li>Clic sur une figurine, puis <kbd>Maj</kbd> + clic sur une autre : la seconde est entourée d'<b style="color:#ff9f43">orange</b> (<kbd>Maj</kbd> + clic à nouveau pour la retirer, un clic normal efface ce choix)</li>
+      <li><b>⚔ Face à face</b> (bandeau de partie) : si les deux figurines sont au contact socle à socle, chacune est tournée vers l'autre (début d'un échange de mêlée). Bouton grisé sinon. Hors du mouvement : on peut le faire après une charge, ou à tout moment</li>
     </ul>
     <h3>Décors</h3>
     <ul>
@@ -518,42 +522,42 @@
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="cartes.js"></script>
-<script src="js/commun/fiche.js?v=6"></script>
-<script src="etats.js?v=6"></script>
+<script src="js/commun/fiche.js?v=7"></script>
+<script src="etats.js?v=7"></script>
 <script src="socles.js"></script>
 <!-- Catalogue des décors (fichier externe) -->
 <script src="Decors/decors.js"></script>
 <!-- Scénarios (fichier externe) -->
 <script src="Scenario/scenarios.js"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=6"></script>
-<script src="js/application/figurines.js?v=6"></script>
-<script src="js/application/carte.js?v=6"></script>
-<script src="js/application/marqueurs.js?v=6"></script>
-<script src="js/application/obstacles.js?v=6"></script>
-<script src="js/application/chemin.js?v=6"></script>
-<script src="js/application/decors-table.js?v=6"></script>
-<script src="js/application/decors-regles.js?v=6"></script>
-<script src="js/application/bandes.js?v=6"></script>
-<script src="js/application/scenario.js?v=6"></script>
-<script src="js/application/tours-etapes.js?v=6"></script>
-<script src="js/application/suivi.js?v=6"></script>
-<script src="js/application/colonnes.js?v=6"></script>
-<script src="js/application/terrains-bande.js?v=6"></script>
-<script src="js/application/deploiement.js?v=6"></script>
-<script src="js/application/reserve.js?v=6"></script>
-<script src="js/application/flank.js?v=6"></script>
-<script src="js/application/mouvement.js?v=6"></script>
-<script src="js/application/validation.js?v=6"></script>
-<script src="js/application/tir.js?v=6"></script>
-<script src="js/application/mesure.js?v=6"></script>
-<script src="js/application/regle.js?v=6"></script>
-<script src="js/application/sauvegarde.js?v=6"></script>
-<script src="js/application/melee-des.js?v=6"></script>
-<script src="js/application/jet-des.js?v=6"></script>
-<script src="js/application/en-ligne.js?v=6"></script>
-<script src="js/application/editeur-bande.js?v=6"></script>
-<script src="js/application/commandes.js?v=6"></script>
-<script src="js/application/demarrage.js?v=6"></script>
+<script src="js/application/base.js?v=7"></script>
+<script src="js/application/figurines.js?v=7"></script>
+<script src="js/application/carte.js?v=7"></script>
+<script src="js/application/marqueurs.js?v=7"></script>
+<script src="js/application/obstacles.js?v=7"></script>
+<script src="js/application/chemin.js?v=7"></script>
+<script src="js/application/decors-table.js?v=7"></script>
+<script src="js/application/decors-regles.js?v=7"></script>
+<script src="js/application/bandes.js?v=7"></script>
+<script src="js/application/scenario.js?v=7"></script>
+<script src="js/application/tours-etapes.js?v=7"></script>
+<script src="js/application/suivi.js?v=7"></script>
+<script src="js/application/colonnes.js?v=7"></script>
+<script src="js/application/terrains-bande.js?v=7"></script>
+<script src="js/application/deploiement.js?v=7"></script>
+<script src="js/application/reserve.js?v=7"></script>
+<script src="js/application/flank.js?v=7"></script>
+<script src="js/application/mouvement.js?v=7"></script>
+<script src="js/application/validation.js?v=7"></script>
+<script src="js/application/tir.js?v=7"></script>
+<script src="js/application/mesure.js?v=7"></script>
+<script src="js/application/regle.js?v=7"></script>
+<script src="js/application/sauvegarde.js?v=7"></script>
+<script src="js/application/melee-des.js?v=7"></script>
+<script src="js/application/jet-des.js?v=7"></script>
+<script src="js/application/en-ligne.js?v=7"></script>
+<script src="js/application/editeur-bande.js?v=7"></script>
+<script src="js/application/commandes.js?v=7"></script>
+<script src="js/application/demarrage.js?v=7"></script>
 </body>
 </html>

@@ -43,6 +43,7 @@ kbd { background: #3a3d43; border: 1px solid #555; border-bottom-width: 2px; bor
 #gameBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 6px 12px;
   background: #24262a; border-bottom: 1px solid #000; font-size: 13px; }
 #gameBar[hidden], #gameBar [hidden] { display: none !important; }
+#gameBar button:disabled { opacity: 0.45; cursor: default; } /* ex. ◀ au tour 1, ⚔ Face à face sans 2 figurines au contact */
 #gameBar .gb-title { font-weight: 700; font-size: 14px; }
 #gameBar .gb-sub { color: var(--muted); }
 #gameBar .gb-turn { display: flex; align-items: center; gap: 6px; }
@@ -277,8 +278,6 @@ li.done { color: var(--muted); }
 #confirmOk:hover { background: #379146; }
 #confirmStep { background: #2f5d8a; border-color: #4a7fb0; }
 #confirmStep:hover { background: #376a9c; }
-#confirmFace { background: #7a4a1e; border-color: #b8772f; }
-#confirmFace:hover { background: #8d5724; }
 #confirm button[hidden] { display: none; }
 #confirm button:disabled { opacity: 0.45; cursor: default; }
 #confirmCancel { background: #8a3030; border-color: #b04a4a; }
@@ -342,6 +341,7 @@ li.done { color: var(--muted); }
 .mrow .mstates button { padding: 0 6px; font-size: 11px; }
 .base { cursor: move; }
 .base.selected .rim { stroke: #ffd54a; }
+.base.selected2 .rim { stroke: #ff9f43; stroke-width: 0.08; stroke-dasharray: 0.16 0.1; } /* 2e sélection (Face à face) */
 .base-name { font: 600 12px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
   paint-order: stroke; pointer-events: none; }
 .base-name.ko { fill: #9a9a9a; }

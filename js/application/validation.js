@@ -38,12 +38,6 @@ function updateStepButton() {
   const blocked = !!(lastMove && lastMove.blocked);
   stepButton.disabled = blocked || isPlacement() || isStraight() || b.arriving || Math.hypot(b.x - s.x, b.y - s.y) < 1e-6;
   okButton.disabled = blocked;
-  updateFaceButton();
-}
-
-// Rétablit l'orientation d'origine de l'adversaire tourné par « face à face »
-function restoreFaced() {
-  if (pending.faced) { pending.faced.other.angle = pending.faced.angle; placeBase(pending.faced.other); }
 }
 
 function cancelMove() {
@@ -53,16 +47,16 @@ function cancelMove() {
   b.y = pending.start.y;
   b.angle = pending.startAngle;
   placeBase(b);
-  // Annule aussi la rotation « face à face » de l'adversaire
-  restoreFaced();
   closePending();
 }
 
-// ---- Face à face (charge / mêlée) -----------------------------------------
-// Règle : au début d'un échange de mêlée, les deux modèles sont tournés pour que leurs
-// orientations soient alignées l'une sur l'autre (chacun pointe son avant vers le centre de l'autre).
-const FACE_TYPES = ['charge', 'melee'];
+// ---- Face à face (commande du bandeau de partie) ------------------------------
+// Règle : au début d'un échange de mêlée, les deux modèles sont tournés pour que leurs orientations
+// soient alignées l'une sur l'autre (chacun pointe son avant vers le centre de l'autre). Commande à part,
+// hors du mouvement (choix de l'utilisateur, 05/12/2026) : figurine sélectionnée + 2e figurine
+// sélectionnée par Maj + clic (selected2), au contact socle à socle, amies ou ennemies.
 const CONTACT_TOL = 0.02; // pouces : tolérance du contact socle à socle
+const inContact = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r <= CONTACT_TOL;
 
 // Socle au contact de b le plus proche (ou null)
 function contactOf(b) {
@@ -78,19 +72,33 @@ function contactOf(b) {
 const angleToward = (from, to) =>
   ((Math.atan2(to.x - from.x, -(to.y - from.y)) * 180 / Math.PI) + 360) % 360;
 
+// 2e figurine sélectionnée (contour orange), ou null
+function setSelected2(b) {
+  if (selected2) selected2.g.classList.remove('selected2');
+  selected2 = b;
+  if (b) b.g.classList.add('selected2');
+  updateFaceButton();
+}
+
+const faceReady = () => {
+  if (!selected || !selected2 || selected === selected2) return false;
+  const table = onTable();
+  return table.includes(selected) && table.includes(selected2) && inContact(selected, selected2);
+};
+
+// Bouton actif seulement avec deux figurines sélectionnées au contact (appelé à chaque sélection / mesure)
 function updateFaceButton() {
-  faceButton.hidden = !(pending && FACE_TYPES.includes(moveTypeSelect.value) && contactOf(pending.base));
+  const ok = faceReady();
+  faceButton.disabled = !ok;
+  faceButton.title = ok ? 'Tourner les deux figurines sélectionnées l’une vers l’autre'
+    : 'Sélectionnez deux figurines au contact : clic sur la première, puis Maj + clic sur la seconde';
 }
 
 function faceToFace() {
-  if (!pending) return;
-  const b = pending.base, o = contactOf(b);
-  if (!o) return;
-  // Mémorise l'orientation d'origine de l'adversaire (une seule fois) pour « Revenir »
-  if (!pending.faced || pending.faced.other !== o) {
-    restoreFaced();
-    pending.faced = { other: o, angle: o.angle };
-  }
+  if (netLocked()) return;
+  if (pending) { flashConfirm(); return; }
+  if (!faceReady()) return;
+  const b = selected, o = selected2;
   b.angle = angleToward(b, o);
   o.angle = angleToward(o, b);
   placeBase(b);

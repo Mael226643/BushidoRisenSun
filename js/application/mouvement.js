@@ -13,6 +13,14 @@ function startDrag(e, base) {
   if (e.button !== 0) return;
   e.stopPropagation();
   e.preventDefault();
+  // Maj + clic : 2e figurine sélectionnée (pour « Face à face »), sans la déplacer
+  if (e.shiftKey && !base.reserve && !base.elsewhere) {
+    if (pending) { flashConfirm(); return; }
+    if (!selected || selected === base) select(base);
+    else setSelected2(selected2 === base ? null : base);
+    return;
+  }
+  setSelected2(null); // clic normal : la 2e sélection s'efface
   // Déploiement : depuis la réserve (étape Déploiement ou en partie), ou déplacement libre dans la zone
   // pendant l'étape Déploiement
   if (base.reserve || (phase === 'deploiement' && !base.elsewhere && !base.arriving)) {
@@ -281,8 +289,7 @@ function endDrag() {
   const d = drag;
   drag = null;
   if (d.path > 1e-6) {
-    pending = { base: d.base, start: d.start, startAngle: d.startAngle, waypoints: d.waypoints, path: d.path,
-      faced: pending ? pending.faced : undefined }; // garde la rotation « face à face » à annuler
+    pending = { base: d.base, start: d.start, startAngle: d.startAngle, waypoints: d.waypoints, path: d.path };
     confirmBox.classList.add('visible');
     updateStepButton();
     positionConfirm();

@@ -145,8 +145,10 @@ function select(b) {
   cardFocus = null; // carte de thème / Event / terrain / communale remplacée (ou fermée)
   if (b) selectDecor(null);
   if (selected) selected.g.classList.remove('selected');
+  if (b !== selected || b === selected2) setSelected2(null); // autre figurine : la 2e sélection s'efface
   selected = b;
   if (b) b.g.classList.add('selected');
+  updateFaceButton();
   if (isShootMode()) renderMeasure(); // distances de tir du modèle sélectionné
   renderTracker();                     // mise en évidence dans la liste des modèles
   renderCardPanel();
@@ -161,6 +163,7 @@ function removeBase(b) {
   b.zone.remove();
   scheduleNames();
   if (selected === b) selected = null;
+  if (selected2 === b) setSelected2(null);
   if (pending && pending.base === b) closePending();
   if (hovered === b) hideTooltip();
   if (lastMove && lastMove.base === b) { lastMove = null; renderMeasure(); }
