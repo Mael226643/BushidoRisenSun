@@ -79,6 +79,15 @@ kbd { background: #3a3d43; border: 1px solid #555; border-bottom-width: 2px; bor
 .die.rerolled::after { content: '↻'; position: absolute; top: -7px; right: -6px; font-size: 12px;
   color: #4fd1ff; background: var(--panel); border-radius: 50%; padding: 0 2px; }
 .dice-empty { color: var(--muted); font-size: 12px; align-self: center; }
+/* Jet de dés simple */
+.jet-box { width: min(560px, calc(100% - 32px)); }
+.jet-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.jet-ctl #jetFor { margin-right: 14px; }
+.jet-ctl .lbl { color: var(--muted); }
+.jet-ctl .val { min-width: 22px; text-align: center; font-weight: 700; }
+.jet-ctl button { padding: 0 7px; }
+.jet-who { min-height: 20px; margin-bottom: 6px; }
+.jet-who b { filter: brightness(1.4); }
 .dice-actions { display: flex; gap: 8px; margin-top: 12px; }
 .dice-actions button.primary { background: #2f7d3c; border-color: #46a255; font-weight: 600; }
 .dice-actions button.primary:hover { background: #379146; }

@@ -79,7 +79,8 @@
       <button id="netBtn" title="Jouer en ligne avec un adversaire">🌐 En ligne</button>
       <span id="netStatus" hidden></span>
       <button id="netPassBtn" class="net-pass" hidden title="Donner la main à l'adversaire">Passer la main ➜</button>
-      <button id="diceBtn" title="Simulateur de lancer de dés">🎲 Dés</button>
+      <button id="jetBtn" title="Lancer des dés (nombre au choix, relance), visible par les deux joueurs">🎲 Jet de dés</button>
+      <button id="diceBtn" title="Dés de mêlée : attaque et défense de chaque joueur">🎲 Dés de mêlée</button>
       <button id="helpBtn" title="Afficher les commandes">❓ Aide</button>
       <input type="file" id="loadFile" accept=".json,application/json" hidden>
     </div>
@@ -341,13 +342,14 @@
       <li><b>Tir de l'adversaire</b> : en mode Tir, le joueur inactif voit les lignes de tir de la figurine sélectionnée par le joueur actif (entourée en pointillés bleus) ; sa propre sélection n'affiche que la carte</li>
       <li><b>Pas votre tour</b> : un clic sur n'importe quelle figurine (la vôtre ou une adverse) la sélectionne et affiche sa carte, sans la déplacer ; cliquer-glisser déplace la vue. La sélection reste quand l'adversaire joue</li>
       <li><b>Votre colonne</b> reste modifiable même quand ce n'est pas votre tour : PV, Ki, activations, états et jetons (aussi depuis la palette, sur vos figurines), Pass Tokens, SP / VP, prières, VIM, Events joués, Ki communal — pour refléter une mêlée ou un tir. La colonne adverse est en lecture seule (on peut cliquer sur les noms). Poser / retirer un terrain ou une invocation, Flank, Déployer restent réservés au joueur qui a la main</li>
-      <li>Les lancers de dés sont partagés. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
+      <li>Les lancers de dés sont partagés : un <b>Jet de dés</b> (lancé par l'un ou l'autre joueur, même sans la main) ou un lancer / une relance des <b>Dés de mêlée</b> ouvre la fenêtre chez les deux joueurs ; chacun la ferme quand il veut. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
       <li>Certains réseaux (entreprise, wifi public) bloquent la connexion directe</li>
     </ul>
     <h3>Dés</h3>
     <ul>
-      <li><b>🎲 Dés</b> : chaque joueur choisit ses dés d'<b>attaque</b> et de <b>défense</b> (0 à 10), puis <b>Lancer</b> : les deux pools des deux joueurs s'affichent</li>
-      <li><b>⚔ Mêlée</b> (bandeau de partie) : un bloc s'ouvre en haut de la fiche de chaque joueur. Chacun choisit sa figurine engagée (son <b>Melee</b> est affiché comme repère, préchoisie si une figurine sélectionnée est au contact d'un ennemi), ses dés d'attaque et de défense, puis <b>✔ J'ai choisi</b> : le choix est masqué (<b>Modifier</b> tant que l'adversaire n'a pas choisi). Quand les deux ont choisi, les dés sont lancés et la fenêtre <b>Dés</b> s'ouvre ; <b>Nouvel échange</b> ou <b>Terminer</b>. En ligne, chacun règle son bloc sur son écran, même sans la main. Non enregistré</li>
+      <li><b>🎲 Jet de dés</b> : choisir le nombre de dés (1 à 20) avec − / +, puis <b>Lancer</b> ; les dés sont rangés du plus haut au plus bas et la fenêtre indique qui a lancé (à un seul écran : choix <b>Pour</b> Joueur 1 / Joueur 2). Cliquer sur des dés puis <b>Relancer la sélection</b> ; les dés sont à nouveau triés. En ligne, chaque joueur peut lancer à tout moment, même sans la main, et le jet s'affiche chez les deux. Le dernier jet est enregistré</li>
+      <li><b>🎲 Dés de mêlée</b> : chaque joueur choisit ses dés d'<b>attaque</b> et de <b>défense</b> (0 à 10), puis <b>Lancer</b> : les deux pools des deux joueurs s'affichent</li>
+      <li><b>⚔ Mêlée</b> (bandeau de partie) : un bloc s'ouvre en haut de la fiche de chaque joueur. Chacun choisit sa figurine engagée (son <b>Melee</b> est affiché comme repère, préchoisie si une figurine sélectionnée est au contact d'un ennemi), ses dés d'attaque et de défense, puis <b>✔ J'ai choisi</b> : le choix est masqué (<b>Modifier</b> tant que l'adversaire n'a pas choisi). Quand les deux ont choisi, les dés sont lancés et la fenêtre <b>Dés de mêlée</b> s'ouvre ; <b>Nouvel échange</b> ou <b>Terminer</b>. En ligne, chacun règle son bloc sur son écran, même sans la main. Non enregistré</li>
       <li>Cliquer sur des dés pour les sélectionner, puis <b>Relancer la sélection</b> ; un dé relancé porte le signe ↻</li>
       <li>Changer le nombre de dés d'un pool efface ses résultats ; aucune règle de jeu n'est appliquée</li>
     </ul>
@@ -368,7 +370,7 @@
 <div id="diceModal" class="modal" hidden>
   <div class="modal-box dice-box">
     <button class="modal-close" title="Fermer (Échap)">✕</button>
-    <h2>Lancer de dés</h2>
+    <h2>Dés de mêlée</h2>
     <p class="dice-hint">Chaque joueur choisit ses dés d'attaque et de défense, puis <b>Lancer</b>.
       Cliquez sur des dés pour les sélectionner, puis <b>Relancer la sélection</b>.</p>
     <div id="diceCols" class="dice-cols lockable"></div>
@@ -376,6 +378,29 @@
       <button id="diceRoll" class="primary lockable">🎲 Lancer</button>
       <button id="diceReroll" class="lockable">↻ Relancer la sélection</button>
       <button id="diceClear" class="lockable">Effacer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fenêtre : jet de dés simple (D6, nombre au choix), visible par les deux joueurs -->
+<div id="jetModal" class="modal" hidden>
+  <div class="modal-box jet-box">
+    <button class="modal-close" title="Fermer (Échap)">✕</button>
+    <h2>Jet de dés</h2>
+    <p class="dice-hint">Choisissez le nombre de dés, puis <b>Lancer</b> : les dés sont rangés du plus haut au plus bas.
+      Cliquez sur des dés pour les sélectionner, puis <b>Relancer la sélection</b>. Le jet est visible par les deux joueurs.</p>
+    <div class="jet-ctl">
+      <span id="jetFor"><label for="jetPlayer">Pour :</label> <select id="jetPlayer"><option value="j1"></option><option value="j2"></option></select></span>
+      <span class="lbl">Dés :</span>
+      <button id="jetMinus" title="Un dé de moins">−</button>
+      <span id="jetCount" class="val"></span>
+      <button id="jetPlus" title="Un dé de plus">+</button>
+    </div>
+    <div id="jetWho" class="jet-who"></div>
+    <div id="jetDice" class="dice-row"></div>
+    <div class="dice-actions">
+      <button id="jetRollBtn" class="primary">🎲 Lancer</button>
+      <button id="jetRerollBtn">↻ Relancer la sélection</button>
     </div>
   </div>
 </div>
@@ -525,6 +550,7 @@
 <script src="js/application/regle.js?v=5"></script>
 <script src="js/application/sauvegarde.js?v=5"></script>
 <script src="js/application/melee-des.js?v=5"></script>
+<script src="js/application/jet-des.js?v=5"></script>
 <script src="js/application/en-ligne.js?v=5"></script>
 <script src="js/application/editeur-bande.js?v=5"></script>
 <script src="js/application/commandes.js?v=5"></script>

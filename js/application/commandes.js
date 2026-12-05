@@ -109,6 +109,7 @@ document.getElementById('turnPrev').addEventListener('click', e => { prevTurn();
 document.getElementById('rollD6').addEventListener('click', e => { rollEnd(); e.currentTarget.blur(); });
 
 // ---- Barre d'outils, bandeau de partie, clavier ----
+document.getElementById('jetBtn').addEventListener('click', e => { e.currentTarget.blur(); openJet(); });
 document.getElementById('diceBtn').addEventListener('click', e => {
   e.currentTarget.blur();
   renderDice();

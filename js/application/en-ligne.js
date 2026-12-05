@@ -52,6 +52,7 @@ function netSend(force = false) {
 
 function netReceive(msg) {
   if (msg && msg.type === 'melee') { meleeReceive(msg); return; } // choix de mêlée (hors main)
+  if (msg && msg.type === 'jet') { jetReceive(msg); return; } // jet de dés simple (lancé par l'un ou l'autre)
   if (msg && msg.type === 'col') { // compteurs de la colonne de l'adversaire (modifiés sans la main)
     if (msg.seat !== net.seat && (msg.seat === 'j1' || msg.seat === 'j2') && phase === 'jeu'
       && msg.col && msg.col.gen === gameGen) applyCol(msg.seat, msg.col);

@@ -143,8 +143,11 @@ function renderMelee() {
 // ---- Simulateur de dés -------------------------------------------------------
 // Chaque joueur a un pool d'attaque et un pool de défense (D6). « Lancer » tire tous les dés ;
 // on peut ensuite sélectionner des dés (clic) et les relancer. Aucune règle de jeu appliquée.
-// État éphémère : non enregistré dans la sauvegarde.
+// Pools et résultats enregistrés dans la sauvegarde (des) ; en ligne, ils suivent l'état du joueur qui
+// a la main, et chaque lancer / relance (compteur diceSeq) ouvre la fenêtre chez l'adversaire.
 const MAX_DICE = 10;
+let diceSeq = 0;
+let diceRemoteSeen = false; // un état a déjà été reçu de l'adversaire (pas d'ouverture à la connexion)
 const dice = {
   j1: { att: 3, def: 2, res: { att: [], def: [] } },
   j2: { att: 3, def: 2, res: { att: [], def: [] } },
@@ -158,11 +161,13 @@ function rollDice() {
       dice[k].res[pool] = Array.from({ length: dice[k][pool] }, () => ({ v: d6(), sel: false, rerolled: false }));
     }
   }
+  diceSeq++;
   renderDice();
 }
 
 function rerollSelected() {
   for (const d of allDice()) if (d.sel) { d.v = d6(); d.sel = false; d.rerolled = true; }
+  diceSeq++;
   renderDice();
 }
 

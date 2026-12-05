@@ -13,7 +13,7 @@
 // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
 // toutes lisibles (absents = false / null).
 const SAVE_FORMAT = 'bushido-plateau';
-const SAVE_VERSION = 23; // v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
+const SAVE_VERSION = 24; // v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
 function saveGame() {
   if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -32,7 +32,8 @@ function serializeGame({ withDate = true } = {}) {
     partie: gameGen, // identifiant de partie (colonnes en ligne ; ignoré au chargement d'un fichier)
     mouvement: moveForSync(), // mouvement en cours, affiché chez l'adversaire (ignoré au chargement d'un fichier)
     tireur: selected && bases.includes(selected) ? bases.indexOf(selected) : null, // figurine sélectionnée par le joueur actif (lignes de tir chez l'adversaire)
-    des: { j1: dice.j1, j2: dice.j2 }, // pools et résultats du simulateur de dés
+    des: { j1: dice.j1, j2: dice.j2, n: diceSeq }, // pools et résultats des dés de mêlée (n = compteur de lancers, v24)
+    jet, // dernier jet de dés simple (v24)
     evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
     kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
     passTokens: { j1: passTokens.j1, j2: passTokens.j2 }, // Pass Tokens des joueurs (v21)
@@ -121,6 +122,13 @@ function loadGame(data, { remote = false } = {}) {
   if (remote) { ruler = keepRuler; renderRuler(); }
   // Dés et main (partie en ligne)
   if (data.des) for (const k of ['j1', 'j2']) if (data.des[k]) dice[k] = data.des[k];
+  // Dés de mêlée lancés / relancés par l'adversaire : fenêtre ouverte ici aussi (pas au premier état reçu)
+  const dn = data.des && Number.isFinite(data.des.n) ? data.des.n : 0;
+  const diceNew = remote && diceRemoteSeen && dn !== diceSeq;
+  diceSeq = dn;
+  if (remote) diceRemoteSeen = true;
+  // Jet de dés simple : par fichier seulement (en ligne, il passe par ses propres messages)
+  if (!remote) { jet = normalizeJet(data.jet); jetSel = new Set(); }
   const ej = data.evenementsJoues || {}; // absent avant v17
   eventsPlayed = { j1: Array.isArray(ej.j1) ? ej.j1.map(Number) : [], j2: Array.isArray(ej.j2) ? ej.j2.map(Number) : [] };
   const pt = data.passTokens || {}; // absent avant v21 : 0
@@ -205,7 +213,9 @@ function loadGame(data, { remote = false } = {}) {
   // Étape de mise en place (absente avant la version 5 : partie déjà en cours)
   setPhase(PHASES.includes(data.etape) ? data.etape : 'jeu', { keepView: remote });
   if (remote) renderMeasure();
+  if (diceNew) openModal(document.getElementById('diceModal'));
   if (!document.getElementById('diceModal').hidden) renderDice();
+  if (!jetModal.hidden) renderJet();
   refreshNetUi();
 }
 
