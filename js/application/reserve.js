@@ -62,8 +62,10 @@ function putInReserve(b) {
   b.arriving = false;
 }
 
-// Position libre la plus proche de p où le socle b est entièrement dans sa zone de déploiement,
-// sans chevaucher un autre socle ni un décor Impassable ; null s'il n'y en a pas
+// Position libre la plus proche de p où le socle b est dans sa zone de déploiement, sans chevaucher
+// un autre socle ni un décor Impassable ; null s'il n'y en a pas. Baseline / Corner Edge : socle
+// toujours au contact du bord (choix de l'utilisateur), donc centre sur une ligne à un rayon du bord,
+// le socle restant entier sur le segment de bord ; Corner Square : n'importe où dans le carré.
 function deploySpot(b, p) {
   const shapes = blockingShapesFor(b);
   let best = null, bd = Infinity;
@@ -71,8 +73,20 @@ function deploySpot(b, p) {
     const d = Math.hypot(c.x - p.x, c.y - p.y);
     if (d < bd && !shapes.some(sh => insideShape(c, sh))) { best = c; bd = d; }
   };
-  const STEP = 0.1;
-  for (const [x0, y0, x1, y1] of deployRects(playerOfList(b.list))) {
+  const STEP = 0.1, player = playerOfList(b.list), C = BOARD_SIZE / 2;
+  for (const [x1, y1, x2, y2] of deployEdges(player)) {
+    const L = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+    // normale vers l'intérieur du plateau
+    let nx = -uy, ny = ux;
+    if (nx * (C - x1) + ny * (C - y1) < 0) { nx = -nx; ny = -ny; }
+    const at = t => ({ x: x1 + ux * t + nx * b.r, y: y1 + uy * t + ny * b.r });
+    if (L < 2 * b.r - 1e-9) continue;
+    const proj = (p.x - x1) * ux + (p.y - y1) * uy;
+    consider(at(Math.min(L - b.r, Math.max(b.r, proj)))); // projection directe
+    for (let t = b.r; t <= L - b.r + 1e-9; t += STEP) consider(at(t));
+  }
+  if (deploySelect.value !== 'cornerSquare') return best;
+  for (const [x0, y0, x1, y1] of deployRects(player)) {
     const ax = x0 + b.r, ay = y0 + b.r, bx = x1 - b.r, by = y1 - b.r;
     if (bx < ax - 1e-9 || by < ay - 1e-9) continue;
     consider({ x: Math.min(bx, Math.max(ax, p.x)), y: Math.min(by, Math.max(ay, p.y)) }); // projection directe
