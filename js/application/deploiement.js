@@ -38,10 +38,24 @@ const rectPoly = ([x0, y0, x1, y1]) => makePoly(
   [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], 0, 0, 0);
 const deployPolys = () => ['j1', 'j2'].flatMap(p => deployRects(p).map(rectPoly));
 
+// Bords de déploiement d'un joueur, à dessiner [x1, y1, x2, y2] : Baseline et Corner Edge n'ont pas
+// d'aire (socles au contact du bord), seulement un trait le long du bord ; Corner Square : aucun.
+function deployEdges(player) {
+  const B = BOARD_SIZE, mode = deploySelect.value;
+  if (mode === 'cornerSquare') return [];
+  const segs = mode === 'cornerEdge' ? [[0, B, CORNER_EDGE, B], [0, B, 0, B - CORNER_EDGE]] : [[0, B, B, B]];
+  return sideOf(player) === 'j1' ? segs : segs.map(([x1, y1, x2, y2]) => [B - x1, B - y1, B - x2, B - y2]);
+}
+
 function renderDeployment() {
   deployLayer.replaceChildren();
   const B = BOARD_SIZE, mode = deploySelect.value;
   for (const p of ['j1', 'j2']) {
+    for (const [x1, y1, x2, y2] of deployEdges(p)) {
+      el('line', { x1, y1, x2, y2, stroke: alignColor(p), 'stroke-width': 6, 'stroke-opacity': 0.9,
+        'stroke-linecap': 'square', 'vector-effect': 'non-scaling-stroke' }, deployLayer);
+    }
+    if (mode !== 'cornerSquare') continue;
     for (const [x0, y0, x1, y1] of deployRects(p)) {
       el('rect', { x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: alignColor(p), 'fill-opacity': 0.16,
         stroke: alignColor(p), 'stroke-width': 1.5, 'stroke-dasharray': '6 4',

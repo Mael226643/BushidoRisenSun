@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=3">
-<link rel="stylesheet" href="css/application.css?v=3">
-<script src="js/commun/outils.js?v=3"></script>
+<link rel="stylesheet" href="css/fiche.css?v=4">
+<link rel="stylesheet" href="css/application.css?v=4">
+<script src="js/commun/outils.js?v=4"></script>
 </head>
 <body>
 <div id="app">
@@ -304,7 +304,7 @@
       <li>Figurines encore en réserve au début de la partie : la réserve reste affichée et elles peuvent être glissées dans leur zone à tout moment (ou partir en <b>⤴ Flank</b>)</li>
       <li><b>◀ Retour</b> revient à l'étape précédente tant que la partie n'a pas commencé</li>
       <li>Une fois la partie commencée, les menus de mise en place disparaissent et les décors sont verrouillés</li>
-      <li>Déploiement : zones (couleur du joueur), <b style="color:#e6c84a">bords neutres</b> (trait épais) et ligne centrale (tirets)</li>
+      <li>Déploiement : bord de déploiement (Baseline, Corner Edge : trait épais à la couleur du joueur, socles au contact du bord) ou zone (Corner Square : carré à la couleur du joueur), <b style="color:#e6c84a">bords neutres</b> (trait épais) et ligne centrale (tirets)</li>
     </ul>
     <h3>Pendant la partie</h3>
     <ul>
@@ -493,41 +493,41 @@
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="cartes.js"></script>
-<script src="js/commun/fiche.js?v=3"></script>
-<script src="etats.js?v=3"></script>
+<script src="js/commun/fiche.js?v=4"></script>
+<script src="etats.js?v=4"></script>
 <script src="socles.js"></script>
 <!-- Catalogue des décors (fichier externe) -->
 <script src="Decors/decors.js"></script>
 <!-- Scénarios (fichier externe) -->
 <script src="Scenario/scenarios.js"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=3"></script>
-<script src="js/application/figurines.js?v=3"></script>
-<script src="js/application/carte.js?v=3"></script>
-<script src="js/application/marqueurs.js?v=3"></script>
-<script src="js/application/obstacles.js?v=3"></script>
-<script src="js/application/chemin.js?v=3"></script>
-<script src="js/application/decors-table.js?v=3"></script>
-<script src="js/application/decors-regles.js?v=3"></script>
-<script src="js/application/bandes.js?v=3"></script>
-<script src="js/application/scenario.js?v=3"></script>
-<script src="js/application/tours-etapes.js?v=3"></script>
-<script src="js/application/suivi.js?v=3"></script>
-<script src="js/application/colonnes.js?v=3"></script>
-<script src="js/application/terrains-bande.js?v=3"></script>
-<script src="js/application/deploiement.js?v=3"></script>
-<script src="js/application/reserve.js?v=3"></script>
-<script src="js/application/flank.js?v=3"></script>
-<script src="js/application/mouvement.js?v=3"></script>
-<script src="js/application/validation.js?v=3"></script>
-<script src="js/application/tir.js?v=3"></script>
-<script src="js/application/mesure.js?v=3"></script>
-<script src="js/application/regle.js?v=3"></script>
-<script src="js/application/sauvegarde.js?v=3"></script>
-<script src="js/application/melee-des.js?v=3"></script>
-<script src="js/application/en-ligne.js?v=3"></script>
-<script src="js/application/editeur-bande.js?v=3"></script>
-<script src="js/application/commandes.js?v=3"></script>
-<script src="js/application/demarrage.js?v=3"></script>
+<script src="js/application/base.js?v=4"></script>
+<script src="js/application/figurines.js?v=4"></script>
+<script src="js/application/carte.js?v=4"></script>
+<script src="js/application/marqueurs.js?v=4"></script>
+<script src="js/application/obstacles.js?v=4"></script>
+<script src="js/application/chemin.js?v=4"></script>
+<script src="js/application/decors-table.js?v=4"></script>
+<script src="js/application/decors-regles.js?v=4"></script>
+<script src="js/application/bandes.js?v=4"></script>
+<script src="js/application/scenario.js?v=4"></script>
+<script src="js/application/tours-etapes.js?v=4"></script>
+<script src="js/application/suivi.js?v=4"></script>
+<script src="js/application/colonnes.js?v=4"></script>
+<script src="js/application/terrains-bande.js?v=4"></script>
+<script src="js/application/deploiement.js?v=4"></script>
+<script src="js/application/reserve.js?v=4"></script>
+<script src="js/application/flank.js?v=4"></script>
+<script src="js/application/mouvement.js?v=4"></script>
+<script src="js/application/validation.js?v=4"></script>
+<script src="js/application/tir.js?v=4"></script>
+<script src="js/application/mesure.js?v=4"></script>
+<script src="js/application/regle.js?v=4"></script>
+<script src="js/application/sauvegarde.js?v=4"></script>
+<script src="js/application/melee-des.js?v=4"></script>
+<script src="js/application/en-ligne.js?v=4"></script>
+<script src="js/application/editeur-bande.js?v=4"></script>
+<script src="js/application/commandes.js?v=4"></script>
+<script src="js/application/demarrage.js?v=4"></script>
 </body>
 </html>
