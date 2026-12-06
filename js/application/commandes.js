@@ -76,6 +76,7 @@ moveDistSelect.addEventListener('change', () => { renderMeasure(); moveDistSelec
 crossSelect.addEventListener('change', () => { renderMeasure(); crossSelect.blur(); });
 rulerBtn.addEventListener('click', () => setMeasureMode(!measureMode));
 cardBtn.addEventListener('click', e => { e.currentTarget.blur(); setCardShown(!cardShown); });
+losButton.addEventListener('click', e => { e.currentTarget.blur(); setLosShown(!losShown); });
 document.getElementById('statesBtn').addEventListener('click', e => { e.currentTarget.blur(); setPaletteShown(!paletteShown); });
 document.getElementById('cardPanelClose').addEventListener('click', e => { e.currentTarget.blur(); setCardShown(false); });
 decorCatalog.addEventListener('change', () => { refreshCatalogCounts(); decorCatalog.blur(); });

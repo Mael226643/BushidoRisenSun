@@ -170,7 +170,7 @@ function select(b) {
   selected = b;
   if (b) b.g.classList.add('selected');
   updateFaceButton();
-  if (isShootMode()) renderMeasure(); // distances de tir du modèle sélectionné
+  if (isShootMode() || losShown) renderMeasure(); // distances de tir / ennemis qui voient (👁 LoS)
   renderTracker();                     // mise en évidence dans la liste des modèles
   renderCardPanel();
 }

@@ -1,4 +1,5 @@
-// Tir : distance de tir (vol d'oiseau), ligne de vue, couvert, tir impossible ; lignes de tir affichées.
+// Tir : distance de tir (vol d'oiseau), ligne de vue, couvert, tir impossible ; lignes de tir affichées ;
+// bouton « 👁 LoS » (ennemis qui voient la figurine sélectionnée).
 // Fichier de l'application (index.html), chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/application/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
@@ -75,47 +76,69 @@ const blockedBy = (p, q, k) => k.kind === 'base'
   ? segPointDist(p, q, k.b) < k.b.r - 1e-3
   : segHits(p, q, k.P);
 
-// Résultat par ennemi : { target, visible, a, b, dist, cover }
-function computeShots(s) {
+// Tir de s vers t : { target, visible, a, b, dist, cover, los } (los = ligne de vue la plus courte
+// { p, q, d } du bord de s au bord de t, ou null) ; noCover : couvert non calculé
+function shotFrom(s, t, noCover) {
   const from = rimPoints(s, LOS_SAMPLES);
+  // Distance de tir : à vol d'oiseau, bord à bord (segment le plus court entre les deux socles)
+  const cd = Math.hypot(t.x - s.x, t.y - s.y) || 1e-9;
+  const ux = (t.x - s.x) / cd, uy = (t.y - s.y) / cd;
+  const direct = { a: { x: s.x + ux * s.r, y: s.y + uy * s.r }, b: { x: t.x - ux * t.r, y: t.y - uy * t.r },
+    dist: Math.max(0, cd - s.r - t.r) };
+  const to = rimPoints(t, LOS_SAMPLES).filter(p => inFacing(s, p));
+  const blockers = losBlockers(s, t);
+  const pairs = [];
+  for (const p of from) for (const q of to) pairs.push({ p, q, d: Math.hypot(q.x - p.x, q.y - p.y) });
+  pairs.sort((u, v) => u.d - v.d);
+  // Ligne de vue la plus courte
+  let best = null;
+  for (const pr of pairs) {
+    if (!blockers.some(k => blockedBy(pr.p, pr.q, k))) { best = pr; break; }
+  }
+  if (!best) return { target: t, visible: false, ...direct, cover: false, los: null };
+  if (noCover) return { target: t, visible: true, ...direct, cover: false, los: best };
   const obscuring = tableDecors().filter(d => d.visibilite === 'Obscuring').map(d => ({ d, P: decorPoly(d) }));
-  return onTable().filter(t => t.list !== s.list).map(t => {
-    // Distance de tir : à vol d'oiseau, bord à bord (segment le plus court entre les deux socles)
-    const cd = Math.hypot(t.x - s.x, t.y - s.y) || 1e-9;
-    const ux = (t.x - s.x) / cd, uy = (t.y - s.y) / cd;
-    const direct = { a: { x: s.x + ux * s.r, y: s.y + uy * s.r }, b: { x: t.x - ux * t.r, y: t.y - uy * t.r },
-      dist: Math.max(0, cd - s.r - t.r) };
-    const to = rimPoints(t, LOS_SAMPLES).filter(p => inFacing(s, p));
-    const blockers = losBlockers(s, t);
-    // Décors Blocking trop petits pour bloquer la vue : donnent quand même un couvert
-    const lowCover = lowBlockingDecors(s, t).map(d => ({ d, P: decorPoly(d) }));
-    const near = P => pointPolyDistance(t, P) - t.r <= COVER_RANGE + 1e-6;
-    const pairs = [];
-    for (const p of from) for (const q of to) pairs.push({ p, q, d: Math.hypot(q.x - p.x, q.y - p.y) });
-    pairs.sort((u, v) => u.d - v.d);
-    // Ligne de vue la plus courte
-    let best = null;
-    for (const pr of pairs) {
-      if (!blockers.some(k => blockedBy(pr.p, pr.q, k))) { best = pr; break; }
+  // Décors Blocking trop petits pour bloquer la vue : donnent quand même un couvert
+  const lowCover = lowBlockingDecors(s, t).map(d => ({ d, P: decorPoly(d) }));
+  const near = P => pointPolyDistance(t, P) - t.r <= COVER_RANGE + 1e-6;
+  // Couvert : lignes vers le socle de la cible (sous-échantillon des paires)
+  let cover = false;
+  const step = Math.max(1, Math.floor(pairs.length / 600));
+  for (let i = 0; i < pairs.length && !cover; i += step) {
+    const { p, q } = pairs[i];
+    const hit = blockers.filter(k => blockedBy(p, q, k));
+    if (hit.length) {
+      // Ligne coupée par un décor Blocking proche de la cible (alors qu'une autre ligne est dégagée)
+      cover = hit.every(k => k.kind === 'decor') && hit.some(k => near(k.P));
+    } else {
+      // Ligne dégagée qui traverse un décor Obscuring (ou un Blocking bas) proche de la cible
+      cover = obscuring.some(o => segHits(p, q, o.P) && near(o.P)) || lowCover.some(o => segHits(p, q, o.P) && near(o.P));
     }
-    if (!best) return { target: t, visible: false, ...direct, cover: false };
-    // Couvert : lignes vers le socle de la cible (sous-échantillon des paires)
-    let cover = false;
-    const step = Math.max(1, Math.floor(pairs.length / 600));
-    for (let i = 0; i < pairs.length && !cover; i += step) {
-      const { p, q } = pairs[i];
-      const hit = blockers.filter(k => blockedBy(p, q, k));
-      if (hit.length) {
-        // Ligne coupée par un décor Blocking proche de la cible (alors qu'une autre ligne est dégagée)
-        cover = hit.every(k => k.kind === 'decor') && hit.some(k => near(k.P));
-      } else {
-        // Ligne dégagée qui traverse un décor Obscuring (ou un Blocking bas) proche de la cible
-        cover = obscuring.some(o => segHits(p, q, o.P) && near(o.P)) || lowCover.some(o => segHits(p, q, o.P) && near(o.P));
-      }
-    }
-    return { target: t, visible: true, ...direct, cover };
-  });
+  }
+  return { target: t, visible: true, ...direct, cover, los: best };
 }
+
+// Résultat par ennemi du tireur s
+const computeShots = s => onTable().filter(t => t.list !== s.list).map(t => shotFrom(s, t));
+
+// Bouton « 👁 LoS » (préférence du navigateur, tous types de mouvement) : chaque ennemi qui VOIT la
+// figurine t (mêmes règles, dans l'autre sens : arc avant de l'ennemi, Enhancing sous l'ennemi…)
+// -> { from, p, q, d } : ligne de vue la plus courte du bord de l'ennemi au bord de t
+const LOS_PREF_KEY = 'bushido-los-visible';
+const losButton = document.getElementById('losBtn');
+let losShown = false;
+try { losShown = localStorage.getItem(LOS_PREF_KEY) === '1'; } catch { /* stockage indisponible */ }
+function seenBy(t) {
+  return onTable().filter(e => e.list !== t.list).map(e => ({ from: e, r: shotFrom(e, t, true) }))
+    .filter(o => o.r.visible).map(o => ({ from: o.from, ...o.r.los }));
+}
+function setLosShown(on) {
+  losShown = on;
+  try { localStorage.setItem(LOS_PREF_KEY, on ? '1' : '0'); } catch { /* stockage indisponible */ }
+  losButton.classList.toggle('active', on);
+  renderMeasure();
+}
+losButton.classList.toggle('active', losShown);
 
 // Le tireur est-il au contact d'un ennemi ou dans sa zone de contrôle ?
 function shootForbidden(s) {
@@ -132,11 +155,23 @@ function shootForbidden(s) {
 let remoteShooter = null;
 function renderShots() {
   const s = netLocked() ? remoteShooter : selected;
-  if (!isShootMode() || !s || s.reserve || s.elsewhere || !bases.includes(s)) return;
+  if (!(isShootMode() || losShown) || !s || s.reserve || s.elsewhere || !bases.includes(s)) return;
   if (s === remoteShooter) { // repère du tireur adverse
     el('circle', { cx: s.x, cy: s.y, r: s.r + 0.12, fill: 'none', stroke: '#4fd1ff', 'stroke-width': 2,
       'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke' }, trailLayer);
   }
+  // « 👁 LoS » : ennemis qui voient la figurine (trait orange, longueur de la ligne de vue)
+  if (losShown) {
+    for (const v of seenBy(s)) {
+      el('line', { x1: v.p.x, y1: v.p.y, x2: v.q.x, y2: v.q.y, stroke: '#ff9f40', 'stroke-width': 2,
+        'stroke-dasharray': '6 4', 'vector-effect': 'non-scaling-stroke' }, trailLayer);
+      // Étiquette près de l'ennemi (les lignes y sont plus écartées qu'à l'arrivée)
+      const m = toScreen({ x: v.q.x + (v.p.x - v.q.x) * 0.78, y: v.q.y + (v.p.y - v.q.y) * 0.78 });
+      const lbl = el('text', { class: 'measure-text', x: m.x, y: m.y - 8, 'text-anchor': 'middle', fill: '#ff9f40' }, overlay);
+      lbl.textContent = `LoS ${v.d.toFixed(2)}"`;
+    }
+  }
+  if (!isShootMode()) return;
   // Un seul trait par cible : la distance de tir (vol d'oiseau) ; sa couleur dit s'il y a une
   // ligne de vue (bleu) ou non (gris)
   for (const r of computeShots(s)) {

@@ -291,6 +291,7 @@ li.done { color: var(--muted); }
 #board.measuring, #board.measuring .base { cursor: crosshair; }
 #rulerBtn.active { background: #8a7420; border-color: #ffd54a; color: #fff; }
 #cardBtn.active { background: #2f5d8a; border-color: #4a7fb0; color: #fff; }
+#losBtn.active { background: #8a5420; border-color: #ff9f40; color: #fff; }
 /* Carte de la figurine sélectionnée, contre le bord du plateau côté de son joueur */
 #cardPanel { position: absolute; z-index: 3; width: 320px; display: flex; flex-direction: column;
   background: rgba(32, 33, 37, 0.96); border: 1px solid #555; border-top: 3px solid var(--pc, #888);
