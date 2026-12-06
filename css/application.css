@@ -276,6 +276,7 @@ li.done { color: var(--muted); }
 .melee-box .mlwarn { color: #ffb347; font-size: 12px; }
 .melee-box .mldone { color: #5fd38a; font-weight: 600; }
 .melee-box .mlwait { color: var(--muted); font-style: italic; }
+.melee-box .mlroll { flex: 1; padding: 5px 8px; font-size: 13px; font-weight: 600; }
 .pcard .counter .lbl { width: 62px; color: var(--muted); }
 .pcard .pass-tokens { border-bottom: 1px solid #3a3a3a; padding-bottom: 4px; flex-wrap: wrap; }
 .pcard .pass-tokens .lbl { width: auto; margin-right: 4px; color: #ffd54a; white-space: nowrap; }

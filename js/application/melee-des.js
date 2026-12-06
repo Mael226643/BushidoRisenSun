@@ -6,16 +6,18 @@
 // ---- Mêlée : choix secret des dés --------------------------------------------------
 // « ⚔ Mêlée » ouvre un bloc en haut de la fiche de chaque joueur : figurine engagée (son Melee est
 // affiché comme repère), dés d'attaque et de défense, puis « J'ai choisi » (chiffres masqués).
-// Quand les deux ont choisi, les pools du simulateur de dés sont remplis, lancés et affichés.
+// Quand les deux ont choisi, les choix sont révélés et recopiés dans le simulateur de dés (pools,
+// techniques, valeurs Preordain), sans lancer ; « 🎲 Lancer les dés » (bloc ou fenêtre) lance ensuite.
 // En ligne : chacun règle son bloc sur son poste (même sans la main) ; les choix passent par des
-// messages « melee » ; le joueur qui a la main lance les dés (sa synchronisation les transmet).
+// messages « melee » ; le joueur qui a la main révèle et lance (sa synchronisation transmet les dés) ;
+// l'autre peut demander le lancer (message « roll »).
 // Techniques spéciales (techniques.js) : une attaque et une défense spéciales au choix, « Bluff » par
 // défaut (aucune) ; révélées avec les dés et recopiées dans la fenêtre de dés. Aucune règle appliquée
 // (coût en dés, une seule technique par échange : simple avertissement).
 // État éphémère, non enregistré (le simulateur de dés, lui, est enregistré).
 // pre : valeur Preordain du joueur placée dans un pool ({ i, v, cible: att | def | advAtt | advDef }, ou null),
 // réservée (barrée dans la colonne) dès le choix, appliquée au lancer de la révélation.
-let melee = null; // { j1: { fig, att, def, attSpe, defSpe, pre, ready }, j2: …, revealed }
+let melee = null; // { j1: { fig, att, def, attSpe, defSpe, pre, ready }, j2: …, revealed, rolled }
 const figKey = b => (b ? String(bases.indexOf(b)) : '');
 const figOf = k => { const b = k === '' || k == null ? null : bases[Number(k)]; return b && !b.elsewhere && !b.reserve && !b.retire ? b : null; };
 const poolOf = b => { const v = parseInt(b && b.stats ? b.stats.melee : '', 10); return Number.isNaN(v) ? null : v; };
@@ -23,10 +25,20 @@ const meleeSplit = b => { const n = poolOf(b); return n === null ? { att: 3, def
 const meleeSide = b => ({ fig: figKey(b), ...meleeSplit(b), attSpe: '', defSpe: '', pre: null, ready: false });
 const PRE_TARGETS = [['att', 'mon attaque'], ['def', 'ma défense'], ['advAtt', 'l\'attaque adverse'], ['advDef', 'la défense adverse']];
 const preTargetLabel = c => (PRE_TARGETS.find(t => t[0] === c) || PRE_TARGETS[0])[1];
-// Mêlée terminée sans révélation : les valeurs Preordain réservées par ce poste sont rendues
+// Mêlée terminée sans lancer : les valeurs Preordain réservées par ce poste sont rendues (avant la
+// révélation, dans le choix secret ; après, dans les pools de dés pas encore lancés)
 function releaseMeleePre() {
-  if (!melee || melee.revealed) return;
-  for (const k of ['j1', 'j2']) if (melee[k] && melee[k].pre && colEditable(k)) setPreordainUsed(k, melee[k].pre.i, false);
+  if (!melee || melee.rolled) return;
+  if (!melee.revealed) {
+    for (const k of ['j1', 'j2']) if (melee[k] && melee[k].pre && colEditable(k)) setPreordainUsed(k, melee[k].pre.i, false);
+    return;
+  }
+  for (const k of ['j1', 'j2']) {
+    for (const pool of ['att', 'def']) {
+      for (const o of dice[k].pre[pool]) if (colEditable(o.k)) setPreordainUsed(o.k, o.i, false);
+      dice[k].pre[pool] = [];
+    }
+  }
 }
 
 // ---- Techniques spéciales ----------------------------------------------------------
@@ -74,7 +86,7 @@ function startMelee() {
     if (o && o.list !== selected.list) figs[playerOfList(o.list)] = o;
   }
   releaseMeleePre();
-  melee = { j1: meleeSide(figs.j1), j2: meleeSide(figs.j2), revealed: false };
+  melee = { j1: meleeSide(figs.j1), j2: meleeSide(figs.j2), revealed: false, rolled: false };
   netMsg({ type: 'melee', op: 'start', melee });
   renderTracker();
 }
@@ -91,7 +103,7 @@ function endMelee() {
 function meleeAgain() {
   if (netLocked() || !melee) return;
   for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '', pre: null });
-  melee.revealed = false;
+  melee.revealed = false; melee.rolled = false;
   netMsg({ type: 'melee', op: 'again' });
   renderTracker();
 }
@@ -105,12 +117,13 @@ function setMeleeChoice(k, patch) {
   renderTracker();
 }
 
-// Les deux ont choisi : le poste qui a la main (ou l'unique poste) lance les dés
+// Les deux ont choisi : le poste qui a la main (ou l'unique poste) révèle les choix et remplit les pools
+// (résultats précédents effacés) ; les dés ne sont pas lancés
 function checkMeleeReveal() {
   if (!melee || melee.revealed || !melee.j1.ready || !melee.j2.ready) return;
-  if (net.active && netLocked()) return; // l'adversaire (qui a la main) lance et envoie le résultat
+  if (net.active && netLocked()) return; // l'adversaire (qui a la main) révèle et envoie les pools
   for (const k of ['j1', 'j2']) Object.assign(dice[k], { att: melee[k].att, def: melee[k].def, attSpe: melee[k].attSpe || '', defSpe: melee[k].defSpe || '',
-    pre: { att: [], def: [] } });
+    pre: { att: [], def: [] }, res: { att: [], def: [] } });
   // Valeurs Preordain choisies : dés fixés dans le pool visé (le sien ou celui de l'adversaire)
   for (const k of ['j1', 'j2']) {
     const p = melee[k].pre;
@@ -118,21 +131,37 @@ function checkMeleeReveal() {
     const t = p.cible.startsWith('adv') ? otherPlayer(k) : k, pool = /att$/i.test(p.cible) ? 'att' : 'def';
     dice[t].pre[pool].push({ k, i: p.i, v: p.v });
   }
-  rollDice();
-  melee.revealed = true;
+  melee.revealed = true; melee.rolled = false;
+  preMenu = null;
+  diceSeq++; // l'adversaire ouvre aussi la fenêtre à l'état reçu
   netMsg({ type: 'melee', op: 'reveal', melee, dice: { j1: dice.j1, j2: dice.j2 } });
+  renderDice();
   openModal(document.getElementById('diceModal'));
 }
+
+// « 🎲 Lancer les dés » après la révélation : par l'un ou l'autre joueur ; en ligne sans la main, la
+// demande est envoyée au joueur qui a la main, qui lance et transmet les dés
+function meleeRoll() {
+  if (!melee || !melee.revealed || melee.rolled) return;
+  if (net.active && netLocked()) { netMsg({ type: 'melee', op: 'roll' }); return; }
+  melee.rolled = true; // avant rollDice : la fenêtre reprend son bouton « Lancer » ordinaire
+  rollDice();
+  netMsg({ type: 'melee', op: 'rolled', melee, dice: { j1: dice.j1, j2: dice.j2 } });
+  renderTracker();
+  openModal(document.getElementById('diceModal'));
+}
+const meleeAwaitingRoll = () => !!(melee && melee.revealed && !melee.rolled);
 
 function meleeReceive(msg) {
   if (msg.op === 'start') { releaseMeleePre(); melee = msg.melee; }
   else if (msg.op === 'end') { releaseMeleePre(); melee = null; }
-  else if (msg.op === 'again' && melee) { for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '', pre: null }); melee.revealed = false; }
+  else if (msg.op === 'again' && melee) { for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '', pre: null }); melee.revealed = false; melee.rolled = false; }
+  else if (msg.op === 'roll') { if (!netLocked()) meleeRoll(); return; } // demande de l'adversaire sans la main
   else if (msg.op === 'choice' && (msg.seat === 'j1' || msg.seat === 'j2')) {
     if (!melee) melee = { j1: meleeSide(null), j2: meleeSide(null), revealed: false };
     if (msg.seat !== net.seat) melee[msg.seat] = msg.side; // jamais le bloc de ce poste
     checkMeleeReveal();
-  } else if (msg.op === 'reveal' && msg.dice) {
+  } else if ((msg.op === 'reveal' || msg.op === 'rolled') && msg.dice) {
     melee = msg.melee;
     for (const k of ['j1', 'j2']) if (msg.dice[k]) dice[k] = msg.dice[k];
     renderDice();
@@ -151,7 +180,8 @@ function renderMelee() {
     const kids = [elh('h3', { textContent: `⚔ Mêlée — ${playerName(k)}` })];
     const figName = fig ? (fig.name || BASE_SIZES[fig.sizeMm]) : '—';
     if (melee.revealed) {
-      kids.push(elh('div', { className: 'mlrow' }, [elh('span', { className: 'lbl', textContent: 'Figurine' }), elh('b', { textContent: figName })]),
+      kids.push(elh('div', { className: 'mlrow ' + (melee.rolled ? 'mldone' : 'mlwait'), textContent: melee.rolled ? '🎲 Dés lancés' : 'Choix révélés — dés pas encore lancés' }),
+        elh('div', { className: 'mlrow' }, [elh('span', { className: 'lbl', textContent: 'Figurine' }), elh('b', { textContent: figName })]),
         elh('div', { className: 'mlrow' }, [`Attaque `, elh('b', { textContent: m.att }), ` · Défense `, elh('b', { textContent: m.def })]),
         ...['att', 'def'].map(p => elh('div', { className: 'mlrow' }, [`${techLabel(p)} : `, elh('b', { textContent: techName(m[p + 'Spe']) })])),
         m.pre ? elh('div', { className: 'mlrow' }, ['★ Preordain : ', elh('b', { textContent: m.pre.v }), ` → ${preTargetLabel(m.pre.cible)}`]) : '');
@@ -211,11 +241,15 @@ function renderMelee() {
         title: 'Valider en secret ; les dés sont révélés quand les deux joueurs ont choisi',
         onclick: e => { e.currentTarget.blur(); setMeleeChoice(k, { ready: true }); } })]));
     }
+    // Lancer : les deux joueurs (en ligne, celui sans la main envoie la demande)
+    if (meleeAwaitingRoll()) kids.push(elh('div', { className: 'mlrow' }, [elh('button', { className: 'primary mlroll', textContent: '🎲 Lancer les dés',
+      title: 'Lancer les dés d\'attaque et de défense des deux joueurs (valeurs Preordain fixées)',
+      onclick: e => { e.currentTarget.blur(); meleeRoll(); } })]));
     // Actions communes (le joueur qui a la main en ligne)
     const locked = netLocked();
     kids.push(elh('div', { className: 'mlrow' }, [
-      melee.revealed ? elh('button', { textContent: '↻ Nouvel échange', disabled: locked, onclick: e => { e.currentTarget.blur(); meleeAgain(); } }) : '',
-      elh('button', { textContent: melee.revealed ? 'Terminer' : 'Annuler la mêlée', disabled: locked, onclick: e => { e.currentTarget.blur(); endMelee(); } }),
+      melee.rolled ? elh('button', { textContent: '↻ Nouvel échange', disabled: locked, onclick: e => { e.currentTarget.blur(); meleeAgain(); } }) : '',
+      elh('button', { textContent: melee.rolled ? 'Terminer' : 'Annuler la mêlée', disabled: locked, onclick: e => { e.currentTarget.blur(); endMelee(); } }),
       melee.revealed ? elh('button', { textContent: '🎲 Voir les dés', onclick: e => { e.currentTarget.blur(); renderDice(); openModal(document.getElementById('diceModal')); } }) : '']));
     box.replaceChildren(...kids);
   }
@@ -314,9 +348,13 @@ function renderDice() {
   const reroll = document.getElementById('diceReroll');
   reroll.disabled = nSel === 0;
   reroll.textContent = `↻ Relancer la sélection${nSel ? ` (${nSel})` : ''}`;
+  // Mêlée révélée, pas encore lancée : « Lancer » est le lancer de la mêlée, permis aux deux joueurs
+  const roll = document.getElementById('diceRoll'), wait = meleeAwaitingRoll();
+  roll.classList.toggle('lockable', !wait);
+  roll.textContent = wait ? '🎲 Lancer les dés de la mêlée' : '🎲 Lancer';
 }
 
-document.getElementById('diceRoll').addEventListener('click', e => { e.currentTarget.blur(); rollDice(); });
+document.getElementById('diceRoll').addEventListener('click', e => { e.currentTarget.blur(); if (meleeAwaitingRoll()) meleeRoll(); else rollDice(); });
 document.getElementById('diceReroll').addEventListener('click', e => { e.currentTarget.blur(); rerollSelected(); });
 document.getElementById('diceClear').addEventListener('click', e => {
   e.currentTarget.blur();
