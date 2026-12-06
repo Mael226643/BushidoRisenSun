@@ -22,11 +22,15 @@ function normStats(st) {
   return { melee: String(st.melee ?? ''), tir: String(st.tir ?? ''), kiStat: Number(st.kiStat) || 0,
     boosts: Object.fromEntries(['melee', 'tir', 'mv', 'ki'].filter(k => b[k] !== undefined && String(b[k]).trim()).map(k => [k, String(b[k])])) };
 }
-const BOOST_NAMES = { melee: 'Mêlée', tir: 'Tir', mv: 'Mv', ki: 'Ki' };
-function statsText(st) {
+// Ligne de caractéristiques (liste des modèles, info-bulle) : chaque Ki Boost collé à sa caractéristique,
+// « Mêlée 2 (boost 3) » ; Mv (déplacement mv) seulement s'il a un boost
+function statsText(st, mv) {
   if (!st) return '';
-  const boosts = Object.entries(st.boosts || {}).map(([k, v]) => `${BOOST_NAMES[k]} ${v}`).join(', ');
-  return `Mêlée ${st.melee || '—'} · Tir ${st.tir || '—'} · Ki +${st.kiStat}/tour` + (boosts ? ` · Boost : ${boosts}` : '');
+  const bo = st.boosts || {}, boosted = (txt, k) => (bo[k] ? `${txt} (boost ${bo[k]})` : txt);
+  const parts = [boosted(`Mêlée ${st.melee || '—'}`, 'melee'), boosted(`Tir ${st.tir || '—'}`, 'tir')];
+  if (bo.mv) parts.push(boosted(`Mv ${mv || '—'}`, 'mv'));
+  parts.push(boosted(`Ki +${st.kiStat}/tour`, 'ki'));
+  return parts.join(' · ');
 }
 
 function normalizeBand(src, id) {

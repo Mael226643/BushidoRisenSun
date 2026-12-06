@@ -308,7 +308,7 @@ function modelList(key) {
       + (b.elsewhere ? ' elsewhere' : '') }, [
       elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '']),
       traitsOf(b).length ? elh('div', { className: 'mtraits', textContent: traitsOf(b).join(' · ') }) : '',
-      b.stats ? elh('div', { className: 'mstatsline', textContent: statsText(b.stats) }) : '',
+      b.stats ? elh('div', { className: 'mstatsline', textContent: statsText(b.stats, b.move) }) : '',
       b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),
         title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
       flInfo,

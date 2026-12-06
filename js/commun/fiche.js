@@ -3,7 +3,6 @@
 // figurine sélectionnée). Styles : css/fiche.css (classes .fiche, .fsec, .ftitle, .fig, .fline, .fmeta, .ftext, .elem).
 // Utilise h() de js/commun/outils.js (chargé avant).
 (() => {
-  const BOOST_LABELS = { melee: 'Mêlée', tir: 'Tir', mv: 'Mv', ki: 'Ki' };
   function ficheArmes(armes) {
     return armes.map(a => h('div', { class: 'fline' },
       h('b', { text: a.nom }), ` (${a.type === 'tir' ? 'tir' : 'mêlée'} ${a.force || ''}${a.portee ? ', ' + a.portee + '"' : ''})`,
@@ -28,11 +27,12 @@
     return out;
   }
   function figHeader(c, f) {
-    const boosts = Object.entries(f.boosts || {}).map(([k, v]) => `${BOOST_LABELS[k]} ${v}`).join(', ');
+    // Chaque Ki Boost collé à sa caractéristique : « Mêlée 2 (boost 3) »
+    const bo = f.boosts || {}, boosted = (txt, k) => (bo[k] ? `${txt} (boost ${bo[k]})` : txt);
     return [
       c.figurines.length > 1 ? h('div', { class: 'fig', text: `${f.nom} — ${f.cout} riz` }) : null,
-      h('div', { class: 'fline' }, `Mêlée ${f.melee || '—'} · Tir ${f.tir || '—'} · Mv ${f.deplacement} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie} · socle ${f.tailles.join('/')} mm`,
-        boosts ? h('span', { class: 'fmeta', text: ` · Ki Boost : ${boosts}` }) : null),
+      h('div', { class: 'fline' }, `${boosted(`Mêlée ${f.melee || '—'}`, 'melee')} · ${boosted(`Tir ${f.tir || '—'}`, 'tir')}`
+        + ` · ${boosted(`Mv ${f.deplacement}`, 'mv')} · ${boosted(`Ki ${f.kiStat}/${f.ki}`, 'ki')} · PV ${f.vie} · socle ${f.tailles.join('/')} mm`),
       h('div', { class: 'fline' }, h('b', { text: 'Traits : ' }), f.traitsTexte || '—'),
     ];
   }

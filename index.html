@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=10">
-<link rel="stylesheet" href="css/application.css?v=10">
-<script src="js/commun/outils.js?v=10"></script>
+<link rel="stylesheet" href="css/fiche.css?v=11">
+<link rel="stylesheet" href="css/application.css?v=11">
+<script src="js/commun/outils.js?v=11"></script>
 </head>
 <body>
 <div id="app">
@@ -281,7 +281,7 @@
     </ul>
     <h3>Carte de la figurine</h3>
     <ul>
-      <li>Sélectionner une figurine d'une bande du <b>constructeur</b> affiche sa carte contre le bord du plateau, du côté de son joueur (Joueur 1 à gauche, Joueur 2 à droite) : caractéristiques, Ki Boost, traits, armes, Ki Feats, Unique Effects, puis les Enhancements / Equipment attachés</li>
+      <li>Sélectionner une figurine d'une bande du <b>constructeur</b> affiche sa carte contre le bord du plateau, du côté de son joueur (Joueur 1 à gauche, Joueur 2 à droite) : caractéristiques avec leur Ki Boost collé, par exemple « Mêlée 2 (boost 3) » (aussi dans la liste des modèles et au survol), traits, armes, Ki Feats, Unique Effects, puis les Enhancements / Equipment attachés</li>
       <li><b>✕</b> masque la carte, <b>🂠 Carte</b> (barre d'outils) la réaffiche ; les figurines sans carte (bandes d'exemple, éditeur) n'en affichent pas</li>
     </ul>
     <h3>Mesurer</h3>
@@ -524,42 +524,42 @@
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="cartes.js"></script>
-<script src="js/commun/fiche.js?v=10"></script>
-<script src="etats.js?v=10"></script>
+<script src="js/commun/fiche.js?v=11"></script>
+<script src="etats.js?v=11"></script>
 <script src="socles.js"></script>
 <!-- Catalogue des décors (fichier externe) -->
 <script src="Decors/decors.js"></script>
 <!-- Scénarios (fichier externe) -->
 <script src="Scenario/scenarios.js"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=10"></script>
-<script src="js/application/figurines.js?v=10"></script>
-<script src="js/application/carte.js?v=10"></script>
-<script src="js/application/marqueurs.js?v=10"></script>
-<script src="js/application/obstacles.js?v=10"></script>
-<script src="js/application/chemin.js?v=10"></script>
-<script src="js/application/decors-table.js?v=10"></script>
-<script src="js/application/decors-regles.js?v=10"></script>
-<script src="js/application/bandes.js?v=10"></script>
-<script src="js/application/scenario.js?v=10"></script>
-<script src="js/application/tours-etapes.js?v=10"></script>
-<script src="js/application/suivi.js?v=10"></script>
-<script src="js/application/colonnes.js?v=10"></script>
-<script src="js/application/terrains-bande.js?v=10"></script>
-<script src="js/application/deploiement.js?v=10"></script>
-<script src="js/application/reserve.js?v=10"></script>
-<script src="js/application/flank.js?v=10"></script>
-<script src="js/application/mouvement.js?v=10"></script>
-<script src="js/application/validation.js?v=10"></script>
-<script src="js/application/tir.js?v=10"></script>
-<script src="js/application/mesure.js?v=10"></script>
-<script src="js/application/regle.js?v=10"></script>
-<script src="js/application/sauvegarde.js?v=10"></script>
-<script src="js/application/melee-des.js?v=10"></script>
-<script src="js/application/jet-des.js?v=10"></script>
-<script src="js/application/en-ligne.js?v=10"></script>
-<script src="js/application/editeur-bande.js?v=10"></script>
-<script src="js/application/commandes.js?v=10"></script>
-<script src="js/application/demarrage.js?v=10"></script>
+<script src="js/application/base.js?v=11"></script>
+<script src="js/application/figurines.js?v=11"></script>
+<script src="js/application/carte.js?v=11"></script>
+<script src="js/application/marqueurs.js?v=11"></script>
+<script src="js/application/obstacles.js?v=11"></script>
+<script src="js/application/chemin.js?v=11"></script>
+<script src="js/application/decors-table.js?v=11"></script>
+<script src="js/application/decors-regles.js?v=11"></script>
+<script src="js/application/bandes.js?v=11"></script>
+<script src="js/application/scenario.js?v=11"></script>
+<script src="js/application/tours-etapes.js?v=11"></script>
+<script src="js/application/suivi.js?v=11"></script>
+<script src="js/application/colonnes.js?v=11"></script>
+<script src="js/application/terrains-bande.js?v=11"></script>
+<script src="js/application/deploiement.js?v=11"></script>
+<script src="js/application/reserve.js?v=11"></script>
+<script src="js/application/flank.js?v=11"></script>
+<script src="js/application/mouvement.js?v=11"></script>
+<script src="js/application/validation.js?v=11"></script>
+<script src="js/application/tir.js?v=11"></script>
+<script src="js/application/mesure.js?v=11"></script>
+<script src="js/application/regle.js?v=11"></script>
+<script src="js/application/sauvegarde.js?v=11"></script>
+<script src="js/application/melee-des.js?v=11"></script>
+<script src="js/application/jet-des.js?v=11"></script>
+<script src="js/application/en-ligne.js?v=11"></script>
+<script src="js/application/editeur-bande.js?v=11"></script>
+<script src="js/application/commandes.js?v=11"></script>
+<script src="js/application/demarrage.js?v=11"></script>
 </body>
 </html>
