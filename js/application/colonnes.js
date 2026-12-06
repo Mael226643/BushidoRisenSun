@@ -29,7 +29,7 @@ function applyCol(k, c) {
   const clamp = (v, max) => Math.max(0, Math.min(max, Number(v) || 0));
   mine.forEach((b, i) => {
     const m = c.models[i] || {};
-    b.vie = clamp(m.vie, b.vieMax); b.ki = clamp(m.ki, b.kiMax); b.act = clamp(m.act, MAX_ACTIVATIONS);
+    b.vie = clamp(m.vie, b.vieMax); b.ki = clamp(m.ki, b.kiMax); b.act = clamp(m.act, ACT_LIMIT);
     b.etats = normEtats(m.etats);
     b.g.classList.toggle('ko', b.vie === 0);
     drawActivations(b);
@@ -263,7 +263,7 @@ function modelList(key) {
     const stat = (label, stat, max) => elh('span', { className: 'stat' }, [
       elh('span', { className: 'slbl', textContent: label }),
       elh('button', { textContent: '−', disabled: b[stat] <= 0, onclick: () => adjustStat(b, stat, -1) }),
-      elh('span', { className: 'sval', textContent: `${b[stat]}/${max}` }),
+      elh('span', { className: 'sval', textContent: stat === 'act' ? String(b[stat]) : `${b[stat]}/${max}` }), // Act : nombre seul (jusqu'à 3)
       elh('button', { textContent: '+', disabled: b[stat] >= max, onclick: () => adjustStat(b, stat, 1) }),
     ]);
     const name = elh('button', { className: 'mname', textContent: b.name || BASE_SIZES[b.sizeMm],
@@ -303,7 +303,7 @@ function modelList(key) {
     const actStat = b.elsewhere
       ? elh('span', { className: 'stat' }, [elh('span', { className: 'slbl', textContent: 'Act' }),
         elh('span', { className: 'sval', textContent: '—', title: 'Pas d\'activation Elsewhere' })])
-      : stat('Act', 'act', MAX_ACTIVATIONS);
+      : stat('Act', 'act', ACT_LIMIT);
     const row = elh('div', { className: 'mrow' + (b.vie === 0 ? ' ko' : '') + (b === selected ? ' sel' : '')
       + (b.elsewhere ? ' elsewhere' : '') }, [
       elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '']),

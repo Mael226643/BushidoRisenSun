@@ -17,6 +17,7 @@ const FRONT_ZONE = 1;      // pouces : profondeur de la zone de contrôle de cha
 // Caractéristiques par défaut des modèles (socles.js : vie, ki) et taille maximale d'une liste
 const DEFAULT_VIE = 5, DEFAULT_KI = 6, MAX_MODELS_PER_LIST = 15;
 const MAX_ACTIVATIONS = 2; // pastilles d'activation par figurine (gérées à la main par les joueurs)
+const ACT_LIMIT = 3;       // maximum du compteur (3e activation bonus de certaines figurines, ajoutée à la main)
 const DEPLOY_MARGIN = 0;  // pouces entre le bord du plateau et la première rangée (0 = contre le bord)
 const DEPLOY_GAP = 0.5;    // pouces entre deux socles voisins
 const MIN_SCALE = 8;     // px par pouce

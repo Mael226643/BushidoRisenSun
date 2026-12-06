@@ -37,7 +37,7 @@ function createBase(sizeMm, x, y, opts = {}) {
   // vie / ki : compteurs courants, bornés par vieMax / kiMax (PV pleins et Ki à 0 au départ)
   const base = { id: nextId++, sizeMm, r, x, y, angle, impassable: true, name, list, move, color,
     vieMax, kiMax, vie: vie === null ? vieMax : Math.max(0, Math.min(vieMax, vie)), ki: Math.max(0, Math.min(kiMax, ki)),
-    act: Math.max(0, Math.min(MAX_ACTIVATIONS, act)) };
+    act: Math.max(0, Math.min(ACT_LIMIT, act)) };
   for (const t of TRAITS) base[t.key] = opts[t.key] === true;
   // Flank : elsewhere = hors de la table ; flankTurn / flankEdge = tour et bord d'arrivée (cachés) ;
   // arriving = en cours de pose le long du bord ; srcIndex = rang dans la liste de socles.js
@@ -193,12 +193,12 @@ function removeBase(b) {
 }
 
 // Pastilles d'activation à l'arrière du socle (repère du socle : l'avant est vers -y) :
-// pleine = activation disponible, vide = utilisée
+// pleine = activation disponible, vide = utilisée ; une 3e pastille seulement à 3 activations
 function drawActivations(b) {
   b.actG.replaceChildren();
-  const pr = Math.max(0.07, b.r * 0.16), y = b.r * 0.55;
-  for (let i = 0; i < MAX_ACTIVATIONS; i++) {
-    const x = (i - (MAX_ACTIVATIONS - 1) / 2) * pr * 2.6;
+  const pr = Math.max(0.07, b.r * 0.16), y = b.r * 0.55, n = Math.max(MAX_ACTIVATIONS, b.act);
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * pr * 2.6;
     el('circle', { cx: x, cy: y, r: pr, fill: i < b.act ? '#fff' : 'none', stroke: '#000',
       'stroke-width': 0.03 }, b.actG);
   }
@@ -214,7 +214,7 @@ function resetActivations(listKey) {
 // Ajoute / retire des compteurs de PV, de Ki ou d'activation, sans dépasser le maximum ni descendre sous 0
 function adjustStat(b, stat, delta) {
   if (!colEditable(playerOfList(b.list))) return; // en ligne : seulement ses propres figurines
-  const max = stat === 'vie' ? b.vieMax : stat === 'ki' ? b.kiMax : MAX_ACTIVATIONS;
+  const max = stat === 'vie' ? b.vieMax : stat === 'ki' ? b.kiMax : ACT_LIMIT;
   b[stat] = Math.max(0, Math.min(max, b[stat] + delta));
   if (b.kami && stat === 'ki') b.vie = b.ki; // Kami : le Ki sert de PV
   b.g.classList.toggle('ko', b.vie === 0);

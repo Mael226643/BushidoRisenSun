@@ -78,7 +78,7 @@ function showTooltip(b, e) {
   tooltip.textContent = b.name + traitsOf(b).map(t => ' — ' + t).join('')
     + (b.stats ? ` — ${statsText(b.stats, b.move)}` : '')
     + (b.equipements.length ? ` — ⚙ ${b.equipements.join(', ')}` : '')
-    + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}/${MAX_ACTIVATIONS}` + (b.vie === 0 ? ' — hors de combat' : '')
+    + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}` + (b.vie === 0 ? ' — hors de combat' : '')
     + (stateList(b).length ? ' — États : ' + stateList(b).map(([d, v]) => stateLabel(d, v)).join(', ') : '');
   tooltip.classList.remove('wrap');
   tooltip.classList.add('visible');
