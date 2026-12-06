@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=9">
-<link rel="stylesheet" href="css/application.css?v=9">
-<script src="js/commun/outils.js?v=9"></script>
+<link rel="stylesheet" href="css/fiche.css?v=10">
+<link rel="stylesheet" href="css/application.css?v=10">
+<script src="js/commun/outils.js?v=10"></script>
 </head>
 <body>
 <div id="app">
@@ -238,6 +238,7 @@
       <li>En <b>course</b> et en <b>charge</b>, le socle s'oriente dans la direction du mouvement</li>
       <li><b>Traits</b> (au survol et dans la liste des modèles) : <b>Cloudwalk</b> / <b>Intangible</b> passent par-dessus figurines, décors et zones de contrôle (en ligne droite) sans pouvoir finir sur un socle ni un décor Impassable ; <b>Evasive</b> ignore les zones de contrôle ennemies ; <b>Agile</b> / <b>Intangible</b> peuvent quitter le contact et tirer au contact ; <b>Split Attack</b> : en mêlée / charge les zones de contrôle ne bloquent déjà pas</li>
       <li>Seules les zones de contrôle <b>ennemies</b> bloquent</li>
+      <li>Poussée contre un socle ou un obstacle (Marche, Mêlée, Move…), la figurine se place au plus près du pointeur, <b>au contact</b>, en suivant l'arrondi du socle ; entre deux socles proches elle se cale au contact des deux (aimant à 0,1"). Au contact, pas d'aimantation de la distance. <b>Split Attack</b> : charger le premier ennemi, puis un mouvement <b>Mêlée</b> (ou Move) pour glisser autour de lui jusqu'au second, puis <b>⚔ Face à face</b></li>
       <li>Quitter le contact d'un ennemi affiche « Sortie de mêlée : Disengage requis » (rappel, non bloquant), sauf Agile / Intangible</li>
       <li><b>Tir</b> : se déplace comme une marche ; le modèle sélectionné affiche vers chaque ennemi la distance de tir à vol d'oiseau (bord à bord, sans tenir compte des obstacles) sur un seul trait : bleu s'il y a une ligne de vue (« couvert » si la cible en bénéficie : à 1" ou moins d'un décor Obscuring, d'un Blocking qui la cache en partie, ou d'une haie / muret bas que la ligne traverse ; les figurines ne donnent pas de couvert), gris « pas de LdV » sinon ; « Tir impossible » s'il est au contact ou dans la zone de contrôle d'un ennemi. Trait <b>Aware</b> : vue à 360°</li>
       <li><b>Course / Charge</b> : ligne droite uniquement, depuis la position de départ vers le pointeur ; la figurine s'arrête au contact du premier obstacle sur la ligne (figurine, décor Impassable, zone de contrôle ennemie en course), sans glisser ni contourner ; Difficult compte double et Ideal donne +2" sur la ligne ; pas d'étape intermédiaire. Cloudwalk / Intangible : la ligne passe par-dessus, sans finir sur un socle ni un Impassable</li>
@@ -523,42 +524,42 @@
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="cartes.js"></script>
-<script src="js/commun/fiche.js?v=9"></script>
-<script src="etats.js?v=9"></script>
+<script src="js/commun/fiche.js?v=10"></script>
+<script src="etats.js?v=10"></script>
 <script src="socles.js"></script>
 <!-- Catalogue des décors (fichier externe) -->
 <script src="Decors/decors.js"></script>
 <!-- Scénarios (fichier externe) -->
 <script src="Scenario/scenarios.js"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=9"></script>
-<script src="js/application/figurines.js?v=9"></script>
-<script src="js/application/carte.js?v=9"></script>
-<script src="js/application/marqueurs.js?v=9"></script>
-<script src="js/application/obstacles.js?v=9"></script>
-<script src="js/application/chemin.js?v=9"></script>
-<script src="js/application/decors-table.js?v=9"></script>
-<script src="js/application/decors-regles.js?v=9"></script>
-<script src="js/application/bandes.js?v=9"></script>
-<script src="js/application/scenario.js?v=9"></script>
-<script src="js/application/tours-etapes.js?v=9"></script>
-<script src="js/application/suivi.js?v=9"></script>
-<script src="js/application/colonnes.js?v=9"></script>
-<script src="js/application/terrains-bande.js?v=9"></script>
-<script src="js/application/deploiement.js?v=9"></script>
-<script src="js/application/reserve.js?v=9"></script>
-<script src="js/application/flank.js?v=9"></script>
-<script src="js/application/mouvement.js?v=9"></script>
-<script src="js/application/validation.js?v=9"></script>
-<script src="js/application/tir.js?v=9"></script>
-<script src="js/application/mesure.js?v=9"></script>
-<script src="js/application/regle.js?v=9"></script>
-<script src="js/application/sauvegarde.js?v=9"></script>
-<script src="js/application/melee-des.js?v=9"></script>
-<script src="js/application/jet-des.js?v=9"></script>
-<script src="js/application/en-ligne.js?v=9"></script>
-<script src="js/application/editeur-bande.js?v=9"></script>
-<script src="js/application/commandes.js?v=9"></script>
-<script src="js/application/demarrage.js?v=9"></script>
+<script src="js/application/base.js?v=10"></script>
+<script src="js/application/figurines.js?v=10"></script>
+<script src="js/application/carte.js?v=10"></script>
+<script src="js/application/marqueurs.js?v=10"></script>
+<script src="js/application/obstacles.js?v=10"></script>
+<script src="js/application/chemin.js?v=10"></script>
+<script src="js/application/decors-table.js?v=10"></script>
+<script src="js/application/decors-regles.js?v=10"></script>
+<script src="js/application/bandes.js?v=10"></script>
+<script src="js/application/scenario.js?v=10"></script>
+<script src="js/application/tours-etapes.js?v=10"></script>
+<script src="js/application/suivi.js?v=10"></script>
+<script src="js/application/colonnes.js?v=10"></script>
+<script src="js/application/terrains-bande.js?v=10"></script>
+<script src="js/application/deploiement.js?v=10"></script>
+<script src="js/application/reserve.js?v=10"></script>
+<script src="js/application/flank.js?v=10"></script>
+<script src="js/application/mouvement.js?v=10"></script>
+<script src="js/application/validation.js?v=10"></script>
+<script src="js/application/tir.js?v=10"></script>
+<script src="js/application/mesure.js?v=10"></script>
+<script src="js/application/regle.js?v=10"></script>
+<script src="js/application/sauvegarde.js?v=10"></script>
+<script src="js/application/melee-des.js?v=10"></script>
+<script src="js/application/jet-des.js?v=10"></script>
+<script src="js/application/en-ligne.js?v=10"></script>
+<script src="js/application/editeur-bande.js?v=10"></script>
+<script src="js/application/commandes.js?v=10"></script>
+<script src="js/application/demarrage.js?v=10"></script>
 </body>
 </html>

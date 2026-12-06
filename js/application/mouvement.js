@@ -54,7 +54,7 @@ function startDrag(e, base) {
 const SNAP_STEP = 0.5; // pouces
 const SNAP_TOL = 0.12; // pouces de part et d'autre de chaque valeur ronde
 function snapLeg(b, p) {
-  if (touchesEdge(b, p)) return p; // calé contre le bord : pas d'aimantation
+  if (touchesEdge(b, p) || touchesShape(b, p)) return p; // calé contre le bord ou au contact : pas d'aimantation
   const A = legStart(drag);
   const sp = shortestPath(b, A, p);
   if (!sp) return p;

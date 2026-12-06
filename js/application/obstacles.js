@@ -175,9 +175,85 @@ function sweep(p, t, shapes) {
   return { s: best, normal };
 }
 
-// Déplacement contraint : s'arrête au contact d'un obstacle puis glisse le long de son bord
+// Déplacement contraint : s'arrête au contact d'un obstacle puis glisse le long de son bord.
+// Pointeur poussé dans un obstacle : place libre la plus proche du pointeur, exactement au contact
+// (suit l'arrondi des socles, se cale dans le creux entre deux socles — mêlée à plusieurs, Split
+// Attack), si on peut y glisser depuis la position actuelle ; sinon glissement le long de la tangente.
 function constrainedMove(b, target) {
   const shapes = shapesFor(b);
+  const p = tangentSlide(b, target, shapes);
+  if (!shapes.some(sh => insideShape(target, sh, 0))) return p;
+  const c = contactSpot(target, shapes);
+  if (!c) return p;
+  const q = clampToBoard(b, c.x, c.y);
+  if (shapes.some(sh => insideShape(q, sh, 0))) return p;
+  return slideClear({ x: b.x, y: b.y }, q, shapes) ? q : p;
+}
+
+// ---- Contact : place libre la plus proche, creux entre deux socles -------------------------
+const PUSH_EPS = 1e-4;   // pouces : marge hors de la forme (contact sans chevauchement)
+const NOTCH_SNAP = 0.1;  // pouces : aimant vers le creux au contact de deux socles
+const SLIDE_TOL = 0.03;  // pouces : enfoncement toléré en glissant le long d'un arrondi
+
+// Point le plus proche de x sur le bord de la forme (juste à l'extérieur)
+function projectOut(x, sh) {
+  if (sh.kind === 'circle') {
+    const dx = x.x - sh.x, dy = x.y - sh.y, d = Math.hypot(dx, dy) || 1e-9;
+    return { x: sh.x + dx / d * (sh.R + PUSH_EPS), y: sh.y + dy / d * (sh.R + PUSH_EPS) };
+  }
+  let best = Infinity, k = 0;
+  sh.pts.forEach((v, i) => {
+    const d = sh.nrm[i].x * (x.x - v.x) + sh.nrm[i].y * (x.y - v.y);
+    if (d < best) { best = d; k = i; }
+  });
+  return { x: x.x - sh.nrm[k].x * (best + PUSH_EPS), y: x.y - sh.nrm[k].y * (best + PUSH_EPS) };
+}
+
+// Points au contact de deux cercles à la fois (creux entre deux socles), 0 ou 2 points
+function circleCross(a, c) {
+  const R1 = a.R + PUSH_EPS, R2 = c.R + PUSH_EPS, dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
+  if (d < 1e-9 || d > R1 + R2 || d < Math.abs(R1 - R2)) return [];
+  const l = (R1 * R1 - R2 * R2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, R1 * R1 - l * l));
+  const mx = a.x + dx * l / d, my = a.y + dy * l / d;
+  return [{ x: mx - dy * h / d, y: my + dx * h / d }, { x: mx + dy * h / d, y: my - dx * h / d }];
+}
+
+// Place libre la plus proche de target au contact d'une forme, ou d'un creux entre deux socles
+// (préféré s'il est à moins de NOTCH_SNAP) ; null si aucune
+function contactSpot(target, shapes) {
+  const free = c => c && !shapes.some(sh => insideShape(c, sh, 0));
+  const dist = c => Math.hypot(c.x - target.x, c.y - target.y);
+  const singles = shapes.map(sh => projectOut(target, sh)).filter(free);
+  const circles = shapes.filter(sh => sh.kind === 'circle'), notches = [];
+  for (let i = 0; i < circles.length; i++) {
+    for (let j = i + 1; j < circles.length; j++) notches.push(...circleCross(circles[i], circles[j]).filter(free));
+  }
+  let best = null;
+  for (const c of [...singles, ...notches]) if (!best || dist(c) < dist(best)) best = c;
+  if (!best) return null;
+  let near = null;
+  for (const c of notches) {
+    const d = Math.hypot(c.x - best.x, c.y - best.y);
+    if (d <= NOTCH_SNAP && (!near || d < near.d)) near = { c, d };
+  }
+  return near ? near.c : best;
+}
+
+// Peut-on glisser de p à q ? (segment échantillonné, léger enfoncement toléré le long d'un arrondi)
+function slideClear(p, q, shapes) {
+  const n = Math.max(2, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 0.05));
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, m = { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+    if (shapes.some(sh => insideShape(m, sh, SLIDE_TOL))) return false;
+  }
+  return true;
+}
+
+// Le socle (centre en p) est-il au contact d'un obstacle ? (pas d'aimantation de distance dans ce cas)
+const touchesShape = (b, p) => shapesFor(b).some(sh => !insideShape(p, sh, 0) && insideShape(p, sh, -1e-3));
+
+// Glissement simple : s'arrête au premier obstacle puis suit la tangente (3 rebonds au plus)
+function tangentSlide(b, target, shapes) {
   let p = { x: b.x, y: b.y };
   let t = target;
   for (let iter = 0; iter < 3; iter++) {
