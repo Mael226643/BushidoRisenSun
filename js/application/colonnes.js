@@ -18,7 +18,7 @@ function colState(k) {
   return JSON.parse(JSON.stringify({
     gen: gameGen,
     models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats })),
-    passTokens: passTokens[k], events: eventsPlayed[k], kiCommun: kiCommun[k] || {},
+    passTokens: passTokens[k], events: eventsPlayed[k], kiCommun: kiCommun[k] || {}, preordain: preordain[k],
     player: scen ? scen.players[k] : null,
   }));
 }
@@ -37,6 +37,7 @@ function applyCol(k, c) {
   passTokens[k] = clamp(c.passTokens, PASS_MAX);
   eventsPlayed[k] = Array.isArray(c.events) ? c.events.map(Number) : [];
   kiCommun[k] = { ...(c.kiCommun || {}) };
+  if ('preordain' in c) preordain[k] = normalizePreordain(c.preordain);
   if (scen && c.player && scen.players[k]) Object.assign(scen.players[k], c.player);
   scheduleNames();
   renderStates();
@@ -128,6 +129,7 @@ function bandCardsList(key) {
       });
       box.append(elh('div', { className: 'bcrow' + (played ? ' played' : ''), title: ev.texte || ev.nom },
         [cb, cardLink(key, 'evenement', i, ev.nom, 'bcname'), elh('span', { className: 'bccost', textContent: ev.cout ?? '' })]));
+      if (i === preordainIdx(key)) box.append(preordainRow(key));
     });
   }
   return box;
@@ -340,6 +342,73 @@ function modelList(key) {
 
 // Events joués (rang dans band.evenements), par joueur : état de partie (sauvegardé)
 let eventsPlayed = { j1: [], j2: [] };
+// ---- Preordain (Event Ronin) ----------------------------------------------------------------
+// « Before Deployment, roll 2D6 and note down their values » : bouton « 🎲 Lancer 2D6 » sur la ligne de
+// l'Event (une fois), valeurs publiques. Avant n'importe quel lancer (jet simple, dés de mêlée, choix
+// secret de mêlée), le propriétaire peut remplacer un dé par une valeur : le dé est fixé (doré, ne se
+// relance pas) et la valeur est utilisée (barrée) ; les deux utilisées → Event coché « joué »
+// (défaussée). Réserver une valeur la marque utilisée ; annuler avant le lancer la rend.
+// État de la colonne du joueur (colState / applyCol), enregistré (preordain, v27).
+let preordain = { j1: null, j2: null }; // par joueur : null (pas lancé) ou { v: [a, b], used: [bool, bool] }
+const preordainIdx = k => {
+  const band = bandOf(k);
+  return band ? band.evenements.findIndex(ev => String(ev.nom || '').trim().toLowerCase() === 'preordain') : -1;
+};
+const hasPreordain = k => preordainIdx(k) >= 0;
+// Valeurs encore disponibles : [{ i, v }]
+const preordainLeft = k => { const p = preordain[k]; return p && hasPreordain(k) ? p.v.map((v, i) => ({ i, v })).filter(o => !p.used[o.i]) : []; };
+// Le propriétaire seul (en ligne : sa colonne ; avant la partie, il faut aussi la main)
+const canUsePreordain = k => hasPreordain(k) && colEditable(k) && (phase === 'jeu' || !netLocked());
+function normalizePreordain(p) {
+  if (!p || !Array.isArray(p.v) || p.v.length !== 2) return null;
+  const v = p.v.map(x => Math.max(1, Math.min(6, Math.round(Number(x)) || 1)));
+  return { v, used: [0, 1].map(i => !!(Array.isArray(p.used) && p.used[i])) };
+}
+function rollPreordain(k) {
+  if (!canUsePreordain(k) || preordain[k]) return;
+  preordain[k] = { v: [d6(), d6()], used: [false, false] };
+  preordainChanged();
+}
+// Marque une valeur utilisée (réservée pour un lancer) ou la rend ; Event « joué » quand les deux sont utilisées
+function setPreordainUsed(k, i, used) {
+  const p = preordain[k];
+  if (!p || !canUsePreordain(k) || p.used[i] === used) return false;
+  const wasAll = p.used.every(Boolean);
+  p.used[i] = used;
+  const idx = preordainIdx(k), all = p.used.every(Boolean);
+  if (all && !wasAll) eventsPlayed[k] = [...new Set([...eventsPlayed[k], idx])];
+  if (!all && wasAll) eventsPlayed[k] = eventsPlayed[k].filter(x => x !== idx);
+  preordainChanged();
+  return true;
+}
+// Colonne et fenêtres de dés ouvertes redessinées
+function preordainChanged() {
+  renderTracker();
+  if (!jetModal.hidden) renderJet();
+  if (!document.getElementById('diceModal').hidden) renderDice();
+}
+// Petit dé de Preordain (doré ; barré une fois utilisé)
+const preChip = (v, used, props = {}) => elh(props.onclick ? 'button' : 'span',
+  { className: 'pre-chip' + (used ? ' used' : ''), textContent: v, ...props });
+function preordainRow(key) {
+  const p = preordain[key];
+  const kids = [elh('span', { className: 'pre-lbl', textContent: 'Preordain' })];
+  if (!p) kids.push(elh('button', { textContent: '🎲 Lancer 2D6', disabled: !canUsePreordain(key),
+    title: 'Avant le déploiement : lancer 2D6 et noter leurs valeurs (visibles des deux joueurs)',
+    onclick: e => { e.currentTarget.blur(); rollPreordain(key); } }));
+  else {
+    p.v.forEach((v, i) => kids.push(preChip(v, p.used[i], { title: p.used[i] ? 'Valeur utilisée' : 'Valeur disponible : à utiliser dans une fenêtre de dés, avant le lancer' })));
+    if (p.used.every(Boolean)) kids.push(elh('span', { className: 'pre-done', textContent: 'défaussée' }));
+  }
+  return elh('div', { className: 'pre-row' }, kids);
+}
+// Rappel en haut des fenêtres de dés : « Preordain disponible : 6, 2 »
+function preordainHint() {
+  const parts = ['j1', 'j2'].filter(k => preordainLeft(k).length)
+    .map(k => `${playerName(k)} : ${preordainLeft(k).map(o => o.v).join(', ')}`);
+  return parts.length ? elh('div', { className: 'pre-hint', textContent: `★ Preordain disponible — ${parts.join(' · ')}` }) : '';
+}
+
 // Ki de la réserve commune des cartes communales, par joueur : { j1: { nomCarte: n }, j2: … }
 let kiCommun = { j1: {}, j2: {} };
 // Pass Tokens de chaque joueur (compteur manuel, sauvegardé)

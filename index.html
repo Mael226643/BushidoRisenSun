@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=16">
-<link rel="stylesheet" href="css/application.css?v=16">
-<script src="js/commun/outils.js?v=16"></script>
+<link rel="stylesheet" href="css/fiche.css?v=17">
+<link rel="stylesheet" href="css/application.css?v=17">
+<script src="js/commun/outils.js?v=17"></script>
 </head>
 <body>
 <div id="app">
@@ -357,6 +357,7 @@
     <h3>Dés</h3>
     <ul>
       <li><b>🎲 Jet de dés</b> : choisir le nombre de dés (1 à 20) avec − / +, puis <b>Lancer</b> ; les dés sont rangés du plus haut au plus bas et la fenêtre indique qui a lancé (à un seul écran : choix <b>Pour</b> Joueur 1 / Joueur 2). Cliquer sur des dés puis <b>Relancer la sélection</b> ; les dés sont à nouveau triés. En ligne, chaque joueur peut lancer à tout moment, même sans la main, et le jet s'affiche chez les deux. Le dernier jet est enregistré</li>
+      <li><b>★ Preordain</b> (Event) : sur sa ligne dans la colonne, <b>🎲 Lancer 2D6</b> (avant le déploiement, une seule fois) ; les deux valeurs restent affichées, visibles des deux joueurs. Avant n'importe quel lancer, son propriétaire peut remplacer un dé par une de ces valeurs : dans <b>Jet de dés</b> (clic sur la valeur dans la ligne ★ Preordain), dans <b>Dés de mêlée</b> (bouton <b>★ Preordain</b> du pool visé, le sien ou celui de l'adversaire) ou dans le choix secret <b>⚔ Mêlée</b> (liste ★ Preordain : valeur et pool visé, révélé avec les dés). Le dé fixé est doré (★) et ne se relance pas ; la valeur est barrée dans la colonne (un nouveau clic avant le lancer l'annule). Quand les deux valeurs sont utilisées, l'Event est coché « joué » (défaussée). Un rappel « Preordain disponible » s'affiche dans les fenêtres de dés</li>
       <li><b>🎲 Dés de mêlée</b> : chaque joueur choisit ses dés d'<b>attaque</b> et de <b>défense</b> (0 à 10), puis <b>Lancer</b> : les deux pools des deux joueurs s'affichent. Sous les dés d'attaque, une liste <b>Attaque spéciale</b>, sous les dés de défense une liste <b>Défense spéciale</b> (<b>Bluff</b> = aucune technique, par défaut ; techniques exceptionnelles en fin de liste), avec le rappel de l'effet ; changer de technique n'efface pas les dés</li>
       <li><b>⚔ Mêlée</b> (bandeau de partie) : un bloc s'ouvre en haut de la fiche de chaque joueur. Chacun choisit sa figurine engagée (son <b>Melee</b> est affiché comme repère, préchoisie si une figurine sélectionnée est au contact d'un ennemi), ses dés d'attaque et de défense, son <b>attaque spéciale</b> et sa <b>défense spéciale</b> (Bluff par défaut ; un avertissement rappelle qu'une seule technique est permise par échange, sans rien bloquer ; le coût en dés n'est pas retiré), puis <b>✔ J'ai choisi</b> : le choix est masqué (<b>Modifier</b> tant que l'adversaire n'a pas choisi). Quand les deux ont choisi, les dés sont lancés, les techniques révélées et recopiées dans la fenêtre <b>Dés de mêlée</b>, qui s'ouvre ; <b>Nouvel échange</b> ou <b>Terminer</b>. En ligne, chacun règle son bloc sur son écran, même sans la main. Non enregistré</li>
       <li>Cliquer sur des dés pour les sélectionner, puis <b>Relancer la sélection</b> ; un dé relancé porte le signe ↻</li>
@@ -382,6 +383,7 @@
     <h2>Dés de mêlée</h2>
     <p class="dice-hint">Chaque joueur choisit ses dés d'attaque et de défense, puis <b>Lancer</b>.
       Cliquez sur des dés pour les sélectionner, puis <b>Relancer la sélection</b>.</p>
+    <div id="dicePre"></div>
     <div id="diceCols" class="dice-cols lockable"></div>
     <div class="dice-actions">
       <button id="diceRoll" class="primary lockable">🎲 Lancer</button>
@@ -405,6 +407,7 @@
       <span id="jetCount" class="val"></span>
       <button id="jetPlus" title="Un dé de plus">+</button>
     </div>
+    <div id="jetPre" class="pre-box"></div>
     <div id="jetWho" class="jet-who"></div>
     <div id="jetDice" class="dice-row"></div>
     <div class="dice-actions">
@@ -527,43 +530,43 @@
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="cartes.js"></script>
-<script src="js/commun/fiche.js?v=16"></script>
-<script src="etats.js?v=16"></script>
-<script src="techniques.js?v=16"></script>
+<script src="js/commun/fiche.js?v=17"></script>
+<script src="etats.js?v=17"></script>
+<script src="techniques.js?v=17"></script>
 <script src="socles.js"></script>
 <!-- Catalogue des décors (fichier externe) -->
 <script src="Decors/decors.js"></script>
 <!-- Scénarios (fichier externe) -->
 <script src="Scenario/scenarios.js"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=16"></script>
-<script src="js/application/figurines.js?v=16"></script>
-<script src="js/application/carte.js?v=16"></script>
-<script src="js/application/marqueurs.js?v=16"></script>
-<script src="js/application/obstacles.js?v=16"></script>
-<script src="js/application/chemin.js?v=16"></script>
-<script src="js/application/decors-table.js?v=16"></script>
-<script src="js/application/decors-regles.js?v=16"></script>
-<script src="js/application/bandes.js?v=16"></script>
-<script src="js/application/scenario.js?v=16"></script>
-<script src="js/application/tours-etapes.js?v=16"></script>
-<script src="js/application/suivi.js?v=16"></script>
-<script src="js/application/colonnes.js?v=16"></script>
-<script src="js/application/terrains-bande.js?v=16"></script>
-<script src="js/application/deploiement.js?v=16"></script>
-<script src="js/application/reserve.js?v=16"></script>
-<script src="js/application/flank.js?v=16"></script>
-<script src="js/application/mouvement.js?v=16"></script>
-<script src="js/application/validation.js?v=16"></script>
-<script src="js/application/tir.js?v=16"></script>
-<script src="js/application/mesure.js?v=16"></script>
-<script src="js/application/regle.js?v=16"></script>
-<script src="js/application/sauvegarde.js?v=16"></script>
-<script src="js/application/melee-des.js?v=16"></script>
-<script src="js/application/jet-des.js?v=16"></script>
-<script src="js/application/en-ligne.js?v=16"></script>
-<script src="js/application/editeur-bande.js?v=16"></script>
-<script src="js/application/commandes.js?v=16"></script>
-<script src="js/application/demarrage.js?v=16"></script>
+<script src="js/application/base.js?v=17"></script>
+<script src="js/application/figurines.js?v=17"></script>
+<script src="js/application/carte.js?v=17"></script>
+<script src="js/application/marqueurs.js?v=17"></script>
+<script src="js/application/obstacles.js?v=17"></script>
+<script src="js/application/chemin.js?v=17"></script>
+<script src="js/application/decors-table.js?v=17"></script>
+<script src="js/application/decors-regles.js?v=17"></script>
+<script src="js/application/bandes.js?v=17"></script>
+<script src="js/application/scenario.js?v=17"></script>
+<script src="js/application/tours-etapes.js?v=17"></script>
+<script src="js/application/suivi.js?v=17"></script>
+<script src="js/application/colonnes.js?v=17"></script>
+<script src="js/application/terrains-bande.js?v=17"></script>
+<script src="js/application/deploiement.js?v=17"></script>
+<script src="js/application/reserve.js?v=17"></script>
+<script src="js/application/flank.js?v=17"></script>
+<script src="js/application/mouvement.js?v=17"></script>
+<script src="js/application/validation.js?v=17"></script>
+<script src="js/application/tir.js?v=17"></script>
+<script src="js/application/mesure.js?v=17"></script>
+<script src="js/application/regle.js?v=17"></script>
+<script src="js/application/sauvegarde.js?v=17"></script>
+<script src="js/application/melee-des.js?v=17"></script>
+<script src="js/application/jet-des.js?v=17"></script>
+<script src="js/application/en-ligne.js?v=17"></script>
+<script src="js/application/editeur-bande.js?v=17"></script>
+<script src="js/application/commandes.js?v=17"></script>
+<script src="js/application/demarrage.js?v=17"></script>
 </body>
 </html>

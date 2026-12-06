@@ -85,6 +85,26 @@ kbd { background: #3a3d43; border: 1px solid #555; border-bottom-width: 2px; bor
 .die.rerolled::after { content: '↻'; position: absolute; top: -7px; right: -6px; font-size: 12px;
   color: #4fd1ff; background: var(--panel); border-radius: 50%; padding: 0 2px; }
 .dice-empty { color: var(--muted); font-size: 12px; align-self: center; }
+/* Preordain : dés fixés (dorés), petites valeurs notées, rappel */
+.die.pre { border-color: #d4a017; background: #fff4c8; box-shadow: 0 0 0 2px rgba(212, 160, 23, 0.6); cursor: default; }
+.die.pre::before { content: '★'; position: absolute; top: -8px; left: -6px; font-size: 12px; color: #ffd54a;
+  background: var(--panel); border-radius: 50%; padding: 0 2px; }
+.pre-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 4px;
+  border-radius: 5px; border: 2px solid #d4a017; background: #fff4c8; color: #111; font: 700 13px system-ui, sans-serif; }
+button.pre-chip { cursor: pointer; }
+button.pre-chip:disabled { cursor: default; opacity: 0.6; }
+.pre-chip.used { text-decoration: line-through; opacity: 0.45; background: #ddd; border-color: #888; }
+.pre-chip.held { box-shadow: 0 0 0 3px rgba(255, 213, 74, 0.7); }
+.pre-row, .pre-line { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 2px 0 4px; font-size: 12px; }
+.pre-row { padding-left: 22px; }
+.pre-row .pre-lbl { color: #ffd54a; }
+.pre-row button:not(.pre-chip) { padding: 1px 7px; font-size: 12px; }
+.pre-done { color: var(--muted); font-style: italic; font-size: 11px; }
+.pre-hint { color: #ffd54a; font-size: 12.5px; margin: -4px 0 8px; }
+.pre-box { margin-bottom: 6px; }
+.pre-btn { padding: 0 6px; font-size: 11.5px; margin-left: auto; }
+.pre-btn.on { border-color: #ffd54a; color: #ffd54a; }
+.melee-box .pre-select { max-width: 48%; }
 /* Jet de dés simple */
 .jet-box { width: min(560px, calc(100% - 32px)); }
 .jet-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }

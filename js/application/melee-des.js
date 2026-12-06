@@ -13,12 +13,21 @@
 // défaut (aucune) ; révélées avec les dés et recopiées dans la fenêtre de dés. Aucune règle appliquée
 // (coût en dés, une seule technique par échange : simple avertissement).
 // État éphémère, non enregistré (le simulateur de dés, lui, est enregistré).
-let melee = null; // { j1: { fig, att, def, attSpe, defSpe, ready }, j2: …, revealed }
+// pre : valeur Preordain du joueur placée dans un pool ({ i, v, cible: att | def | advAtt | advDef }, ou null),
+// réservée (barrée dans la colonne) dès le choix, appliquée au lancer de la révélation.
+let melee = null; // { j1: { fig, att, def, attSpe, defSpe, pre, ready }, j2: …, revealed }
 const figKey = b => (b ? String(bases.indexOf(b)) : '');
 const figOf = k => { const b = k === '' || k == null ? null : bases[Number(k)]; return b && !b.elsewhere && !b.reserve && !b.retire ? b : null; };
 const poolOf = b => { const v = parseInt(b && b.stats ? b.stats.melee : '', 10); return Number.isNaN(v) ? null : v; };
 const meleeSplit = b => { const n = poolOf(b); return n === null ? { att: 3, def: 2 } : { att: Math.ceil(n / 2), def: Math.floor(n / 2) }; };
-const meleeSide = b => ({ fig: figKey(b), ...meleeSplit(b), attSpe: '', defSpe: '', ready: false });
+const meleeSide = b => ({ fig: figKey(b), ...meleeSplit(b), attSpe: '', defSpe: '', pre: null, ready: false });
+const PRE_TARGETS = [['att', 'mon attaque'], ['def', 'ma défense'], ['advAtt', 'l\'attaque adverse'], ['advDef', 'la défense adverse']];
+const preTargetLabel = c => (PRE_TARGETS.find(t => t[0] === c) || PRE_TARGETS[0])[1];
+// Mêlée terminée sans révélation : les valeurs Preordain réservées par ce poste sont rendues
+function releaseMeleePre() {
+  if (!melee || melee.revealed) return;
+  for (const k of ['j1', 'j2']) if (melee[k] && melee[k].pre && colEditable(k)) setPreordainUsed(k, melee[k].pre.i, false);
+}
 
 // ---- Techniques spéciales ----------------------------------------------------------
 const TECHNIQUES = window.TECHNIQUES || { attaques: [], defenses: [] };
@@ -64,6 +73,7 @@ function startMelee() {
     const o = contactOf(selected);
     if (o && o.list !== selected.list) figs[playerOfList(o.list)] = o;
   }
+  releaseMeleePre();
   melee = { j1: meleeSide(figs.j1), j2: meleeSide(figs.j2), revealed: false };
   netMsg({ type: 'melee', op: 'start', melee });
   renderTracker();
@@ -71,6 +81,7 @@ function startMelee() {
 
 function endMelee() {
   if (netLocked()) return;
+  releaseMeleePre();
   melee = null;
   netMsg({ type: 'melee', op: 'end' });
   renderTracker();
@@ -79,7 +90,7 @@ function endMelee() {
 // Nouvel échange : mêmes figurines et mêmes dés proposés, choix à refaire
 function meleeAgain() {
   if (netLocked() || !melee) return;
-  for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '' });
+  for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '', pre: null });
   melee.revealed = false;
   netMsg({ type: 'melee', op: 'again' });
   renderTracker();
@@ -98,7 +109,15 @@ function setMeleeChoice(k, patch) {
 function checkMeleeReveal() {
   if (!melee || melee.revealed || !melee.j1.ready || !melee.j2.ready) return;
   if (net.active && netLocked()) return; // l'adversaire (qui a la main) lance et envoie le résultat
-  for (const k of ['j1', 'j2']) Object.assign(dice[k], { att: melee[k].att, def: melee[k].def, attSpe: melee[k].attSpe || '', defSpe: melee[k].defSpe || '' });
+  for (const k of ['j1', 'j2']) Object.assign(dice[k], { att: melee[k].att, def: melee[k].def, attSpe: melee[k].attSpe || '', defSpe: melee[k].defSpe || '',
+    pre: { att: [], def: [] } });
+  // Valeurs Preordain choisies : dés fixés dans le pool visé (le sien ou celui de l'adversaire)
+  for (const k of ['j1', 'j2']) {
+    const p = melee[k].pre;
+    if (!p) continue;
+    const t = p.cible.startsWith('adv') ? otherPlayer(k) : k, pool = /att$/i.test(p.cible) ? 'att' : 'def';
+    dice[t].pre[pool].push({ k, i: p.i, v: p.v });
+  }
   rollDice();
   melee.revealed = true;
   netMsg({ type: 'melee', op: 'reveal', melee, dice: { j1: dice.j1, j2: dice.j2 } });
@@ -106,9 +125,9 @@ function checkMeleeReveal() {
 }
 
 function meleeReceive(msg) {
-  if (msg.op === 'start') melee = msg.melee;
-  else if (msg.op === 'end') melee = null;
-  else if (msg.op === 'again' && melee) { for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '' }); melee.revealed = false; }
+  if (msg.op === 'start') { releaseMeleePre(); melee = msg.melee; }
+  else if (msg.op === 'end') { releaseMeleePre(); melee = null; }
+  else if (msg.op === 'again' && melee) { for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '', pre: null }); melee.revealed = false; }
   else if (msg.op === 'choice' && (msg.seat === 'j1' || msg.seat === 'j2')) {
     if (!melee) melee = { j1: meleeSide(null), j2: meleeSide(null), revealed: false };
     if (msg.seat !== net.seat) melee[msg.seat] = msg.side; // jamais le bloc de ce poste
@@ -134,7 +153,8 @@ function renderMelee() {
     if (melee.revealed) {
       kids.push(elh('div', { className: 'mlrow' }, [elh('span', { className: 'lbl', textContent: 'Figurine' }), elh('b', { textContent: figName })]),
         elh('div', { className: 'mlrow' }, [`Attaque `, elh('b', { textContent: m.att }), ` · Défense `, elh('b', { textContent: m.def })]),
-        ...['att', 'def'].map(p => elh('div', { className: 'mlrow' }, [`${techLabel(p)} : `, elh('b', { textContent: techName(m[p + 'Spe']) })])));
+        ...['att', 'def'].map(p => elh('div', { className: 'mlrow' }, [`${techLabel(p)} : `, elh('b', { textContent: techName(m[p + 'Spe']) })])),
+        m.pre ? elh('div', { className: 'mlrow' }, ['★ Preordain : ', elh('b', { textContent: m.pre.v }), ` → ${preTargetLabel(m.pre.cible)}`]) : '');
     } else if (m.ready) {
       kids.push(elh('div', { className: 'mlrow mldone', textContent: edit ? '✔ Choix fait — en attente de l\'adversaire' : '✔ a choisi' }));
       if (edit) kids.push(elh('div', { className: 'mlrow' }, [elh('button', { textContent: 'Modifier', title: 'Changer son choix (tant que l\'adversaire n\'a pas choisi)',
@@ -166,6 +186,26 @@ function renderMelee() {
         if (fx) kids.push(fx);
       }
       if (bothTechs(m)) kids.push(elh('div', { className: 'mlwarn', textContent: BOTH_TECHS_WARN }));
+      // Preordain : une valeur à fixer dans un pool (le sien ou celui de l'adversaire)
+      if (canUsePreordain(k) && (m.pre || preordainLeft(k).length)) {
+        const vals = [...(m.pre ? [{ i: m.pre.i, v: m.pre.v }] : []), ...preordainLeft(k)];
+        const valSel = elh('select', { className: 'pre-select', title: 'Preordain : remplacer un dé par une de vos valeurs notées' }, [
+          elh('option', { value: '', textContent: 'aucun' }), ...vals.map(o => elh('option', { value: String(o.i), textContent: `[${o.v}]` }))]);
+        valSel.value = m.pre ? String(m.pre.i) : '';
+        const cibleSel = elh('select', { className: 'pre-select', title: 'Pool qui reçoit le dé fixé' },
+          PRE_TARGETS.map(([v, l]) => elh('option', { value: v, textContent: l })));
+        cibleSel.value = m.pre ? m.pre.cible : 'att';
+        cibleSel.disabled = !m.pre;
+        const apply = () => {
+          const old = m.pre, i = valSel.value === '' ? null : Number(valSel.value);
+          if (old && old.i !== i) setPreordainUsed(k, old.i, false);
+          if (i !== null && (!old || old.i !== i)) setPreordainUsed(k, i, true);
+          setMeleeChoice(k, { pre: i === null ? null : { i, v: preordain[k].v[i], cible: cibleSel.value } });
+        };
+        valSel.addEventListener('change', () => { valSel.blur(); apply(); });
+        cibleSel.addEventListener('change', () => { cibleSel.blur(); apply(); });
+        kids.push(elh('div', { className: 'mlrow' }, [elh('span', { className: 'lbl tech-lbl', textContent: '★ Preordain' }), valSel, cibleSel]));
+      }
       if (pool !== null && m.att + m.def > pool) kids.push(elh('div', { className: 'mlwarn', textContent: `Total ${m.att + m.def} supérieur au Melee (${pool}) : bonus ?` }));
       kids.push(elh('div', { className: 'mlrow' }, [elh('button', { className: 'primary', textContent: '✔ J\'ai choisi', disabled: m.att + m.def === 0,
         title: 'Valider en secret ; les dés sont révélés quand les deux joueurs ont choisi',
@@ -189,26 +229,34 @@ function renderMelee() {
 const MAX_DICE = 10;
 let diceSeq = 0;
 let diceRemoteSeen = false; // un état a déjà été reçu de l'adversaire (pas d'ouverture à la connexion)
-const newDiceSide = () => ({ att: 3, def: 2, attSpe: '', defSpe: '', res: { att: [], def: [] } });
+// pre : valeurs Preordain réservées pour le prochain lancer de chaque pool ([{ k, i, v }], v27) ; dans
+// les résultats, un dé Preordain porte pre: true (fixé, ne se relance pas)
+const newDiceSide = () => ({ att: 3, def: 2, attSpe: '', defSpe: '', pre: { att: [], def: [] }, res: { att: [], def: [] } });
 const dice = { j1: newDiceSide(), j2: newDiceSide() };
-// Côté de dés lu d'une sauvegarde (techniques absentes avant la version 25 : Bluff)
+let preMenu = null; // pool dont la liste Preordain est ouverte dans la fenêtre ('j1-att'…), sur ce poste
+// Côté de dés lu d'une sauvegarde (techniques absentes avant la version 25 : Bluff ; Preordain avant v27)
 const normalizeDiceSide = d => ({ ...newDiceSide(), ...d, attSpe: typeof d.attSpe === 'string' ? d.attSpe : '',
-  defSpe: typeof d.defSpe === 'string' ? d.defSpe : '' });
+  defSpe: typeof d.defSpe === 'string' ? d.defSpe : '',
+  pre: { att: normalizePreList(d.pre && d.pre.att), def: normalizePreList(d.pre && d.pre.def) } });
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 const allDice = () => ['j1', 'j2'].flatMap(k => [...dice[k].res.att, ...dice[k].res.def]);
 
 function rollDice() {
   for (const k of ['j1', 'j2']) {
     for (const pool of ['att', 'def']) {
-      dice[k].res[pool] = Array.from({ length: dice[k][pool] }, () => ({ v: d6(), sel: false, rerolled: false }));
+      // Valeurs Preordain réservées : dés fixés à la place d'autant de dés lancés
+      const fixed = dice[k].pre[pool].slice(0, dice[k][pool]).map(o => ({ v: o.v, sel: false, rerolled: false, pre: true }));
+      dice[k].res[pool] = [...fixed, ...Array.from({ length: dice[k][pool] - fixed.length }, () => ({ v: d6(), sel: false, rerolled: false }))];
+      dice[k].pre[pool] = [];
     }
   }
+  preMenu = null;
   diceSeq++;
   renderDice();
 }
 
 function rerollSelected() {
-  for (const d of allDice()) if (d.sel) { d.v = d6(); d.sel = false; d.rerolled = true; }
+  for (const d of allDice()) if (d.sel && !d.pre) { d.v = d6(); d.sel = false; d.rerolled = true; }
   diceSeq++;
   renderDice();
 }
@@ -219,13 +267,26 @@ function renderDice() {
     col.style.setProperty('--pc', alignColor(k));
     for (const [pool, label] of [['att', 'Attaque'], ['def', 'Défense']]) {
       // Changer le nombre de dés efface les résultats de ce pool
-      const setCount = n => { dice[k][pool] = Math.max(0, Math.min(MAX_DICE, n)); dice[k].res[pool] = []; renderDice(); };
+      // (jamais moins de dés que de valeurs Preordain réservées dans ce pool)
+      const pre = dice[k].pre[pool];
+      const setCount = n => { dice[k][pool] = Math.max(pre.length, Math.min(MAX_DICE, n)); dice[k].res[pool] = []; renderDice(); };
       const res = dice[k].res[pool];
       const row = elh('div', { className: 'dice-row' }, res.length ? res.map(d => elh('button', {
-        className: 'die' + (d.sel ? ' sel' : '') + (d.rerolled ? ' rerolled' : ''), textContent: d.v,
-        title: d.sel ? 'Sélectionné pour la relance' : 'Cliquer pour sélectionner',
-        onclick: e => { e.currentTarget.blur(); d.sel = !d.sel; renderDice(); },
+        className: 'die' + (d.sel ? ' sel' : '') + (d.rerolled ? ' rerolled' : '') + (d.pre ? ' pre' : ''), textContent: d.v,
+        title: d.pre ? 'Preordain : valeur fixée, ne se relance pas' : d.sel ? 'Sélectionné pour la relance' : 'Cliquer pour sélectionner',
+        onclick: e => { e.currentTarget.blur(); if (d.pre) return; d.sel = !d.sel; renderDice(); },
       })) : [elh('span', { className: 'dice-empty', textContent: dice[k][pool] ? 'pas encore lancé' : 'aucun dé' })]);
+      // Preordain : valeurs réservées pour le prochain lancer de ce pool (clic = annuler), et choix d'une valeur
+      const mkey = `${k}-${pool}`;
+      const owners = ['j1', 'j2'].filter(o => canUsePreordain(o) && preordainLeft(o).length);
+      const preLine = elh('div', { className: 'pre-line' }, [
+        ...pre.map((o, j) => preChip(o.v, false, { className: 'pre-chip held', disabled: !canUsePreordain(o.k),
+          title: `Preordain de ${playerName(o.k)} : dé fixé au prochain lancer (cliquer pour annuler)`,
+          onclick: e => { e.currentTarget.blur(); if (setPreordainUsed(o.k, o.i, false)) { pre.splice(j, 1); renderDice(); } } })),
+        ...(preMenu === mkey ? owners.flatMap(o => preordainLeft(o).map(x => preChip(x.v, false, {
+          disabled: pre.length >= dice[k][pool], title: `Fixer un dé de ce pool à ${x.v} (Preordain de ${playerName(o)})`,
+          onclick: e => { e.currentTarget.blur(); if (pre.length < dice[k][pool] && setPreordainUsed(o, x.i, true)) { pre.push({ k: o, i: x.i, v: x.v }); preMenu = null; renderDice(); } } }))) : []),
+      ]);
       col.append(elh('div', { className: 'dice-pool' }, [
         elh('div', { className: 'ptitle' }, [
           elh('span', { className: 'lbl', textContent: label }),
@@ -233,7 +294,11 @@ function renderDice() {
           elh('span', { className: 'val', textContent: dice[k][pool] }),
           elh('button', { textContent: '+', disabled: dice[k][pool] >= MAX_DICE, onclick: () => setCount(dice[k][pool] + 1) }),
           elh('span', { textContent: 'dés', style: 'color: var(--muted)' }),
+          owners.length ? elh('button', { className: 'pre-btn' + (preMenu === mkey ? ' on' : ''), textContent: '★ Preordain',
+            disabled: !dice[k][pool], title: 'Remplacer un dé de ce pool par une valeur Preordain (avant le lancer)',
+            onclick: e => { e.currentTarget.blur(); preMenu = preMenu === mkey ? null : mkey; renderDice(); } }) : '',
         ]),
+        pre.length || preMenu === mkey ? preLine : '',
         row,
         // Technique spéciale de ce pool (Bluff par défaut) ; la changer n'efface pas les dés
         elh('div', { className: 'tech-row' }, [elh('span', { className: 'lbl', textContent: techLabel(pool) }),
@@ -244,6 +309,7 @@ function renderDice() {
     return col;
   });
   document.getElementById('diceCols').replaceChildren(...cols);
+  document.getElementById('dicePre').replaceChildren(preordainHint());
   const nSel = allDice().filter(d => d.sel).length;
   const reroll = document.getElementById('diceReroll');
   reroll.disabled = nSel === 0;

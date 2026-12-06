@@ -13,7 +13,7 @@
 // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
 // toutes lisibles (absents = false / null).
 const SAVE_FORMAT = 'bushido-plateau';
-const SAVE_VERSION = 26; // v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
+const SAVE_VERSION = 27; // v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
 function saveGame() {
   if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -36,6 +36,7 @@ function serializeGame({ withDate = true } = {}) {
     jet, // dernier jet de dés simple (v24)
     evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
     kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
+    preordain: { j1: preordain.j1, j2: preordain.j2 }, // valeurs Preordain notées et utilisées (v27)
     passTokens: { j1: passTokens.j1, j2: passTokens.j2 }, // Pass Tokens des joueurs (v21)
     moveType: moveTypeSelect.value, placeDist: placeDistSelect.value, moveDist: moveDistSelect.value,
     traversee: crossSelect.value, // Normale / Cloudwalk / Intangible (v23)
@@ -91,6 +92,7 @@ function clearBoard() {
   if (pending) cancelMove();
   eventsPlayed = { j1: [], j2: [] }; // nouvelle partie / chargement
   kiCommun = { j1: {}, j2: {} };
+  preordain = { j1: null, j2: null };
   passTokens = { j1: 0, j2: 0 };
   gameGen = newGen(); // nouvelle partie / chargement
   lastMove = null;
@@ -130,6 +132,8 @@ function loadGame(data, { remote = false } = {}) {
   if (remote) diceRemoteSeen = true;
   // Jet de dés simple : par fichier seulement (en ligne, il passe par ses propres messages)
   if (!remote) { jet = normalizeJet(data.jet); jetSel = new Set(); }
+  const po = data.preordain || {}; // absent avant v27 : pas lancé
+  preordain = { j1: normalizePreordain(po.j1), j2: normalizePreordain(po.j2) };
   const ej = data.evenementsJoues || {}; // absent avant v17
   eventsPlayed = { j1: Array.isArray(ej.j1) ? ej.j1.map(Number) : [], j2: Array.isArray(ej.j2) ? ej.j2.map(Number) : [] };
   const pt = data.passTokens || {}; // absent avant v21 : 0
