@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=12">
-<link rel="stylesheet" href="css/application.css?v=12">
-<script src="js/commun/outils.js?v=12"></script>
+<link rel="stylesheet" href="css/fiche.css?v=13">
+<link rel="stylesheet" href="css/application.css?v=13">
+<script src="js/commun/outils.js?v=13"></script>
 </head>
 <body>
 <div id="app">
@@ -242,7 +242,7 @@
       <li>Poussée contre un socle ou un obstacle (Marche, Mêlée, Move…), la figurine se place au plus près du pointeur, <b>au contact</b>, en suivant l'arrondi du socle ; entre deux socles proches elle se cale au contact des deux (aimant à 0,1"). Au contact, pas d'aimantation de la distance. <b>Split Attack</b> : charger le premier ennemi, puis un mouvement <b>Mêlée</b> (ou Move) pour glisser autour de lui jusqu'au second, puis <b>⚔ Face à face</b></li>
       <li>Quitter le contact d'un ennemi affiche « Sortie de mêlée : Disengage requis » (rappel, non bloquant), sauf Agile / Intangible</li>
       <li><b>Tir</b> : se déplace comme une marche ; le modèle sélectionné affiche vers chaque ennemi la distance de tir à vol d'oiseau (bord à bord, sans tenir compte des obstacles) sur un seul trait : bleu s'il y a une ligne de vue (« couvert » si la cible en bénéficie : à 1" ou moins d'un décor Obscuring, d'un Blocking qui la cache en partie, ou d'une haie / muret bas que la ligne traverse ; les figurines ne donnent pas de couvert), gris « pas de LdV » sinon ; « Tir impossible » s'il est au contact ou dans la zone de contrôle d'un ennemi. Trait <b>Aware</b> : vue à 360°</li>
-      <li><b>👁 LoS</b> (bouton à allumer / éteindre, avec tous les types de mouvement) : chaque figurine ennemie qui <b>voit</b> la figurine sélectionnée affiche un trait orange, sa ligne de vue la plus courte, avec sa longueur (« LoS 3.20" ») ; les traits suivent la figurine pendant qu'on la glisse, pour vérifier si elle est cachée là où on la pose. Mêmes règles de vue que le Tir (arc avant de l'ennemi, 360° s'il est Aware ; figurines et décors Blocking ; décor Enhancing sous l'ennemi) ; un ennemi qui ne la voit pas n'a pas de trait
+      <li><b>👁 LoS</b> (bouton à allumer / éteindre, avec tous les types de mouvement) : chaque figurine ennemie qui <b>voit</b> la figurine sélectionnée affiche un trait orange avec sa longueur (« LoS 3.20" ») : la ligne de vue la plus courte qui ne traverse <b>aucune</b> figurine ni <b>aucun</b> décor bloquant ; si la vue ne passe que par-dessus un obstacle plus petit que les figurines (haie basse, figurine plus petite…), le trait le traverse et l'étiquette dit « LoS par-dessus » ; les traits suivent la figurine pendant qu'on la glisse, pour vérifier si elle est cachée là où on la pose. Mêmes règles de vue que le Tir (arc avant de l'ennemi, 360° s'il est Aware ; figurines et décors Blocking ; décor Enhancing sous l'ennemi) ; un ennemi qui ne la voit pas n'a pas de trait
       <li><b>Course / Charge</b> : ligne droite uniquement, depuis la position de départ vers le pointeur ; la figurine s'arrête au contact du premier obstacle sur la ligne (figurine, décor Impassable, zone de contrôle ennemie en course), sans glisser ni contourner ; Difficult compte double et Ideal donne +2" sur la ligne ; pas d'étape intermédiaire. Cloudwalk / Intangible : la ligne passe par-dessus, sans finir sur un socle ni un Impassable</li>
       <li><b>Move</b> : choisir la distance (1" à 10") ; n'importe quel chemin, seuls les socles et les décors Impassable bloquent (pas de zone de contrôle, pas de terrain Difficult / Ideal) ; l'orientation se change ensuite au clic droit</li>
       <li><b>Traversée</b> (à côté du type de mouvement) : <b>Cloudwalk</b> ou <b>Intangible</b> fait traverser ce mouvement comme une figurine qui a le trait (utile quand un effet ou un Ki Feat le donne) ; se combine avec Marche, Course, Charge, Move… ; Intangible retire aussi le rappel de sortie de mêlée. Les figurines qui ont le trait traversent toujours, même en « Normale »</li>
@@ -526,42 +526,42 @@
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="cartes.js"></script>
-<script src="js/commun/fiche.js?v=12"></script>
-<script src="etats.js?v=12"></script>
+<script src="js/commun/fiche.js?v=13"></script>
+<script src="etats.js?v=13"></script>
 <script src="socles.js"></script>
 <!-- Catalogue des décors (fichier externe) -->
 <script src="Decors/decors.js"></script>
 <!-- Scénarios (fichier externe) -->
 <script src="Scenario/scenarios.js"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=12"></script>
-<script src="js/application/figurines.js?v=12"></script>
-<script src="js/application/carte.js?v=12"></script>
-<script src="js/application/marqueurs.js?v=12"></script>
-<script src="js/application/obstacles.js?v=12"></script>
-<script src="js/application/chemin.js?v=12"></script>
-<script src="js/application/decors-table.js?v=12"></script>
-<script src="js/application/decors-regles.js?v=12"></script>
-<script src="js/application/bandes.js?v=12"></script>
-<script src="js/application/scenario.js?v=12"></script>
-<script src="js/application/tours-etapes.js?v=12"></script>
-<script src="js/application/suivi.js?v=12"></script>
-<script src="js/application/colonnes.js?v=12"></script>
-<script src="js/application/terrains-bande.js?v=12"></script>
-<script src="js/application/deploiement.js?v=12"></script>
-<script src="js/application/reserve.js?v=12"></script>
-<script src="js/application/flank.js?v=12"></script>
-<script src="js/application/mouvement.js?v=12"></script>
-<script src="js/application/validation.js?v=12"></script>
-<script src="js/application/tir.js?v=12"></script>
-<script src="js/application/mesure.js?v=12"></script>
-<script src="js/application/regle.js?v=12"></script>
-<script src="js/application/sauvegarde.js?v=12"></script>
-<script src="js/application/melee-des.js?v=12"></script>
-<script src="js/application/jet-des.js?v=12"></script>
-<script src="js/application/en-ligne.js?v=12"></script>
-<script src="js/application/editeur-bande.js?v=12"></script>
-<script src="js/application/commandes.js?v=12"></script>
-<script src="js/application/demarrage.js?v=12"></script>
+<script src="js/application/base.js?v=13"></script>
+<script src="js/application/figurines.js?v=13"></script>
+<script src="js/application/carte.js?v=13"></script>
+<script src="js/application/marqueurs.js?v=13"></script>
+<script src="js/application/obstacles.js?v=13"></script>
+<script src="js/application/chemin.js?v=13"></script>
+<script src="js/application/decors-table.js?v=13"></script>
+<script src="js/application/decors-regles.js?v=13"></script>
+<script src="js/application/bandes.js?v=13"></script>
+<script src="js/application/scenario.js?v=13"></script>
+<script src="js/application/tours-etapes.js?v=13"></script>
+<script src="js/application/suivi.js?v=13"></script>
+<script src="js/application/colonnes.js?v=13"></script>
+<script src="js/application/terrains-bande.js?v=13"></script>
+<script src="js/application/deploiement.js?v=13"></script>
+<script src="js/application/reserve.js?v=13"></script>
+<script src="js/application/flank.js?v=13"></script>
+<script src="js/application/mouvement.js?v=13"></script>
+<script src="js/application/validation.js?v=13"></script>
+<script src="js/application/tir.js?v=13"></script>
+<script src="js/application/mesure.js?v=13"></script>
+<script src="js/application/regle.js?v=13"></script>
+<script src="js/application/sauvegarde.js?v=13"></script>
+<script src="js/application/melee-des.js?v=13"></script>
+<script src="js/application/jet-des.js?v=13"></script>
+<script src="js/application/en-ligne.js?v=13"></script>
+<script src="js/application/editeur-bande.js?v=13"></script>
+<script src="js/application/commandes.js?v=13"></script>
+<script src="js/application/demarrage.js?v=13"></script>
 </body>
 </html>

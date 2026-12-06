@@ -76,8 +76,10 @@ const blockedBy = (p, q, k) => k.kind === 'base'
   ? segPointDist(p, q, k.b) < k.b.r - 1e-3
   : segHits(p, q, k.P);
 
-// Tir de s vers t : { target, visible, a, b, dist, cover, los } (los = ligne de vue la plus courte
-// { p, q, d } du bord de s au bord de t, ou null) ; noCover : couvert non calculé
+// Tir de s vers t : { target, visible, a, b, dist, cover, los, open } (los = ligne de vue la plus
+// courte { p, q, d } du bord de s au bord de t, ou null) ; noCover (bouton « 👁 LoS ») : couvert non
+// calculé, et open = ligne la plus courte qui ne traverse AUCUNE figurine ni AUCUN décor Blocking
+// (même plus petits : elle montre à l'œil que la vue passe), ou null si la vue passe seulement par-dessus
 function shotFrom(s, t, noCover) {
   const from = rimPoints(s, LOS_SAMPLES);
   // Distance de tir : à vol d'oiseau, bord à bord (segment le plus court entre les deux socles)
@@ -96,7 +98,12 @@ function shotFrom(s, t, noCover) {
     if (!blockers.some(k => blockedBy(pr.p, pr.q, k))) { best = pr; break; }
   }
   if (!best) return { target: t, visible: false, ...direct, cover: false, los: null };
-  if (noCover) return { target: t, visible: true, ...direct, cover: false, los: best };
+  if (noCover) {
+    const all = [...onTable().filter(o => o !== s && o !== t).map(b => ({ kind: 'base', b })),
+      ...tableDecors().filter(d => d.visibilite === 'Blocking').map(d => ({ kind: 'decor', d, P: decorPoly(d) }))];
+    const open = pairs.find(pr => pr.d >= best.d && !all.some(k => blockedBy(pr.p, pr.q, k))) || null;
+    return { target: t, visible: true, ...direct, cover: false, los: best, open };
+  }
   const obscuring = tableDecors().filter(d => d.visibilite === 'Obscuring').map(d => ({ d, P: decorPoly(d) }));
   // Décors Blocking trop petits pour bloquer la vue : donnent quand même un couvert
   const lowCover = lowBlockingDecors(s, t).map(d => ({ d, P: decorPoly(d) }));
@@ -123,14 +130,15 @@ const computeShots = s => onTable().filter(t => t.list !== s.list).map(t => shot
 
 // Bouton « 👁 LoS » (préférence du navigateur, tous types de mouvement) : chaque ennemi qui VOIT la
 // figurine t (mêmes règles, dans l'autre sens : arc avant de l'ennemi, Enhancing sous l'ennemi…)
-// -> { from, p, q, d } : ligne de vue la plus courte du bord de l'ennemi au bord de t
+// -> { from, p, q, d, over } : ligne la plus courte du bord de l'ennemi au bord de t qui ne traverse
+// rien ; à défaut (over), la ligne de vue la plus courte, qui passe par-dessus un obstacle plus petit
 const LOS_PREF_KEY = 'bushido-los-visible';
 const losButton = document.getElementById('losBtn');
 let losShown = false;
 try { losShown = localStorage.getItem(LOS_PREF_KEY) === '1'; } catch { /* stockage indisponible */ }
 function seenBy(t) {
   return onTable().filter(e => e.list !== t.list).map(e => ({ from: e, r: shotFrom(e, t, true) }))
-    .filter(o => o.r.visible).map(o => ({ from: o.from, ...o.r.los }));
+    .filter(o => o.r.visible).map(o => ({ from: o.from, ...(o.r.open || o.r.los), over: !o.r.open }));
 }
 function setLosShown(on) {
   losShown = on;
@@ -160,7 +168,8 @@ function renderShots() {
     el('circle', { cx: s.x, cy: s.y, r: s.r + 0.12, fill: 'none', stroke: '#4fd1ff', 'stroke-width': 2,
       'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke' }, trailLayer);
   }
-  // « 👁 LoS » : ennemis qui voient la figurine (trait orange, longueur de la ligne de vue)
+  // « 👁 LoS » : ennemis qui voient la figurine (trait orange : ligne de vue qui ne traverse rien, ou
+  // « par-dessus » un obstacle plus petit ; avec sa longueur)
   if (losShown) {
     for (const v of seenBy(s)) {
       el('line', { x1: v.p.x, y1: v.p.y, x2: v.q.x, y2: v.q.y, stroke: '#ff9f40', 'stroke-width': 2,
@@ -168,7 +177,7 @@ function renderShots() {
       // Étiquette près de l'ennemi (les lignes y sont plus écartées qu'à l'arrivée)
       const m = toScreen({ x: v.q.x + (v.p.x - v.q.x) * 0.78, y: v.q.y + (v.p.y - v.q.y) * 0.78 });
       const lbl = el('text', { class: 'measure-text', x: m.x, y: m.y - 8, 'text-anchor': 'middle', fill: '#ff9f40' }, overlay);
-      lbl.textContent = `LoS ${v.d.toFixed(2)}"`;
+      lbl.textContent = (v.over ? 'LoS par-dessus ' : 'LoS ') + `${v.d.toFixed(2)}"`;
     }
   }
   if (!isShootMode()) return;
