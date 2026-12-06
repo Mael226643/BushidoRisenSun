@@ -9,13 +9,46 @@
 // Quand les deux ont choisi, les pools du simulateur de dés sont remplis, lancés et affichés.
 // En ligne : chacun règle son bloc sur son poste (même sans la main) ; les choix passent par des
 // messages « melee » ; le joueur qui a la main lance les dés (sa synchronisation les transmet).
-// État éphémère, non enregistré (comme le simulateur de dés).
-let melee = null; // { j1: { fig, att, def, ready }, j2: …, revealed }
+// Techniques spéciales (techniques.js) : une attaque et une défense spéciales au choix, « Bluff » par
+// défaut (aucune) ; révélées avec les dés et recopiées dans la fenêtre de dés. Aucune règle appliquée
+// (coût en dés, une seule technique par échange : simple avertissement).
+// État éphémère, non enregistré (le simulateur de dés, lui, est enregistré).
+let melee = null; // { j1: { fig, att, def, attSpe, defSpe, ready }, j2: …, revealed }
 const figKey = b => (b ? String(bases.indexOf(b)) : '');
 const figOf = k => { const b = k === '' || k == null ? null : bases[Number(k)]; return b && !b.elsewhere && !b.reserve ? b : null; };
 const poolOf = b => { const v = parseInt(b && b.stats ? b.stats.melee : '', 10); return Number.isNaN(v) ? null : v; };
 const meleeSplit = b => { const n = poolOf(b); return n === null ? { att: 3, def: 2 } : { att: Math.ceil(n / 2), def: Math.floor(n / 2) }; };
-const meleeSide = b => ({ fig: figKey(b), ...meleeSplit(b), ready: false });
+const meleeSide = b => ({ fig: figKey(b), ...meleeSplit(b), attSpe: '', defSpe: '', ready: false });
+
+// ---- Techniques spéciales ----------------------------------------------------------
+const TECHNIQUES = window.TECHNIQUES || { attaques: [], defenses: [] };
+const BLUFF = 'Bluff';
+const techList = pool => (pool === 'att' ? TECHNIQUES.attaques : TECHNIQUES.defenses) || [];
+const techName = v => v || BLUFF;
+// Texte d'effet (anglais, comme les cartes) ; vide pour Bluff
+function techEffect(pool, nom) {
+  const t = nom && techList(pool).find(x => x.nom === nom);
+  if (!t) return '';
+  return t.effet + (t.degats ? ` Damage: ${t.degats}.` : '');
+}
+// Liste déroulante (Bluff, techniques communes, exceptionnelles) suivie de la ligne d'effet
+function techPicker(pool, value, onChange) {
+  const opt = t => elh('option', { value: t.nom, textContent: t.nom });
+  const list = techList(pool);
+  const sel = elh('select', { className: 'tech-select', title: pool === 'att' ? 'Attaque spéciale (Bluff = aucune)' : 'Défense spéciale (Bluff = aucune)' }, [
+    elh('option', { value: '', textContent: BLUFF }),
+    ...list.filter(t => !t.exceptionnelle).map(opt),
+    elh('optgroup', { label: 'Exceptionnelles' }, list.filter(t => t.exceptionnelle).map(opt)),
+  ]);
+  if (value && !list.some(t => t.nom === value)) sel.append(elh('option', { value, textContent: value })); // inconnue : gardée
+  sel.value = value || '';
+  sel.addEventListener('change', () => { sel.blur(); onChange(sel.value); });
+  const fx = techEffect(pool, value);
+  return [sel, fx ? elh('div', { className: 'tech-effect', textContent: fx }) : ''];
+}
+const techLabel = pool => (pool === 'att' ? 'Attaque spéciale' : 'Défense spéciale');
+const bothTechs = s => !!(s.attSpe && s.defSpe);
+const BOTH_TECHS_WARN = 'Une seule technique spéciale par échange (attaque ou défense)';
 function netMsg(obj) {
   if (!net.active || !net.connected || !net.conn) return;
   try { net.conn.send(obj); } catch (e) { netError('Envoi impossible : ' + e.message); }
@@ -46,7 +79,7 @@ function endMelee() {
 // Nouvel échange : mêmes figurines et mêmes dés proposés, choix à refaire
 function meleeAgain() {
   if (netLocked() || !melee) return;
-  for (const k of ['j1', 'j2']) melee[k].ready = false;
+  for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '' });
   melee.revealed = false;
   netMsg({ type: 'melee', op: 'again' });
   renderTracker();
@@ -65,7 +98,7 @@ function setMeleeChoice(k, patch) {
 function checkMeleeReveal() {
   if (!melee || melee.revealed || !melee.j1.ready || !melee.j2.ready) return;
   if (net.active && netLocked()) return; // l'adversaire (qui a la main) lance et envoie le résultat
-  for (const k of ['j1', 'j2']) { dice[k].att = melee[k].att; dice[k].def = melee[k].def; }
+  for (const k of ['j1', 'j2']) Object.assign(dice[k], { att: melee[k].att, def: melee[k].def, attSpe: melee[k].attSpe || '', defSpe: melee[k].defSpe || '' });
   rollDice();
   melee.revealed = true;
   netMsg({ type: 'melee', op: 'reveal', melee, dice: { j1: dice.j1, j2: dice.j2 } });
@@ -75,7 +108,7 @@ function checkMeleeReveal() {
 function meleeReceive(msg) {
   if (msg.op === 'start') melee = msg.melee;
   else if (msg.op === 'end') melee = null;
-  else if (msg.op === 'again' && melee) { for (const k of ['j1', 'j2']) melee[k].ready = false; melee.revealed = false; }
+  else if (msg.op === 'again' && melee) { for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '' }); melee.revealed = false; }
   else if (msg.op === 'choice' && (msg.seat === 'j1' || msg.seat === 'j2')) {
     if (!melee) melee = { j1: meleeSide(null), j2: meleeSide(null), revealed: false };
     if (msg.seat !== net.seat) melee[msg.seat] = msg.side; // jamais le bloc de ce poste
@@ -100,7 +133,8 @@ function renderMelee() {
     const figName = fig ? (fig.name || BASE_SIZES[fig.sizeMm]) : '—';
     if (melee.revealed) {
       kids.push(elh('div', { className: 'mlrow' }, [elh('span', { className: 'lbl', textContent: 'Figurine' }), elh('b', { textContent: figName })]),
-        elh('div', { className: 'mlrow' }, [`Attaque `, elh('b', { textContent: m.att }), ` · Défense `, elh('b', { textContent: m.def })]));
+        elh('div', { className: 'mlrow' }, [`Attaque `, elh('b', { textContent: m.att }), ` · Défense `, elh('b', { textContent: m.def })]),
+        ...['att', 'def'].map(p => elh('div', { className: 'mlrow' }, [`${techLabel(p)} : `, elh('b', { textContent: techName(m[p + 'Spe']) })])));
     } else if (m.ready) {
       kids.push(elh('div', { className: 'mlrow mldone', textContent: edit ? '✔ Choix fait — en attente de l\'adversaire' : '✔ a choisi' }));
       if (edit) kids.push(elh('div', { className: 'mlrow' }, [elh('button', { textContent: 'Modifier', title: 'Changer son choix (tant que l\'adversaire n\'a pas choisi)',
@@ -125,6 +159,13 @@ function renderMelee() {
           elh('button', { textContent: '+', disabled: m[key] >= MAX_DICE, onclick: () => set(m[key] + 1) }),
           elh('span', { textContent: 'dés', style: 'color: var(--muted)' })]));
       }
+      // Techniques spéciales (choix secret, révélé avec les dés)
+      for (const p of ['att', 'def']) {
+        const [sel, fx] = techPicker(p, m[p + 'Spe'], v => setMeleeChoice(k, { [p + 'Spe']: v }));
+        kids.push(elh('div', { className: 'mlrow' }, [elh('span', { className: 'lbl tech-lbl', textContent: techLabel(p) }), sel]));
+        if (fx) kids.push(fx);
+      }
+      if (bothTechs(m)) kids.push(elh('div', { className: 'mlwarn', textContent: BOTH_TECHS_WARN }));
       if (pool !== null && m.att + m.def > pool) kids.push(elh('div', { className: 'mlwarn', textContent: `Total ${m.att + m.def} supérieur au Melee (${pool}) : bonus ?` }));
       kids.push(elh('div', { className: 'mlrow' }, [elh('button', { className: 'primary', textContent: '✔ J\'ai choisi', disabled: m.att + m.def === 0,
         title: 'Valider en secret ; les dés sont révélés quand les deux joueurs ont choisi',
@@ -148,10 +189,11 @@ function renderMelee() {
 const MAX_DICE = 10;
 let diceSeq = 0;
 let diceRemoteSeen = false; // un état a déjà été reçu de l'adversaire (pas d'ouverture à la connexion)
-const dice = {
-  j1: { att: 3, def: 2, res: { att: [], def: [] } },
-  j2: { att: 3, def: 2, res: { att: [], def: [] } },
-};
+const newDiceSide = () => ({ att: 3, def: 2, attSpe: '', defSpe: '', res: { att: [], def: [] } });
+const dice = { j1: newDiceSide(), j2: newDiceSide() };
+// Côté de dés lu d'une sauvegarde (techniques absentes avant la version 25 : Bluff)
+const normalizeDiceSide = d => ({ ...newDiceSide(), ...d, attSpe: typeof d.attSpe === 'string' ? d.attSpe : '',
+  defSpe: typeof d.defSpe === 'string' ? d.defSpe : '' });
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 const allDice = () => ['j1', 'j2'].flatMap(k => [...dice[k].res.att, ...dice[k].res.def]);
 
@@ -193,8 +235,12 @@ function renderDice() {
           elh('span', { textContent: 'dés', style: 'color: var(--muted)' }),
         ]),
         row,
+        // Technique spéciale de ce pool (Bluff par défaut) ; la changer n'efface pas les dés
+        elh('div', { className: 'tech-row' }, [elh('span', { className: 'lbl', textContent: techLabel(pool) }),
+          ...techPicker(pool, dice[k][pool + 'Spe'], v => { dice[k][pool + 'Spe'] = v; renderDice(); })]),
       ]));
     }
+    if (bothTechs(dice[k])) col.append(elh('div', { className: 'mlwarn', textContent: BOTH_TECHS_WARN }));
     return col;
   });
   document.getElementById('diceCols').replaceChildren(...cols);

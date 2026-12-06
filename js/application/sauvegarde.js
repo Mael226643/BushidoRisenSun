@@ -13,7 +13,7 @@
 // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
 // toutes lisibles (absents = false / null).
 const SAVE_FORMAT = 'bushido-plateau';
-const SAVE_VERSION = 24; // v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
+const SAVE_VERSION = 25; // v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
 function saveGame() {
   if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -32,7 +32,7 @@ function serializeGame({ withDate = true } = {}) {
     partie: gameGen, // identifiant de partie (colonnes en ligne ; ignoré au chargement d'un fichier)
     mouvement: moveForSync(), // mouvement en cours, affiché chez l'adversaire (ignoré au chargement d'un fichier)
     tireur: selected && bases.includes(selected) ? bases.indexOf(selected) : null, // figurine sélectionnée par le joueur actif (lignes de tir chez l'adversaire)
-    des: { j1: dice.j1, j2: dice.j2, n: diceSeq }, // pools et résultats des dés de mêlée (n = compteur de lancers, v24)
+    des: { j1: dice.j1, j2: dice.j2, n: diceSeq }, // pools, résultats et techniques spéciales des dés de mêlée (n = compteur de lancers, v24 ; attSpe / defSpe, v25)
     jet, // dernier jet de dés simple (v24)
     evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
     kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
@@ -121,7 +121,7 @@ function loadGame(data, { remote = false } = {}) {
   clearBoard();
   if (remote) { ruler = keepRuler; renderRuler(); }
   // Dés et main (partie en ligne)
-  if (data.des) for (const k of ['j1', 'j2']) if (data.des[k]) dice[k] = data.des[k];
+  if (data.des) for (const k of ['j1', 'j2']) if (data.des[k]) dice[k] = normalizeDiceSide(data.des[k]);
   // Dés de mêlée lancés / relancés par l'adversaire : fenêtre ouverte ici aussi (pas au premier état reçu)
   const dn = data.des && Number.isFinite(data.des.n) ? data.des.n : 0;
   const diceNew = remote && diceRemoteSeen && dn !== diceSeq;
