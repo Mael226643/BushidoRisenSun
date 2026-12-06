@@ -1,19 +1,27 @@
-// Bibliothèque des bandes : bandes d'exemple (socles.js) + bandes enregistrées dans le navigateur ;
+// Bibliothèque des bandes (enregistrées dans le navigateur, une liste par joueur) ;
 // bande choisie par chaque joueur, nom et couleur du joueur.
 // Fichier de l'application (index.html), chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/application/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
 
 // ---- Bandes ----------------------------------------------------------------
-// Bibliothèque de bandes : les 2 bandes d'exemple (socles.js, lecture seule) + les bandes créées
-// dans l'éditeur, enregistrées dans le navigateur (localStorage) et exportables en .json.
-// Bande : { id, nom, couleur, exemple?, modeles: [{ nom, taille, deplacement, vie, ki, traits: {…} }] }
+// Bibliothèque de bandes : bandes importées, créées dans l'éditeur ou envoyées par le constructeur,
+// enregistrées dans le navigateur (localStorage) et exportables en .json. Pas de bande d'exemple.
+// Chaque bande appartient à un joueur (joueur: 'j1' | 'j2') et n'apparaît que dans sa liste ;
+// sans joueur (bandes enregistrées avant les listes par joueur) : dans les deux listes.
+// Bande : { id, nom, couleur, joueur?, modeles: [{ nom, taille, deplacement, vie, ki, traits: {…} }] }
 const BAND_STORE_KEY = 'bushido-bandes';
 const DEFAULT_COLORS = { j1: '#4a78c2', j2: '#b04a4a' };
 let bandLibrary = [];
 const chosenBand = { j1: null, j2: null }; // id de la bande jouée par chaque joueur
 const newBandId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const userBands = () => bandLibrary.filter(b => !b.exemple);
+// Bandes de la liste d'un joueur (+ sa bande choisie, même si elle appartient à l'autre joueur)
+const bandsFor = key => bandLibrary.filter(b => !b.joueur || b.joueur === key || b.id === chosenBand[key]);
+// Première bande de la liste d'un joueur, si possible autre que celle de l'adversaire
+const firstBandFor = key => {
+  const list = bandLibrary.filter(b => !b.joueur || b.joueur === key);
+  return (list.find(b => b.id !== chosenBand[otherPlayer(key)]) || list[0] || {}).id || null;
+};
 
 // Nettoie une bande (fichier importé, sauvegarde, ancien format socles.js)
 // Caractéristiques du constructeur (affichage seulement) : Mêlée, Tir, Ki généré, coûts de Ki Boost
@@ -42,7 +50,7 @@ function normalizeBand(src, id) {
     id: id || src.id || newBandId(),
     nom: String(src.nom || 'Bande sans nom'),
     couleur: /^#[0-9a-f]{6}$/i.test(src.couleur) ? src.couleur : '#888888',
-    exemple: src.exemple === true,
+    ...(src.joueur === 'j1' || src.joueur === 'j2' ? { joueur: src.joueur } : {}),
     modeles: raw.filter(m => BASE_SIZES[m.taille] !== undefined).slice(0, MAX_MODELS_PER_LIST).map(m => ({
       nom: String(m.nom || ''), taille: Number(m.taille),
       deplacement: num0(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num0(m.ki, DEFAULT_KI),
@@ -75,30 +83,28 @@ function normalizeBand(src, id) {
   };
 }
 
-function loadBandLibrary() {
-  const ex = window.SOCLES || {};
-  const examples = [['liste1', 'Exemple Joueur 1'], ['liste2', 'Exemple Joueur 2']]
-    .filter(([k]) => ex[k])
-    .map(([k, label]) => normalizeBand({ ...ex[k], nom: label, exemple: true }, 'exemple-' + k));
+// pick : un joueur sans bande prend la première de sa liste (pas en ligne : le choix passe par la main)
+function loadBandLibrary({ pick = true } = {}) {
   let stored = [];
   try { stored = JSON.parse(localStorage.getItem(BAND_STORE_KEY) || '[]'); } catch { stored = []; }
-  bandLibrary = [...examples, ...(Array.isArray(stored) ? stored : []).map(b => normalizeBand({ ...b, exemple: false }))];
-  if (!bandOf('j1')) chosenBand.j1 = (bandLibrary[0] || {}).id || null;
-  if (!bandOf('j2')) chosenBand.j2 = (bandLibrary[1] || bandLibrary[0] || {}).id || null;
+  bandLibrary = (Array.isArray(stored) ? stored : []).filter(b => b && typeof b === 'object').map(b => normalizeBand(b));
+  for (const key of ['j1', 'j2']) {
+    if (!bandOf(key)) chosenBand[key] = pick ? firstBandFor(key) : null;
+  }
 }
 
 // Bandes ajoutées / mises à jour depuis un autre onglet (constructeur : « Envoyer à l'application ») :
 // relecture de la bibliothèque ; une bande choisie modifiée est replacée à l'étape Bandes
 function syncBandsFromStorage() {
   const before = JSON.stringify([bandOf('j1'), bandOf('j2')]);
-  loadBandLibrary();
+  loadBandLibrary({ pick: !net.active });
   const changed = JSON.stringify([bandOf('j1'), bandOf('j2')]) !== before;
   if (changed && phase === 'bandes' && !pending) bandChanged(); else renderBandSection();
 }
 window.addEventListener('storage', e => { if (e.key === BAND_STORE_KEY) syncBandsFromStorage(); });
 
 function persistBands() {
-  try { localStorage.setItem(BAND_STORE_KEY, JSON.stringify(userBands())); }
+  try { localStorage.setItem(BAND_STORE_KEY, JSON.stringify(bandLibrary)); }
   catch { alert('Impossible d\'enregistrer dans le navigateur : exportez la bande dans un fichier.'); }
 }
 

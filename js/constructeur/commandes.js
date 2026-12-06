@@ -30,7 +30,8 @@ $('btnNew').addEventListener('click', () => {
 $('btnOpen').addEventListener('click', () => { $('openFile').value = ''; $('openFile').click(); });
 $('openFile').addEventListener('change', () => { const f = $('openFile').files[0]; if (f) f.text().then(openFile); });
 $('btnExport').addEventListener('click', exportBand);
-$('btnSend').addEventListener('click', sendToApp);
+$('btnSend1').addEventListener('click', () => sendToApp('j1'));
+$('btnSend2').addEventListener('click', () => sendToApp('j2'));
 $('btnList').addEventListener('click', openList);
 $('btnShare').addEventListener('click', copyShareLink);
 window.addEventListener('hashchange', openFromHash);

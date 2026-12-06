@@ -175,7 +175,8 @@ button.pre-chip:disabled { cursor: default; opacity: 0.6; }
 #netCodeShow { font-size: 18px; background: #1e1f22; padding: 4px 10px; border-radius: 4px; user-select: all; }
 .net-error { color: #ff7a70; min-height: 18px; }
 /* Joueur sans la main : lecture seule (zoom, vue, mesure et aide restent utilisables) */
-body.net-locked .lockable:not(.side), body.net-locked .side.lockable > :not(.melee-box):not(.player-side) { pointer-events: none; opacity: 0.55; }
+body.net-locked .lockable:not(.side), body.net-locked .side.lockable > :not(.melee-box):not(.player-side):not(#setupBox),
+body.net-locked #setupBox > :is(section:not(#bandSection), .setup-nav) { pointer-events: none; opacity: 0.55; }
 /* Colonne de chaque joueur (en ligne) : modifiable par son propriétaire même sans la main ;
    colonne adverse en lecture seule (noms cliquables) ; actions sur le plateau réservées à la main */
 .player-side.col-ro :is(button:not(.mname):not(.cardlink), input, select, label) { pointer-events: none; }
@@ -190,8 +191,10 @@ body.net-locked #board .base, body.net-locked #board .decor { cursor: default; }
 .band-pick .bp-info { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--muted); font-size: 12px; }
 .band-pick .bp-info button { margin-left: auto; padding: 1px 8px; font-size: 12px; }
 .band-pick .bp-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #000; background: var(--pc); }
-.band-actions { display: flex; gap: 6px; margin-top: 6px; }
-.band-actions button { flex: 1; }
+.band-pick .bp-acts { display: flex; gap: 6px; margin-top: 6px; }
+.band-pick .bp-acts button { flex: 1; font-size: 12px; padding: 3px 4px; white-space: nowrap; }
+.band-pick .bp-empty { color: #ffd54a; font-size: 12px; margin-top: 4px; }
+.band-pick.ro { opacity: 0.6; }
 .band-box { width: min(980px, calc(100% - 32px)); }
 .band-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 6px; }
 .band-head label { display: flex; align-items: center; gap: 6px; color: var(--muted); }
@@ -214,6 +217,7 @@ body.net-locked #board .base, body.net-locked #board .decor { cursor: default; }
 .band-table td.acts button { padding: 0 6px; font-size: 12px; }
 #bandAddRow { margin-top: 8px; }
 #bandAddRow:disabled, .dice-actions button:disabled { opacity: 0.45; cursor: default; }
+#setupBox button:disabled { opacity: 0.45; cursor: default; } /* ex. Étape suivante sans bande, ◀ Retour à la 1re étape, ✎ Éditer sans bande */
 /* Flank */
 .mrow .flTag { color: #c9a0ff; font-size: 11px; }
 .mrow .flInfo { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--muted); }

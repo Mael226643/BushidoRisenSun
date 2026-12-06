@@ -133,7 +133,7 @@ function resizeObjectives() {
 const PHASES = ['bandes', 'scenario', 'decors', 'deploiement', 'jeu'];
 const SETUP_STEPS = PHASES.length - 1;
 const PHASE_INFO = {
-  bandes: { titre: 'Bandes', aide: 'Chaque joueur choisit sa bande. ✎ Éditer ou ＋ Nouvelle bande pour définir la liste des modèles.', suite: 'Étape suivante ▶' },
+  bandes: { titre: 'Bandes', aide: 'Chaque joueur importe sa bande (📂 Importer : fichier du Constructeur) ou la crée (＋ Nouvelle bande), puis la choisit dans sa liste.', suite: 'Étape suivante ▶' },
   scenario: { titre: 'Scénario', aide: 'Choisissez le scénario (ses objectifs et ses zones sont posés sur la table) et le type de déploiement.', suite: 'Étape suivante ▶' },
   decors: { titre: 'Décors', aide: 'Posez les décors avec le panneau de gauche. Les zones hachurées en rouge sont interdites aux décors restreints.', suite: 'Étape suivante ▶' },
   deploiement: { titre: 'Déploiement', aide: 'Glissez les figurines de la réserve (à côté du plateau) dans votre zone de déploiement : elles se posent à la place libre la plus proche (silhouette verte). Lâchées hors de la zone, elles retournent en réserve.', suite: 'Commencer la partie ▶' },
@@ -158,6 +158,8 @@ function setPhase(p, { keepView = false } = {}) {
     document.getElementById('setupTitle').textContent = `Mise en place ${i + 1}/${SETUP_STEPS} : ${info.titre}`;
     document.getElementById('setupHelp').textContent = info.aide;
     document.getElementById('setupNext').textContent = info.suite;
+    document.getElementById('setupNext').disabled = false; // étape Bandes : grisé sans bande (renderBandSection)
+    document.getElementById('setupNext').title = '';
     document.getElementById('setupPrev').disabled = i === 0;
     document.getElementById('bandSection').hidden = phase !== 'bandes';
     if (phase === 'bandes') renderBandSection();
@@ -180,6 +182,7 @@ function setPhase(p, { keepView = false } = {}) {
 
 function nextPhase() {
   if (pending) { flashConfirm(); return; }
+  if (phase === 'bandes' && !(bandOf('j1') && bandOf('j2'))) return; // bouton grisé : il manque une bande
   if (phase === 'decors') {
     const bad = decors.filter(d => decorViolations(d).length);
     if (bad.length && !confirm(`${bad.length} décor(s) ne respectent pas les règles de placement (entourés en rouge). Continuer quand même ?`)) return;

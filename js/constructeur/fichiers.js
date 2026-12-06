@@ -51,11 +51,12 @@ function exportBand() {
 }
 
 // Envoi direct : la bande (format d'export) est écrite dans la bibliothèque de l'application
-// (localStorage partagé par les pages du même site) ; l'application ouverte la relit aussitôt.
-function sendToApp() {
+// (localStorage partagé par les pages du même site), dans la liste du joueur key ('j1' | 'j2') ;
+// l'application ouverte la relit aussitôt. Un envoi au même joueur met à jour la même entrée.
+function sendToApp(key) {
   const w = warnings();
   if (w.length && !confirm(`La bande a ${w.length} avertissement(s). L'envoyer quand même ?`)) return false;
-  const data = { ...exportData(), id: state.appId, exemple: false };
+  const data = { ...exportData(), id: `${state.appId}-${key}`, joueur: key };
   delete data.format;
   let lib = [];
   try { lib = JSON.parse(localStorage.getItem(APP_STORE_KEY) || '[]'); } catch { lib = []; }
@@ -65,7 +66,7 @@ function sendToApp() {
   try { localStorage.setItem(APP_STORE_KEY, JSON.stringify(lib)); }
   catch { alert('Impossible d\'écrire dans le stockage du navigateur : utilisez « Exporter la bande ».'); return false; }
   window.trackEvent('bande-envoyee', "Bande envoyée à l'application (constructeur)");
-  alert(`« ${data.nom} » ${i >= 0 ? 'mise à jour' : 'ajoutée'} dans l'application : choisissez-la à l'étape Bandes.`);
+  alert(`« ${data.nom} » ${i >= 0 ? 'mise à jour' : 'ajoutée'} dans la liste du Joueur ${key === 'j1' ? 1 : 2} de l'application : choisissez-la à l'étape Bandes.`);
   return true;
 }
 
