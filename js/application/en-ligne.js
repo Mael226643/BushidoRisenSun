@@ -15,9 +15,9 @@ const netSeatName = s => s === 'j1' ? 'Joueur 1' : 'Joueur 2';
 function refreshNetUi() {
   document.body.classList.toggle('net-locked', netLocked());
   if (phase === 'jeu') { renderTracker(); renderMeasure(); } // colonnes en lecture seule, lignes de tir selon le poste
-  const status = netEl('netStatus'), pass = netEl('netPassBtn');
+  const status = netEl('netStatus');
   status.hidden = !net.active;
-  pass.hidden = !(net.active && net.connected && !netLocked());
+  refreshPassButton();
   if (net.active) {
     const who = `🌐 ${netSeatName(net.seat)} · `;
     if (!net.connected) { status.textContent = who + (net.seat === 'j1' ? 'en attente de l\'adversaire' : 'connexion…'); status.className = 'off'; }
@@ -32,6 +32,12 @@ function refreshNetUi() {
     : net.connected ? `Connecté : vous jouez le ${netSeatName(net.seat)}.`
     : net.seat === 'j1' ? 'Envoyez ce code à votre adversaire, puis attendez qu\'il rejoigne :'
     : 'Connexion à la partie…';
+}
+
+// « Passer la main ➜ » de la barre du haut : seulement pendant la mise en place ; en partie, le bouton
+// est dans la fiche du joueur qui a la main (renderPlayerCard)
+function refreshPassButton() {
+  netEl('netPassBtn').hidden = !(net.active && net.connected && !netLocked() && phase !== 'jeu');
 }
 
 const netError = msg => { netEl('netError').textContent = msg || ''; };

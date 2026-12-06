@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=7">
-<link rel="stylesheet" href="css/application.css?v=7">
-<script src="js/commun/outils.js?v=7"></script>
+<link rel="stylesheet" href="css/fiche.css?v=8">
+<link rel="stylesheet" href="css/application.css?v=8">
+<script src="js/commun/outils.js?v=8"></script>
 </head>
 <body>
 <div id="app">
@@ -340,7 +340,7 @@
       <li><b>🌐 En ligne</b> → <b>Créer une partie</b> : vous jouez le Joueur 1 et recevez un code (ex. <code>bushido-7f3k</code>) à envoyer à votre adversaire</li>
       <li>L'adversaire ouvre la même page, <b>🌐 En ligne</b> → saisit le code → <b>Rejoindre</b> : il joue le Joueur 2</li>
       <li>Seul le joueur qui a <b>la main</b> agit (mise en place comprise) ; l'autre voit la partie se mettre à jour en direct, en lecture seule (zoom, vue, mesure et aide restent libres)</li>
-      <li><b>Passer la main ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider)</li>
+      <li><b>Passer la main ➜</b> donne la main à l'adversaire (pas pendant un déplacement à valider) : dans la barre du haut pendant la mise en place, puis, une fois la partie commencée, en haut de <b>votre fiche</b>. La fiche du joueur qui a la main porte la mention <b>✋ A la main</b></li>
       <li><b>Cartes</b> : cliquer sur une figurine, ou sur le nom du thème, d'une carte communale, d'un terrain de bande ou d'un Event dans la colonne d'un joueur (ou sur un terrain de bande posé), affiche sa carte au bord du plateau ; un second clic sur le même nom la ferme. Le thème et les cartes communales (avec leur réserve de Ki) sont en haut de la colonne</li>
       <li><b>Mouvement de l'adversaire</b> : en ligne, le joueur inactif voit le mouvement en cours du joueur actif (cercle de portée, tracé, distances, total, sortie de mêlée), jusqu'à Valider / Revenir</li>
       <li><b>Tir de l'adversaire</b> : en mode Tir, le joueur inactif voit les lignes de tir de la figurine sélectionnée par le joueur actif (entourée en pointillés bleus) ; sa propre sélection n'affiche que la carte</li>
@@ -522,42 +522,42 @@
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="cartes.js"></script>
-<script src="js/commun/fiche.js?v=7"></script>
-<script src="etats.js?v=7"></script>
+<script src="js/commun/fiche.js?v=8"></script>
+<script src="etats.js?v=8"></script>
 <script src="socles.js"></script>
 <!-- Catalogue des décors (fichier externe) -->
 <script src="Decors/decors.js"></script>
 <!-- Scénarios (fichier externe) -->
 <script src="Scenario/scenarios.js"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=7"></script>
-<script src="js/application/figurines.js?v=7"></script>
-<script src="js/application/carte.js?v=7"></script>
-<script src="js/application/marqueurs.js?v=7"></script>
-<script src="js/application/obstacles.js?v=7"></script>
-<script src="js/application/chemin.js?v=7"></script>
-<script src="js/application/decors-table.js?v=7"></script>
-<script src="js/application/decors-regles.js?v=7"></script>
-<script src="js/application/bandes.js?v=7"></script>
-<script src="js/application/scenario.js?v=7"></script>
-<script src="js/application/tours-etapes.js?v=7"></script>
-<script src="js/application/suivi.js?v=7"></script>
-<script src="js/application/colonnes.js?v=7"></script>
-<script src="js/application/terrains-bande.js?v=7"></script>
-<script src="js/application/deploiement.js?v=7"></script>
-<script src="js/application/reserve.js?v=7"></script>
-<script src="js/application/flank.js?v=7"></script>
-<script src="js/application/mouvement.js?v=7"></script>
-<script src="js/application/validation.js?v=7"></script>
-<script src="js/application/tir.js?v=7"></script>
-<script src="js/application/mesure.js?v=7"></script>
-<script src="js/application/regle.js?v=7"></script>
-<script src="js/application/sauvegarde.js?v=7"></script>
-<script src="js/application/melee-des.js?v=7"></script>
-<script src="js/application/jet-des.js?v=7"></script>
-<script src="js/application/en-ligne.js?v=7"></script>
-<script src="js/application/editeur-bande.js?v=7"></script>
-<script src="js/application/commandes.js?v=7"></script>
-<script src="js/application/demarrage.js?v=7"></script>
+<script src="js/application/base.js?v=8"></script>
+<script src="js/application/figurines.js?v=8"></script>
+<script src="js/application/carte.js?v=8"></script>
+<script src="js/application/marqueurs.js?v=8"></script>
+<script src="js/application/obstacles.js?v=8"></script>
+<script src="js/application/chemin.js?v=8"></script>
+<script src="js/application/decors-table.js?v=8"></script>
+<script src="js/application/decors-regles.js?v=8"></script>
+<script src="js/application/bandes.js?v=8"></script>
+<script src="js/application/scenario.js?v=8"></script>
+<script src="js/application/tours-etapes.js?v=8"></script>
+<script src="js/application/suivi.js?v=8"></script>
+<script src="js/application/colonnes.js?v=8"></script>
+<script src="js/application/terrains-bande.js?v=8"></script>
+<script src="js/application/deploiement.js?v=8"></script>
+<script src="js/application/reserve.js?v=8"></script>
+<script src="js/application/flank.js?v=8"></script>
+<script src="js/application/mouvement.js?v=8"></script>
+<script src="js/application/validation.js?v=8"></script>
+<script src="js/application/tir.js?v=8"></script>
+<script src="js/application/mesure.js?v=8"></script>
+<script src="js/application/regle.js?v=8"></script>
+<script src="js/application/sauvegarde.js?v=8"></script>
+<script src="js/application/melee-des.js?v=8"></script>
+<script src="js/application/jet-des.js?v=8"></script>
+<script src="js/application/en-ligne.js?v=8"></script>
+<script src="js/application/editeur-bande.js?v=8"></script>
+<script src="js/application/commandes.js?v=8"></script>
+<script src="js/application/demarrage.js?v=8"></script>
 </body>
 </html>

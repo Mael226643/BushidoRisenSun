@@ -224,6 +224,9 @@ li.done { color: var(--muted); }
 .pcard { border: 1px solid #444; border-left: 4px solid var(--pc); border-radius: 4px; padding: 6px 8px;
   margin: 10px 0; }
 .pcard .pname { font-weight: 700; margin-bottom: 4px; color: var(--pc); filter: brightness(1.4); }
+/* En ligne : joueur qui a la main, et son bouton « Passer la main » */
+.pcard .hand-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 2px 0 6px; }
+.pcard .hand-badge { font-size: 12px; font-weight: 600; color: #fff; background: #2f7d3c; padding: 1px 7px; border-radius: 3px; }
 .pcard .counter { display: flex; align-items: center; gap: 4px; margin: 3px 0; }
 /* Mêlée : choix secret des dés d'attaque / défense (en haut de la fiche de chaque joueur) */
 .melee-box { border: 1px solid #555; border-left: 4px solid var(--pc); border-radius: 4px; padding: 6px 8px;

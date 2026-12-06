@@ -138,6 +138,15 @@ function renderPlayerCard(key, container, def) {
   const card = elh('div', { className: 'pcard' });
   card.style.setProperty('--pc', alignColor(key));
   card.append(elh('div', { className: 'pname', textContent: playerName(key) }));
+  // En ligne : « ✋ A la main » dans la colonne du joueur qui a la main, avec « Passer la main ➜ » dans la
+  // sienne (même action que le bouton de la barre du haut, masqué en partie)
+  if (net.active && net.connected && net.hand === key) {
+    card.append(elh('div', { className: 'hand-row' }, [
+      elh('span', { className: 'hand-badge', textContent: '✋ A la main' }),
+      key === net.seat ? elh('button', { className: 'net-pass', textContent: 'Passer la main ➜',
+        title: `Donner la main à ${playerName(otherPlayer(key))}`, onclick: e => { e.currentTarget.blur(); netPassHand(); } }) : '',
+    ]));
+  }
   container.classList.toggle('col-ro', !colEditable(key)); // en ligne : colonne adverse en lecture seule
   container.replaceChildren(card, bandTopList(key), modelList(key), bandCardsList(key));
   // Pass Tokens du joueur (aussi en partie libre) : simple compteur, géré par les joueurs

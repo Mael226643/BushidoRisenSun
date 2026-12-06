@@ -172,6 +172,7 @@ function setPhase(p, { keepView = false } = {}) {
   decorLock.checked = phase !== 'decors';
   applyDecorLock();
   renderTracker();
+  refreshPassButton(); // en partie : « Passer la main » dans la fiche du joueur
   renderReserve(); // réserves visibles pendant la mise en place (et en partie s'il en reste)
   // La place disponible pour le plateau a changé ; un état reçu en ligne garde le zoom du joueur
   if (keepView) applyView(); else fitView();
