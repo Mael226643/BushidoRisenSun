@@ -15,6 +15,7 @@ const netSeatName = s => s === 'j1' ? 'Joueur 1' : 'Joueur 2';
 function refreshNetUi() {
   document.body.classList.toggle('net-locked', netLocked());
   if (phase === 'jeu') { renderTracker(); renderMeasure(); } // colonnes en lecture seule, lignes de tir selon le poste
+  if (phase === 'bandes') renderBandSection(); // cadre de l'adversaire grisé, « · vous » sur le sien
   const status = netEl('netStatus');
   status.hidden = !net.active;
   refreshPassButton();

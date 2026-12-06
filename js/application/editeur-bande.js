@@ -59,7 +59,8 @@ function setPlayerBand(key, id) {
 // En ligne : bande choisie par l'adversaire sans la main (seulement à l'étape Bandes)
 function bandReceive(msg) {
   const key = msg.seat;
-  if (phase !== 'bandes' || netLocked() || pending || (key !== 'j1' && key !== 'j2')) return;
+  // Seulement la bande de l'adversaire : chacun ne choisit que la sienne
+  if (phase !== 'bandes' || netLocked() || pending || !net.active || key !== otherPlayer(net.seat)) return;
   if (msg.band && typeof msg.band === 'object') {
     const band = normalizeBand({ ...msg.band, joueur: msg.band.joueur || key });
     const i = bandLibrary.findIndex(b => b.id === band.id);
