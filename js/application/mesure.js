@@ -63,6 +63,7 @@ function renderPlacement(layer, base, start, end) {
 
 function renderMeasure() {
   updateFaceButton(); // les figurines ont pu bouger : contact pour « Face à face »
+  refreshContacts();  // anneaux rouges (réserve, Elsewhere, suppression…)
   trailLayer.replaceChildren();
   overlay.replaceChildren();
   if (rot) {

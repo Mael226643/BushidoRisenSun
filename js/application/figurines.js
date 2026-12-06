@@ -58,6 +58,8 @@ function createBase(sizeMm, x, y, opts = {}) {
   base.etats = normEtats(opts.etats);
 
   const g = el('g', { class: 'base' }, baseLayer);
+  // Anneau rouge à l'extérieur du socle, visible au contact d'une figurine ennemie (.engaged, refreshContacts)
+  el('circle', { class: 'contact-ring', r: r + 0.07, fill: 'none', stroke: '#ff2d2d', 'stroke-width': 0.1 }, g);
   el('circle', { class: 'body', r, fill: color, 'fill-opacity': 0.85 }, g);
   // Bord complet (arrière)
   el('circle', { class: 'rim', r: r - 0.02, fill: 'none', stroke: '#111', 'stroke-width': 0.04 }, g);
@@ -100,6 +102,25 @@ function placeBase(b) {
   b.g.setAttribute('transform', t);
   b.zone.setAttribute('transform', t);
   scheduleNames(); // nom sous le socle (couche écran)
+  refreshContacts();
+}
+
+// ---- Contact socle à socle ----------------------------------------------------------------
+const CONTACT_TOL = 0.02; // pouces : tolérance du contact socle à socle
+const inContact = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r <= CONTACT_TOL;
+
+// Indicateur permanent : toute figurine sur la table au contact d'une figurine ennemie porte un anneau
+// rouge (classe .engaged). Recalculé à chaque placement (placeBase) et à chaque mesure (renderMeasure :
+// réserve, Elsewhere, suppression). Pas enregistré : déduit des positions.
+function refreshContacts() {
+  const table = bases.filter(o => !o.elsewhere && !o.reserve), on = new Set();
+  for (let i = 0; i < table.length; i++) {
+    for (let j = i + 1; j < table.length; j++) {
+      const a = table[i], c = table[j];
+      if (a.list !== c.list && inContact(a, c)) { on.add(a); on.add(c); }
+    }
+  }
+  for (const b of bases) b.g.classList.toggle('engaged', on.has(b));
 }
 
 // ---- Noms des modèles sous les socles ------------------------------------------------
@@ -164,6 +185,7 @@ function removeBase(b) {
   scheduleNames();
   if (selected === b) selected = null;
   if (selected2 === b) setSelected2(null);
+  refreshContacts();
   if (pending && pending.base === b) closePending();
   if (hovered === b) hideTooltip();
   if (lastMove && lastMove.base === b) { lastMove = null; renderMeasure(); }

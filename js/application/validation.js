@@ -55,8 +55,7 @@ function cancelMove() {
 // soient alignées l'une sur l'autre (chacun pointe son avant vers le centre de l'autre). Commande à part,
 // hors du mouvement (choix de l'utilisateur, 05/12/2026) : figurine sélectionnée + 2e figurine
 // sélectionnée par Maj + clic (selected2), au contact socle à socle, amies ou ennemies.
-const CONTACT_TOL = 0.02; // pouces : tolérance du contact socle à socle
-const inContact = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r <= CONTACT_TOL;
+// (contact socle à socle : CONTACT_TOL et inContact() dans figurines.js)
 
 // Socle au contact de b le plus proche (ou null)
 function contactOf(b) {

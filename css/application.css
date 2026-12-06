@@ -344,6 +344,8 @@ li.done { color: var(--muted); }
 .mrow .mstates button { padding: 0 6px; font-size: 11px; }
 .base { cursor: move; }
 .base.selected .rim { stroke: #ffd54a; }
+.base .contact-ring { display: none; pointer-events: none; }
+.base.engaged .contact-ring { display: inline; } /* au contact d'une figurine ennemie */
 .base.selected2 .rim { stroke: #ff9f43; stroke-width: 0.08; stroke-dasharray: 0.16 0.1; } /* 2e sélection (Face à face) */
 .base-name { font: 600 12px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
   paint-order: stroke; pointer-events: none; }
