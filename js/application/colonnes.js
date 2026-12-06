@@ -259,16 +259,22 @@ function modelList(key) {
     elh('button', { className: 'actReset', textContent: `↺ Activations à ${MAX_ACTIVATIONS}`,
       title: 'Remettre toutes les figurines de ce joueur à 2 activations',
       onclick: e => { e.currentTarget.blur(); resetActivations(listKey); } })]);
-  for (const b of mine) {
+  // Figurines à 0 PV puis retirées du plateau en bas de la liste (ordre d'origine sinon)
+  const rank = b => (b.retire ? 2 : b.vie === 0 ? 1 : 0);
+  for (const b of mine.slice().sort((a, c) => rank(a) - rank(c))) {
     const stat = (label, stat, max) => elh('span', { className: 'stat' }, [
       elh('span', { className: 'slbl', textContent: label }),
       elh('button', { textContent: '−', disabled: b[stat] <= 0, onclick: () => adjustStat(b, stat, -1) }),
       elh('span', { className: 'sval', textContent: stat === 'act' ? String(b[stat]) : `${b[stat]}/${max}` }), // Act : nombre seul (jusqu'à 3)
       elh('button', { textContent: '+', disabled: b[stat] >= max, onclick: () => adjustStat(b, stat, 1) }),
     ]);
-    const name = elh('button', { className: 'mname', textContent: b.name || BASE_SIZES[b.sizeMm],
-      title: b.elsewhere ? 'Elsewhere (hors de la table)' : 'Sélectionner sur le plateau', disabled: b.elsewhere,
-      onclick: e => { e.currentTarget.blur(); select(b); } });
+    // Retirée du plateau : le nom affiche sa carte (comme un thème ou un Event)
+    const focus = { key, kind: 'modele', idx: bases.indexOf(b) };
+    const name = elh('button', { className: 'mname' + (b.retire && sameFocus(cardFocus, focus) ? ' on' : ''),
+      textContent: b.name || BASE_SIZES[b.sizeMm],
+      title: b.elsewhere ? 'Elsewhere (hors de la table)' : b.retire ? 'Retirée du plateau : afficher sa carte' : 'Sélectionner sur le plateau',
+      disabled: b.elsewhere,
+      onclick: e => { e.currentTarget.blur(); if (b.retire) showCardFocus(focus); else select(b); } });
     // Tag : Elsewhere / arrivée en cours / hors de combat ; bouton d'action Flank à droite
     let tag = '', action = '';
     const flankBtn = () => elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank',
@@ -279,6 +285,8 @@ function modelList(key) {
       tag = elh('span', { className: 'flTag', textContent: 'arrivée par Flank' });
       action = elh('button', { className: 'flBtn board-act', textContent: '✔ Arrivée', title: 'Terminer l\'arrivée (la figurine reste où elle est)',
         onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) finishFlankArrival(b); } });
+    } else if (b.retire) {
+      tag = elh('span', { className: 'koTag', textContent: 'retirée du plateau' + (b.vie === 0 ? ' · 0 PV' : '') });
     } else if (b.reserve) {
       tag = elh('span', { className: 'flTag', textContent: 'en réserve' });
       action = flankBtn();
@@ -304,9 +312,15 @@ function modelList(key) {
       ? elh('span', { className: 'stat' }, [elh('span', { className: 'slbl', textContent: 'Act' }),
         elh('span', { className: 'sval', textContent: '—', title: 'Pas d\'activation Elsewhere' })])
       : stat('Act', 'act', ACT_LIMIT);
-    const row = elh('div', { className: 'mrow' + (b.vie === 0 ? ' ko' : '') + (b === selected ? ' sel' : '')
-      + (b.elsewhere ? ' elsewhere' : '') }, [
-      elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '']),
+    // Case « Retirée » : retire la figurine du plateau / l'y remet (à sa dernière place)
+    const canRetire = phase === 'jeu' && !b.reserve && !b.elsewhere && !b.arriving;
+    const retireBox = canRetire ? elh('label', { className: 'retireBox board-act',
+      title: b.retire ? 'Décocher pour remettre la figurine sur le plateau, à sa dernière place' : 'Retirer la figurine du plateau (morte) ; sa fiche reste ici' }, [
+      elh('input', { type: 'checkbox', checked: b.retire, onchange: e => { e.currentTarget.blur(); setRetired(b, e.currentTarget.checked); } }),
+      'Retirée']) : '';
+    const row = elh('div', { className: 'mrow' + (b.vie === 0 || b.retire ? ' ko' : '') + (b === selected ? ' sel' : '')
+      + (b.elsewhere ? ' elsewhere' : '') + (b.retire ? ' retired' : '') }, [
+      elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '', retireBox]),
       traitsOf(b).length ? elh('div', { className: 'mtraits', textContent: traitsOf(b).join(' · ') }) : '',
       b.stats ? elh('div', { className: 'mstatsline', textContent: statsText(b.stats, b.move) }) : '',
       b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),

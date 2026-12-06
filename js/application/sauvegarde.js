@@ -13,7 +13,7 @@
 // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
 // toutes lisibles (absents = false / null).
 const SAVE_FORMAT = 'bushido-plateau';
-const SAVE_VERSION = 25; // v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
+const SAVE_VERSION = 26; // v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
 function saveGame() {
   if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -51,6 +51,7 @@ function serializeGame({ withDate = true } = {}) {
       elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
       srcIndex: b.srcIndex, equipements: b.equipements, ...(b.stats ? { stats: b.stats } : {}), ...(b.kami ? { kami: true } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
       ...(b.reserve ? { reserve: true } : {}), // en réserve (v18) ; position recalculée au chargement
+      ...(b.retire ? { retire: true } : {}), // retirée du plateau (v26) ; x / y / angle = sa dernière place
       ...(Object.keys(b.etats).length ? { etats: b.etats } : {}), // marqueurs d'état (v20)
     })),
     decorsVerrouilles: decorLock.checked,
@@ -167,6 +168,7 @@ function loadGame(data, { remote = false } = {}) {
     });
     b.impassable = s.impassable !== false;
     if (s.elsewhere === true) setElsewhere(b, true); // en Flank (hors de la table)
+    else if (s.retire === true && !b.reserve) showRetired(b, true); // retirée du plateau (absent avant v26)
   }
   layoutReserve();
   // Déploiement (absent avant la version 4 : Baseline)

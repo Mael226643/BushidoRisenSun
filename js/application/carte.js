@@ -49,9 +49,17 @@ function cardOfBase(b) {
 }
 
 // Carte affichée sans figurine : thème, Event, terrain de bande ou carte communale d'un joueur
-// ({ key: 'j1' | 'j2', kind: 'theme' | 'evenement' | 'terrain' | 'communale', idx }). Locale.
+// ({ key: 'j1' | 'j2', kind: 'theme' | 'evenement' | 'terrain' | 'communale' | 'modele', idx }), ou
+// figurine retirée du plateau (kind 'modele', idx = rang dans bases). Locale.
 let cardFocus = null;
 function focusInfo(f) {
+  if (f && f.kind === 'modele') { // figurine retirée du plateau
+    const b = bases[f.idx];
+    if (!b || !b.retire) return null;
+    const c = cardOfBase(b);
+    return { c, nom: b.name || (c && c.nom) || BASE_SIZES[b.sizeMm], label: 'Retirée du plateau',
+      texte: c ? '' : (statsText(b.stats, b.move) || 'Pas de carte pour cette figurine') };
+  }
   const band = f && bandOf(f.key);
   if (!band) return null;
   if (f.kind === 'theme') {

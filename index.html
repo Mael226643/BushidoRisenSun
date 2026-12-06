@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=15">
-<link rel="stylesheet" href="css/application.css?v=15">
-<script src="js/commun/outils.js?v=15"></script>
+<link rel="stylesheet" href="css/fiche.css?v=16">
+<link rel="stylesheet" href="css/application.css?v=16">
+<script src="js/commun/outils.js?v=16"></script>
 </head>
 <body>
 <div id="app">
@@ -320,6 +320,7 @@
       <li>Fiche du <b>Joueur 1 à gauche</b>, du <b>Joueur 2 à droite</b> : SP (<b>+1</b> Friendly, <b>+2</b> Neutral, <b>+3</b> Enemy), VP, prières, VIM</li>
       <li>Bandeau du haut : tour en cours, <b>Tour suivant</b> (remises à zéro du scénario, dé de fin) et VP du tour</li>
       <li><b>Modèles</b> (sous chaque fiche joueur, 15 au maximum) : nom (clic = sélection), <b>PV</b> et <b>Ki</b> avec −/+ ; les PV partent pleins, le Ki à 0, sans jamais dépasser le maximum ; à 0 PV le modèle est grisé « hors de combat » mais reste sur la table</li>
+      <li><b>Retirée</b> (case de chaque figurine dans la colonne du joueur, en partie) : la figurine morte quitte le plateau (elle ne bloque plus, n'a plus de zone de contrôle, ne compte plus pour la ligne de vue ni le contact) ; sa fiche reste dans la colonne avec ses compteurs, et un clic sur son nom affiche sa carte. Décocher la case la remet sur le plateau à <b>sa dernière place</b> (ou à la place libre la plus proche si elle est prise). En ligne, il faut avoir la main. Les figurines à <b>0 PV</b> puis les figurines <b>retirées</b> sont rangées en bas de la liste des modèles (rien d'automatique à 0 PV)</li>
       <li><b>Activations</b> : 2 pastilles sur chaque figurine (pleine = disponible, vide = utilisée) ; − / + (<b>Act</b>) dans la liste des modèles, jusqu'à <b>3</b> pour les figurines qui ont une activation de plus (une 3e pastille apparaît alors sur le socle), <b>↺ Activations à 2</b> pour tout remettre à 2 ; rien n'est automatique, les joueurs gèrent</li>
       <li><b>📋 Scénario</b> : fiche complète, conditions de VP, alignement des objectifs et des zones</li>
       <li><b>Decreasing</b> : notez les VP <b>avant</b> de cliquer sur Tour suivant ; si un seul joueur a marqué un VP pendant le tour, une fenêtre propose à l'autre joueur de retirer un objectif (ou aucun)</li>
@@ -526,43 +527,43 @@
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="cartes.js"></script>
-<script src="js/commun/fiche.js?v=15"></script>
-<script src="etats.js?v=15"></script>
-<script src="techniques.js?v=15"></script>
+<script src="js/commun/fiche.js?v=16"></script>
+<script src="etats.js?v=16"></script>
+<script src="techniques.js?v=16"></script>
 <script src="socles.js"></script>
 <!-- Catalogue des décors (fichier externe) -->
 <script src="Decors/decors.js"></script>
 <!-- Scénarios (fichier externe) -->
 <script src="Scenario/scenarios.js"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=15"></script>
-<script src="js/application/figurines.js?v=15"></script>
-<script src="js/application/carte.js?v=15"></script>
-<script src="js/application/marqueurs.js?v=15"></script>
-<script src="js/application/obstacles.js?v=15"></script>
-<script src="js/application/chemin.js?v=15"></script>
-<script src="js/application/decors-table.js?v=15"></script>
-<script src="js/application/decors-regles.js?v=15"></script>
-<script src="js/application/bandes.js?v=15"></script>
-<script src="js/application/scenario.js?v=15"></script>
-<script src="js/application/tours-etapes.js?v=15"></script>
-<script src="js/application/suivi.js?v=15"></script>
-<script src="js/application/colonnes.js?v=15"></script>
-<script src="js/application/terrains-bande.js?v=15"></script>
-<script src="js/application/deploiement.js?v=15"></script>
-<script src="js/application/reserve.js?v=15"></script>
-<script src="js/application/flank.js?v=15"></script>
-<script src="js/application/mouvement.js?v=15"></script>
-<script src="js/application/validation.js?v=15"></script>
-<script src="js/application/tir.js?v=15"></script>
-<script src="js/application/mesure.js?v=15"></script>
-<script src="js/application/regle.js?v=15"></script>
-<script src="js/application/sauvegarde.js?v=15"></script>
-<script src="js/application/melee-des.js?v=15"></script>
-<script src="js/application/jet-des.js?v=15"></script>
-<script src="js/application/en-ligne.js?v=15"></script>
-<script src="js/application/editeur-bande.js?v=15"></script>
-<script src="js/application/commandes.js?v=15"></script>
-<script src="js/application/demarrage.js?v=15"></script>
+<script src="js/application/base.js?v=16"></script>
+<script src="js/application/figurines.js?v=16"></script>
+<script src="js/application/carte.js?v=16"></script>
+<script src="js/application/marqueurs.js?v=16"></script>
+<script src="js/application/obstacles.js?v=16"></script>
+<script src="js/application/chemin.js?v=16"></script>
+<script src="js/application/decors-table.js?v=16"></script>
+<script src="js/application/decors-regles.js?v=16"></script>
+<script src="js/application/bandes.js?v=16"></script>
+<script src="js/application/scenario.js?v=16"></script>
+<script src="js/application/tours-etapes.js?v=16"></script>
+<script src="js/application/suivi.js?v=16"></script>
+<script src="js/application/colonnes.js?v=16"></script>
+<script src="js/application/terrains-bande.js?v=16"></script>
+<script src="js/application/deploiement.js?v=16"></script>
+<script src="js/application/reserve.js?v=16"></script>
+<script src="js/application/flank.js?v=16"></script>
+<script src="js/application/mouvement.js?v=16"></script>
+<script src="js/application/validation.js?v=16"></script>
+<script src="js/application/tir.js?v=16"></script>
+<script src="js/application/mesure.js?v=16"></script>
+<script src="js/application/regle.js?v=16"></script>
+<script src="js/application/sauvegarde.js?v=16"></script>
+<script src="js/application/melee-des.js?v=16"></script>
+<script src="js/application/jet-des.js?v=16"></script>
+<script src="js/application/en-ligne.js?v=16"></script>
+<script src="js/application/editeur-bande.js?v=16"></script>
+<script src="js/application/commandes.js?v=16"></script>
+<script src="js/application/demarrage.js?v=16"></script>
 </body>
 </html>

@@ -41,7 +41,8 @@ function createBase(sizeMm, x, y, opts = {}) {
   for (const t of TRAITS) base[t.key] = opts[t.key] === true;
   // Flank : elsewhere = hors de la table ; flankTurn / flankEdge = tour et bord d'arrivée (cachés) ;
   // arriving = en cours de pose le long du bord ; srcIndex = rang dans la liste de socles.js
-  Object.assign(base, { elsewhere: false, flankTurn: opts.flankTurn ?? null, flankEdge: opts.flankEdge ?? null,
+  // retire = retirée du plateau (morte, peut revenir) : voir setRetired()
+  Object.assign(base, { elsewhere: false, retire: false, flankTurn: opts.flankTurn ?? null, flankEdge: opts.flankEdge ?? null,
     arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null });
   // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
   base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
@@ -113,7 +114,7 @@ const inContact = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r <= CONT
 // rouge (classe .engaged). Recalculé à chaque placement (placeBase) et à chaque mesure (renderMeasure :
 // réserve, Elsewhere, suppression). Pas enregistré : déduit des positions.
 function refreshContacts() {
-  const table = bases.filter(o => !o.elsewhere && !o.reserve), on = new Set();
+  const table = onTable(), on = new Set();
   for (let i = 0; i < table.length; i++) {
     for (let j = i + 1; j < table.length; j++) {
       const a = table[i], c = table[j];
@@ -138,7 +139,7 @@ function renderNames() {
   const layer = document.getElementById('nameOverlay');
   layer.replaceChildren();
   for (const b of bases) {
-    if (b.elsewhere) continue;
+    if (b.elsewhere || b.retire) continue;
     const full = b.name || BASE_SIZES[b.sizeMm];
     const txt = full.length > NAME_MAX ? full.slice(0, NAME_MAX - 1).trimEnd() + '…' : full;
     // Nom du côté de l'arrière du socle (pas devant, sur l'arc avant / la zone de contrôle) :
@@ -153,6 +154,54 @@ function renderNames() {
 // Le socle touche-t-il un bord du plateau (centre en p) ? Pas d'aimantation dans ce cas : il reste calé contre
 const touchesEdge = (b, p) => p.x - b.r < 1e-6 || p.y - b.r < 1e-6
   || BOARD_SIZE - p.x - b.r < 1e-6 || BOARD_SIZE - p.y - b.r < 1e-6;
+
+// ---- Figurines retirées du plateau (mortes, qui peuvent revenir) ---------------------------
+// Case « Retirée » de la colonne du joueur (en partie, avec la main en ligne) : la figurine quitte le
+// plateau (ni obstacle, ni ZoC, ni LdV, ni contact : onTable()) en gardant sa dernière place (x, y,
+// angle) et ses compteurs ; décochée, elle revient à cette place, ou à la place libre la plus proche.
+// Sa carte reste consultable (clic sur son nom). Enregistré (retire, v26).
+function showRetired(b, on) { // affichage seul (chargement, mise en réserve)
+  const show = (n, v) => { n.style.display = v ? '' : 'none'; if (!n.getAttribute('style')) n.removeAttribute('style'); };
+  b.retire = on;
+  show(b.g, !on);
+  b.zone.style.display = on || b.reserve ? 'none' : '';
+}
+function setRetired(b, on) {
+  if (!boardActOk(playerOfList(b.list)) || b.reserve || b.elsewhere || b.arriving || b.retire === on) { renderTracker(); return; }
+  if (pending) { flashConfirm(); renderTracker(); return; }
+  if (on) {
+    if (selected === b) select(null);
+    if (selected2 === b) setSelected2(null);
+    if (hovered === b) hideTooltip();
+    if (lastMove && lastMove.base === b) lastMove = null;
+    showRetired(b, true);
+  } else {
+    showRetired(b, false);
+    const p = freeSpotNear(b, b);
+    if (p) { b.x = p.x; b.y = p.y; }
+    placeBase(b);
+  }
+  scheduleNames();
+  renderTracker();
+  renderMeasure();
+}
+// Place libre la plus proche de p pour le socle b (hors des autres socles et des décors Impassable),
+// en cercles de plus en plus grands (pas de 0,1") ; null si le plateau est plein
+function freeSpotNear(b, p) {
+  const shapes = blockingShapesFor(b);
+  const free = q => shapes.every(sh => !insideShape(q, sh));
+  const c = clampToBoard(b, p.x, p.y);
+  if (free(c)) return c;
+  for (let r = 0.1; r <= BOARD_SIZE * 1.5; r += 0.1) {
+    const n = Math.max(12, Math.ceil(2 * Math.PI * r / 0.1));
+    for (let i = 0; i < n; i++) {
+      const a = 2 * Math.PI * i / n;
+      const q = clampToBoard(b, c.x + r * Math.cos(a), c.y + r * Math.sin(a));
+      if (free(q)) return q;
+    }
+  }
+  return null;
+}
 
 // Garde le socle entièrement sur le plateau (les bords sont infranchissables)
 function clampToBoard(b, x, y) {

@@ -163,7 +163,7 @@ function shootForbidden(s) {
 let remoteShooter = null;
 function renderShots() {
   const s = netLocked() ? remoteShooter : selected;
-  if (!(isShootMode() || losShown) || !s || s.reserve || s.elsewhere || !bases.includes(s)) return;
+  if (!(isShootMode() || losShown) || !s || s.reserve || s.elsewhere || s.retire || !bases.includes(s)) return;
   if (s === remoteShooter) { // repère du tireur adverse
     el('circle', { cx: s.x, cy: s.y, r: s.r + 0.12, fill: 'none', stroke: '#4fd1ff', 'stroke-width': 2,
       'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke' }, trailLayer);

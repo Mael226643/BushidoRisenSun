@@ -15,7 +15,7 @@
 // État éphémère, non enregistré (le simulateur de dés, lui, est enregistré).
 let melee = null; // { j1: { fig, att, def, attSpe, defSpe, ready }, j2: …, revealed }
 const figKey = b => (b ? String(bases.indexOf(b)) : '');
-const figOf = k => { const b = k === '' || k == null ? null : bases[Number(k)]; return b && !b.elsewhere && !b.reserve ? b : null; };
+const figOf = k => { const b = k === '' || k == null ? null : bases[Number(k)]; return b && !b.elsewhere && !b.reserve && !b.retire ? b : null; };
 const poolOf = b => { const v = parseInt(b && b.stats ? b.stats.melee : '', 10); return Number.isNaN(v) ? null : v; };
 const meleeSplit = b => { const n = poolOf(b); return n === null ? { att: 3, def: 2 } : { att: Math.ceil(n / 2), def: Math.floor(n / 2) }; };
 const meleeSide = b => ({ fig: figKey(b), ...meleeSplit(b), attSpe: '', defSpe: '', ready: false });
@@ -59,7 +59,7 @@ function startMelee() {
   if (pending) { flashConfirm(); return; }
   // Figurines pré-choisies : la figurine sélectionnée et l'ennemi à son contact
   const figs = { j1: null, j2: null };
-  if (selected && !selected.reserve && !selected.elsewhere) {
+  if (selected && !selected.reserve && !selected.elsewhere && !selected.retire) {
     figs[playerOfList(selected.list)] = selected;
     const o = contactOf(selected);
     if (o && o.list !== selected.list) figs[playerOfList(o.list)] = o;

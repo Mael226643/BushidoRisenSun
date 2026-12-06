@@ -57,6 +57,7 @@ function renderReserve() {
 }
 
 function putInReserve(b) {
+  if (b.retire) showRetired(b, false); // retirée du plateau : revient avec les autres
   b.reserve = true;
   b.zone.style.display = 'none';
   b.arriving = false;

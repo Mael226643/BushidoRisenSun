@@ -6,7 +6,7 @@
 // ---- Obstacles ------------------------------------------------------------
 // Objets qui bloquent le socle b : tous les autres objets impassables
 // Figurines sur la table (sans celles qui sont Elsewhere, en Flank)
-const onTable = () => bases.filter(o => !o.elsewhere && !o.reserve); // ni Elsewhere ni en réserve
+const onTable = () => bases.filter(o => !o.elsewhere && !o.reserve && !o.retire); // ni Elsewhere, ni en réserve, ni retirée
 const obstaclesFor = b => onTable().filter(o => o !== b && o.impassable);
 
 // Zones de contrôle (FRONT_ZONE devant chaque socle) : bloquantes, sauf en mêlée et en charge

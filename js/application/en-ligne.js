@@ -75,7 +75,7 @@ function netReceive(msg) {
   if (focus && !sel && hasFocusCard(focus)) { cardFocus = focus; renderCardPanel(); renderTracker(); }
   if (sel) {
     const nb = bases[sel.i];
-    if (nb && nb.list === sel.list && nb.name === sel.name && !nb.elsewhere) select(nb);
+    if (nb && nb.list === sel.list && nb.name === sel.name && !nb.elsewhere && !nb.retire) select(nb);
   }
   net.lastSent = JSON.stringify(serializeGame({ withDate: false }));
   if (mine && phase === 'jeu' && mine.gen === gameGen) applyCol(net.seat, mine);

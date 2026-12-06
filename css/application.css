@@ -198,7 +198,13 @@ body.net-locked #board .base, body.net-locked #board .decor { cursor: default; }
 .mrow .flTag { color: #c9a0ff; font-size: 11px; }
 .mrow .flInfo { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--muted); }
 .mrow .flInfo button, .mrow .flBtn { padding: 0 6px; font-size: 12px; }
-.mrow .flBtn { margin-left: auto; }
+.mrow .flBtn { margin-left: auto; white-space: nowrap; }
+.mrow .retireBox { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.mrow .mhead > .retireBox { margin-left: auto; }
+.mrow .mhead > .flBtn + .retireBox { margin-left: 0; }
+.mrow .retireBox input { margin: 0; cursor: pointer; }
+.mrow.retired { opacity: 0.7; border-style: dashed; }
+.mrow .mname.on { color: #ffd54a; }
 .mrow.elsewhere { border-style: dashed; }
 .flank-box { width: min(440px, calc(100% - 32px)); }
 .flank-box .trow select { flex: 1; }
