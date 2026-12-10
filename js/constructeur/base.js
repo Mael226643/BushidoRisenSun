@@ -53,6 +53,15 @@ const fmtCost = v => (v === null || v === undefined ? '—' : String(v));
 // Coût d'une carte choisie (profil : coût de la carte + figurines choisies)
 // Coût variable écrit sur la carte : « X is equal to 3 per model bought on the Attached card »
 const perModelCost = c => { const m = String(c.texte || '').match(/X is equal to (\d+) per model bought on the Attached card/i); return m ? Number(m[1]) : 0; };
+// Coût variable des données officielles (c.coutX = { par, nom, min, max? }) : coût = cout + X × par,
+// X choisi par le joueur dans la bande (it.x ; 1 par défaut, ou le minimum de la carte)
+const defaultX = c => Math.max(1, Number(c.coutX && c.coutX.min) || 0);
+const itemX = it => { const c = card(it.id); return Number.isFinite(it.x) ? it.x : c && c.coutX ? defaultX(c) : 0; };
+// « 1 + X », « X », « X − 1 », « 2 + 2X »
+function fmtX(c) {
+  const b = Number(c.cout) || 0, p = Number(c.coutX.par) || 1, x = p === 1 ? 'X' : `${p}X`;
+  return b > 0 ? `${b} + ${x}` : b < 0 ? `${x} − ${-b}` : x;
+}
 // Carte achetable une fois par figurine de la carte ciblée (Fresh, Ijimyo's Masks…)
 const perModelMax = c => /as many models as there are Wound Tracks|bought for as many models/i.test(String(c.texte || ''));
 // Figurines choisies sur la carte de profil de la figurine ciblée par un Enhancement
@@ -74,6 +83,7 @@ function itemCost(it) {
   const c = card(it.id);
   if (!c) return 0;
   if (c.genre !== 'profil') {
+    if (c.coutX) return (Number(c.cout) || 0) + (Number(c.coutX.par) || 1) * itemX(it);
     const per = perModelCost(c);
     return per && it.cible ? per * Math.max(1, targetCardCount(it)) : Number(c.cout) || 0;
   }
@@ -142,6 +152,7 @@ function addCard(id) {
   }
   if (c.genre === 'amelioration' || c.genre === 'equipement') it.cible = '';
   if (c.genre === 'terrain') it.auDeploiement = !c.enJeu;
+  if (c.coutX) it.x = defaultX(c);
   state.items.push(it);
   changed();
 }

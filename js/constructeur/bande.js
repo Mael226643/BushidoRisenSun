@@ -107,7 +107,7 @@ function renderBand() {
     ubox.append(h('div', { class: 'bitem' + (ok ? '' : ' warn') },
       h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: GENRE_LABEL[c.genre] })),
         h('span', { class: 'cost', text: c.cout == null ? '—' : itemCost(it) }), removeBtn(it.uid)),
-      h('div', { class: 'bsub' }, 'Figurine :', sel)));
+      h('div', { class: 'bsub' }, 'Figurine :', sel), xInput(it)));
   }
 
   // Events
@@ -130,13 +130,29 @@ function renderBand() {
   renderReserve();
 }
 
+// Case « X = » d'une carte à coût variable (Ambush : 1 + X riz, X de 1 à 3)
+function xInput(it) {
+  const c = card(it.id);
+  if (!c || !c.coutX) return null;
+  const inp = h('input', { type: 'number', class: 'xval', min: c.coutX.min || 0, max: c.coutX.max || 99, step: 1, value: itemX(it),
+    title: `Valeur de X (${c.coutX.nom}) : coût = ${fmtX(c)} riz` });
+  inp.addEventListener('change', () => {
+    const v = Math.round(Number(inp.value));
+    it.x = Number.isFinite(v) ? v : defaultX(c);
+    changed();
+  });
+  return h('label', { class: 'bsub xrow' }, 'X =', inp,
+    h('span', { class: 'note', text: ` ${c.coutX.nom}${c.coutX.max ? ` (${c.coutX.min || 0} à ${c.coutX.max})` : ''} · coût ${fmtX(c)} = ${itemCost(it)} riz` }));
+}
+
 function simpleList(box, items) {
   box.textContent = '';
   if (!items.length) box.append(h('div', { class: 'empty', text: 'Aucune.' }));
   for (const it of items) {
     const c = card(it.id);
     box.append(h('div', { class: 'bitem' },
-      h('div', { class: 'bhead' }, h('span', { class: 'name', text: c.nom }), h('span', { class: 'cost', text: fmtCost(c.cout) }), removeBtn(it.uid))));
+      h('div', { class: 'bhead' }, h('span', { class: 'name', text: c.nom }), h('span', { class: 'cost', text: c.coutX ? itemCost(it) : fmtCost(c.cout) }), removeBtn(it.uid)),
+      xInput(it)));
   }
 }
 

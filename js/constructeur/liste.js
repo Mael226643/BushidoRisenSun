@@ -20,7 +20,7 @@ function listText() {
       : `- ${c.nom} — ${itemCost(it)} riz : ${ms.map(m => `${m.nom} (${m.taille} mm)`).join(', ') || 'aucune figurine'}`);
     for (const m of ms) {
       for (const u of itemsOf('amelioration', 'equipement').filter(u => u.cible === m.key)) {
-        L.push(`    + ${card(u.id).nom} (${GENRE_LABEL[card(u.id).genre]}, ${itemCost(u)} riz)${ms.length > 1 ? ' sur ' + m.nom : ''}`);
+        L.push(`    + ${card(u.id).nom}${card(u.id).coutX ? ` (X = ${itemX(u)})` : ''} (${GENRE_LABEL[card(u.id).genre]}, ${itemCost(u)} riz)${ms.length > 1 ? ' sur ' + m.nom : ''}`);
       }
     }
   }
@@ -29,7 +29,7 @@ function listText() {
   const section = (title, items) => {
     if (!items.length) return;
     L.push('', title);
-    for (const it of items) L.push(`- ${card(it.id).nom} — ${itemCost(it)} riz${it.auDeploiement === false ? ' (posé en partie)' : ''}`);
+    for (const it of items) L.push(`- ${card(it.id).nom}${card(it.id).coutX ? ` (X = ${itemX(it)})` : ''} — ${itemCost(it)} riz${it.auDeploiement === false ? ' (posé en partie)' : ''}`);
   };
   section('EVENTS', itemsOf('evenement', 'autre'));
   section('TERRAINS DE BANDE', itemsOf('terrain'));

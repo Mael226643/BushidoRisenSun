@@ -37,7 +37,9 @@ function exportData() {
       if (fx.textes.length) md.effetsTheme = fx.textes;
       return md;
     }),
-    evenements: itemsOf('evenement', 'autre').map(it => ({ nom: card(it.id).nom, cout: card(it.id).cout, texte: card(it.id).texte || '' })),
+    // Coût variable : coût réel et valeur de X
+    evenements: itemsOf('evenement', 'autre').map(it => ({ nom: card(it.id).nom, cout: card(it.id).coutX ? itemCost(it) : card(it.id).cout,
+      ...(card(it.id).coutX ? { x: itemX(it) } : {}), texte: card(it.id).texte || '' })),
     communales: itemsOf('communale').map(it => card(it.id).nom),
     invocations: summonExport(),
     terrains: itemsOf('terrain').map(terrainOf),

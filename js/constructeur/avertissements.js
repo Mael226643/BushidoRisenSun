@@ -49,6 +49,10 @@ function warnings() {
     } else if (c.genre !== 'profil') {
       for (const pb of cardProblems(c)) w.push(`${c.nom} : ${pb}.`);
     }
+    if (c.coutX) {
+      const x = itemX(it), lo = c.coutX.min || 0, hi = c.coutX.max;
+      if (x < lo || (hi && x > hi)) w.push(`${c.nom} : X = ${x} hors limites (${lo} à ${hi || '…'}).`);
+    }
     if (c.cout === null || c.cout === undefined) w.push(`${c.nom} : pas de coût en riz (Su / Sp), non recrutable directement.`);
   }
   // Un Equipment par figurine

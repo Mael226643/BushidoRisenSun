@@ -69,7 +69,7 @@ function normalizeBand(src, id) {
     limiteRiz: Number(src.limiteRiz) || null,
     coutTotal: Number.isFinite(Number(src.coutTotal)) && src.coutTotal !== null ? Number(src.coutTotal) : null,
     evenements: (Array.isArray(src.evenements) ? src.evenements : [])
-      .map(e => ({ nom: String(e.nom || '?'), cout: e.cout ?? null, texte: String(e.texte || '') })),
+      .map(e => ({ nom: String(e.nom || '?'), cout: e.cout ?? null, ...(Number.isFinite(e.x) ? { x: e.x } : {}), texte: String(e.texte || '') })), // x : valeur de X (coût variable)
     communales: strs(src.communales),
     // Figurines invocables (constructeur) : posées en partie depuis la fiche du joueur
     invocations: (Array.isArray(src.invocations) ? src.invocations : []).filter(m => BASE_SIZES[m.taille] !== undefined).map(m => ({

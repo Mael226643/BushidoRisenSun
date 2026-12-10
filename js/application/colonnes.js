@@ -128,7 +128,7 @@ function bandCardsList(key) {
         renderTracker();
       });
       box.append(elh('div', { className: 'bcrow' + (played ? ' played' : ''), title: ev.texte || ev.nom },
-        [cb, cardLink(key, 'evenement', i, ev.nom, 'bcname'), elh('span', { className: 'bccost', textContent: ev.cout ?? '' })]));
+        [cb, cardLink(key, 'evenement', i, ev.nom, 'bcname'), elh('span', { className: 'bccost', textContent: (Number.isFinite(ev.x) ? `X = ${ev.x} · ` : '') + (ev.cout ?? '') })]));
       if (i === preordainIdx(key)) box.append(preordainRow(key));
     });
   }

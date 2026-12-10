@@ -21,7 +21,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: #2f5d3a; border-color: #4f8a5c; }
 button.primary:hover { background: #3a6f46; }
 button.small { padding: 1px 7px; font-size: 12px; }
-select, input[type=text], input[type=search] { background: #3a3d43; color: var(--text); border: 1px solid #555;
+select, input[type=text], input[type=search], input[type=number] { background: #3a3d43; color: var(--text); border: 1px solid #555;
   border-radius: 4px; padding: 4px 6px; font-size: 13px; }
 input[type=color] { width: 44px; height: 28px; padding: 0 2px; background: #3a3d43; border: 1px solid #555; border-radius: 4px; }
 a { color: #8fc2ff; }
@@ -47,6 +47,8 @@ h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spac
 .theme-effects { margin-top: 6px; background: #24262a; border-left: 3px solid #e0b96a; padding: 6px 8px; font-size: 12px; line-height: 1.4; }
 .theme-effects b { color: #e0b96a; }
 .theme-effects ul { margin: 2px 0 0; padding-left: 18px; }
+.bitem .xrow { display: flex; align-items: center; gap: 4px; }
+.bitem input.xval { width: 46px; padding: 1px 4px; font-size: 12px; }
 .slot .seffet { flex-basis: 100%; color: #e0b96a; font-size: 11px; padding-left: 4px; }
 #warnings ul { margin: 0; padding-left: 18px; }
 #warnings li { margin: 3px 0; color: var(--warn); }

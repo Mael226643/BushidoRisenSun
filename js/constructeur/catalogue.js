@@ -49,6 +49,7 @@ function costLabel(c) {
     return (base ? `${base} + ` : '') + (costs.length === 1 ? `${costs[0]} / fig. (×${c.figurines.length})` : costs.join(' / ') + ' / fig.')
       + (all !== null ? ` · ${all} ${c.figurines.length === 2 ? 'les deux' : 'toutes'}` : '');
   }
+  if (c.coutX) return fmtX(c) + (c.coutX.max ? ` (X ≤ ${c.coutX.max})` : '');
   return fmtCost(c.cout);
 }
 
@@ -81,7 +82,8 @@ function renderCatalog() {
   const fUnique = $('fUnique').checked, fNon = $('fNonUnique').checked, fFits = $('fFits').checked;
   const left = Number(state.limite) > 0 ? Number(state.limite) - totalCost() : Infinity;
   const minCost = c => c.genre === 'profil'
-    ? (Number(c.cout) || 0) + Math.min(...c.figurines.map(f => Number(f.cout) || 0)) : Number(c.cout) || 0;
+    ? (Number(c.cout) || 0) + Math.min(...c.figurines.map(f => Number(f.cout) || 0))
+    : (Number(c.cout) || 0) + (c.coutX ? (Number(c.coutX.par) || 1) * defaultX(c) : 0);
   const sizeOf = c => (c.genre === 'profil' ? Math.min(...c.figurines.flatMap(f => f.tailles)) : 0);
   // Socle et Type ne concernent que les cartes de figurines (profils, invocations) : ils ne
   // vident pas les onglets Enhancements, Events, Terrains… quand ils restent réglés

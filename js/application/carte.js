@@ -69,7 +69,7 @@ function focusInfo(f) {
   }
   if (f.kind === 'evenement') {
     const ev = band.evenements[f.idx];
-    return ev ? { c: findCard(ev.nom, ['evenement', 'autre'], band), nom: ev.nom, label: 'Event', texte: ev.texte || '', cout: ev.cout } : null;
+    return ev ? { c: findCard(ev.nom, ['evenement', 'autre'], band), nom: ev.nom, label: 'Event', texte: ev.texte || '', cout: ev.cout, x: ev.x } : null;
   }
   if (f.kind === 'terrain') {
     const t = band.terrains[f.idx];
@@ -111,8 +111,9 @@ function renderFocusCard() {
     cardPanelKey = key;
     const title = cardPanel.querySelector('.cp-title');
     title.replaceChildren(info.nom);
-    const cout = c ? c.cout : info.cout;
-    const sub = [info.label, Number(cout) > 0 ? `${cout} riz` : '',
+    // Coût réel de la bande (coût variable : X choisi dans le constructeur), sinon celui de la carte
+    const cout = Number.isFinite(info.x) ? info.cout : c ? c.cout : info.cout;
+    const sub = [info.label, Number(cout) > 0 ? `${cout} riz` : '', Number.isFinite(info.x) ? `X = ${info.x}` : '',
       ((c && c.types) || []).join(', ')].filter(Boolean).join(' · ');
     title.append(elh('span', { className: 'cp-sub', textContent: sub }));
     const body = cardPanel.querySelector('.cp-body');
