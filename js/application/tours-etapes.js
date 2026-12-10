@@ -188,7 +188,7 @@ function nextPhase() {
     if (bad.length && !confirm(`${bad.length} décor(s) ne respectent pas les règles de placement (entourés en rouge). Continuer quand même ?`)) return;
   }
   if (phase === 'deploiement') {
-    const left = bases.filter(b => b.reserve).length;
+    const left = bases.filter(b => b.reserve && !b.invoque).length; // invocations : attendent en réserve
     if (left && !confirm(`${left} figurine(s) sont encore en réserve. Commencer quand même ? (elles pourront être posées pendant la partie)`)) return;
     if (!confirm('Commencer la partie ? Les menus de mise en place ne seront plus accessibles.')) return;
     window.trackEvent('debut-de-partie', 'Début de partie' + (net.active ? ' (en ligne)' : ''));

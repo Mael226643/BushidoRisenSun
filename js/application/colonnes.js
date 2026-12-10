@@ -108,11 +108,14 @@ function bandCardsList(key) {
     const listKey = listOfPlayer(key);
     box.append(elh('h3', { textContent: 'Invocations' }));
     band.invocations.forEach((inv, i) => {
-      const n = bases.filter(b => b.list === listKey && b.invoque && b.invIdx === i).length;
+      // Sur la table / maximum ; « Poser » sort la prochaine figurine de la réserve « Invocations »
+      const mine = bases.filter(b => b.list === listKey && b.invoque && b.invIdx === i);
+      const n = mine.filter(b => !b.reserve).length, waiting = mine.some(b => b.reserve);
       box.append(elh('div', { className: 'bcrow', title: `${inv.nom} (${inv.carte}) — socle ${inv.taille} mm · Mv ${inv.deplacement} · PV ${inv.vie} · Ki ${inv.ki}` }, [
         elh('span', { className: 'bcname', textContent: inv.nom }),
-        elh('span', { className: 'bccost', textContent: `${n}/${inv.max}` }),
-        elh('button', { className: 'board-act', textContent: 'Poser', disabled: n >= inv.max, title: 'Invoquer : poser la figurine au centre de la vue',
+        elh('span', { className: 'bccost', textContent: `${n}/${inv.max}`, title: 'Figurines invoquées sur la table / nombre de la bande' }),
+        elh('button', { className: 'board-act', textContent: 'Poser', disabled: !waiting && mine.length >= inv.max,
+          title: 'Invoquer : poser la figurine au centre de la vue (ou la glisser depuis la réserve « Invocations »)',
           onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) summonBase(key, i); } })]));
     });
   }
@@ -256,13 +259,15 @@ function modelList(key) {
   const listKey = listOfPlayer(key);
   const mine = bases.filter(b => b.list === listKey);
   const recruited = mine.filter(b => !b.invoque).length;
+  const summoned = mine.filter(b => b.invoque && !b.reserve).length; // invocations sur la table
   const box = elh('div', { className: 'models' }, [
-    elh('h3', { textContent: `Modèles (${recruited}/${MAX_MODELS_PER_LIST})` + (recruited < mine.length ? ` + ${mine.length - recruited} invoqué(s)` : '') }),
+    elh('h3', { textContent: `Modèles (${recruited}/${MAX_MODELS_PER_LIST})` + (summoned ? ` + ${summoned} invoqué(s)` : '') }),
     elh('button', { className: 'actReset', textContent: `↺ Activations à ${MAX_ACTIVATIONS}`,
       title: 'Remettre toutes les figurines de ce joueur à 2 activations',
       onclick: e => { e.currentTarget.blur(); resetActivations(listKey); } })]);
   // Figurines à 0 PV puis retirées du plateau en bas de la liste (ordre d'origine sinon)
-  const rank = b => (b.retire ? 2 : b.vie === 0 ? 1 : 0);
+  // Invocations en attente dans la réserve tout en bas
+  const rank = b => (b.invoque && b.reserve ? 3 : b.retire ? 2 : b.vie === 0 ? 1 : 0);
   for (const b of mine.slice().sort((a, c) => rank(a) - rank(c))) {
     const stat = (label, stat, max) => elh('span', { className: 'stat' }, [
       elh('span', { className: 'slbl', textContent: label }),
@@ -289,13 +294,17 @@ function modelList(key) {
         onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) finishFlankArrival(b); } });
     } else if (b.retire) {
       tag = elh('span', { className: 'koTag', textContent: 'retirée du plateau' + (b.vie === 0 ? ' · 0 PV' : '') });
+    } else if (b.reserve && b.invoque) {
+      tag = elh('span', { className: 'flTag', textContent: 'invocation en réserve' });
     } else if (b.reserve) {
       tag = elh('span', { className: 'flTag', textContent: 'en réserve' });
       action = flankBtn();
     } else if (b.invoque) {
       tag = elh('span', { className: b.vie === 0 ? 'koTag' : 'flTag', textContent: b.vie === 0 ? 'invoqué · hors de combat' : 'invoqué' });
-      action = elh('button', { className: 'flBtn board-act', textContent: '✕ Retirer', title: 'Retirer la figurine invoquée de la table',
-        onclick: e => { e.currentTarget.blur(); if (!boardActOk(key)) return; if (pending) { flashConfirm(); return; } removeBase(b); renderTracker(); renderMeasure(); } });
+      // Tuée : retour dans la réserve « Invocations », invocable de nouveau
+      action = elh('button', { className: 'flBtn board-act', textContent: '↩ Réserve',
+        title: 'Remettre la figurine invoquée dans la réserve « Invocations » (PV, Ki, activations et états remis à neuf) : elle pourra être invoquée de nouveau',
+        onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) summonBack(b); } });
     } else {
       if (b.vie === 0) tag = elh('span', { className: 'koTag', textContent: 'hors de combat' });
       action = flankBtn();
@@ -315,7 +324,7 @@ function modelList(key) {
         elh('span', { className: 'sval', textContent: '—', title: 'Pas d\'activation Elsewhere' })])
       : stat('Act', 'act', ACT_LIMIT);
     // Case « Retirée » : retire la figurine du plateau / l'y remet (à sa dernière place)
-    const canRetire = phase === 'jeu' && !b.reserve && !b.elsewhere && !b.arriving;
+    const canRetire = phase === 'jeu' && !b.reserve && !b.elsewhere && !b.arriving && !b.invoque; // invocation : ↩ Réserve
     const retireBox = canRetire ? elh('label', { className: 'retireBox board-act',
       title: b.retire ? 'Décocher pour remettre la figurine sur le plateau, à sa dernière place' : 'Retirer la figurine du plateau (morte) ; sa fiche reste ici' }, [
       elh('input', { type: 'checkbox', checked: b.retire, onchange: e => { e.currentTarget.blur(); setRetired(b, e.currentTarget.checked); } }),

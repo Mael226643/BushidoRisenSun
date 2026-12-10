@@ -66,7 +66,9 @@ function createBandTerrain(t, player, idx, x, y, angle = 0) {
 const bandDecors = key => decors.filter(d => d.bande && (!key || d.owner === key));
 function removeBandTerrains() { for (const d of bandDecors()) removeDecor(d); }
 
-// Invocation : la figurine est posée au centre de la vue (2 activations, PV pleins), à déplacer ensuite
+// Invocation (« Poser », fiche du joueur) : la première figurine de cette invocation qui attend dans
+// la réserve est posée au centre de la vue (2 activations, PV pleins), à déplacer ensuite ; sans figurine
+// en réserve (partie enregistrée avant la v31), une nouvelle est créée tant que le maximum n'est pas atteint
 function summonBase(key, idx) {
   const inv = (bandOf(key)?.invocations || [])[idx];
   if (!inv || netLocked()) return;
@@ -74,11 +76,18 @@ function summonBase(key, idx) {
   const r = svg.getBoundingClientRect();
   const w = toWorld({ x: r.width / 2, y: r.height / 2 });
   const c = clampDecor(w.x, w.y);
-  const b = createBase(inv.taille, c.x, c.y, {
-    color: alignColor(key), angle: sideOf(key) === 'j2' ? 180 : 0, name: inv.nom, list: listOfPlayer(key),
-    move: inv.deplacement, ...traitFlags(inv.traits), vieMax: inv.vie, kiMax: inv.ki, invoque: true, invIdx: idx, stats: inv.stats,
-    kami: inv.kami === true, ...(inv.kami ? { ki: inv.ki } : {}),
-  });
+  const listKey = listOfPlayer(key), angle = sideOf(key) === 'j2' ? 180 : 0;
+  const mine = bases.filter(o => o.list === listKey && o.invoque && o.invIdx === idx);
+  let b = mine.filter(o => o.reserve).sort(bySrc)[0];
+  if (b) {
+    b.reserve = false; b.x = c.x; b.y = c.y; b.angle = angle;
+    b.zone.style.display = '';
+    placeBase(b);
+    layoutReserve();
+  } else {
+    if (mine.length >= inv.max) return;
+    b = createSummonBase(inv, idx, mine.length, listKey, key, c.x, c.y, { angle });
+  }
   select(b);
   renderTracker();
   renderMeasure();

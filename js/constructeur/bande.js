@@ -95,18 +95,19 @@ function renderBand() {
     h('input', { type: 'checkbox', checked: showAllTargets, onchange: e => { showAllTargets = e.target.checked; renderBand(); } }), ' proposer toutes les figurines'));
   for (const it of ups) {
     const c = card(it.id);
-    const options = models.filter(m => showAllTargets || m.key === it.cible || !upgradeProblems(c, m).length);
+    const targets = attachModels(); // figurines recrutées puis invoquées (coût 0)
+    const options = targets.filter(m => showAllTargets || m.key === it.cible || !upgradeProblems(c, m).length);
     const sel = h('select', { onchange: e => { it.cible = e.target.value; changed(); } },
       h('option', { value: '', text: options.length ? '— rattacher à… —' : '— aucune figurine valide —' }),
       options.map(m => {
         const bad = upgradeProblems(c, m).length > 0;
         const o = h('option', { value: m.key, text: (bad ? '⚠ ' : '') + m.label }); if (m.key === it.cible) o.selected = true; return o;
       }));
-    const target = models.find(m => m.key === it.cible);
+    const target = targets.find(m => m.key === it.cible);
     const ok = !!target && !upgradeProblems(c, target).length;
     ubox.append(h('div', { class: 'bitem' + (ok ? '' : ' warn') },
       h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: GENRE_LABEL[c.genre] })),
-        h('span', { class: 'cost', text: c.cout == null ? '—' : itemCost(it) }), removeBtn(it.uid)),
+        h('span', { class: 'cost', text: c.cout == null ? '—' : itemCost(it), title: isSummonKey(it.cible) ? 'Rattaché à une figurine invoquée : 0 riz' : null }), removeBtn(it.uid)),
       h('div', { class: 'bsub' }, 'Figurine :', sel), xInput(it)));
   }
 

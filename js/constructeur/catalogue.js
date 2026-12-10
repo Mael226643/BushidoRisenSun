@@ -14,6 +14,8 @@ const TABS = [
   { id: 'invocation', label: 'Invocations', genres: ['invocation'] },
 ];
 let tab = 'profil';
+// Carte affichée dans l'onglet t ? (Invocations : cartes de référence + profils invocables de la faction)
+const inTab = (t, c) => (t.id === 'invocation' ? summonTabIds().has(c.id) : t.genres.includes(c.genre));
 let expanded = new Set();
 
 // ---- Fiche complète d'une carte : fiche.js (partagé avec l'application) ----------------
@@ -70,7 +72,7 @@ function renderCatalog() {
   tabsBox.textContent = '';
   const ids = [...faction().cartes, ...(faction().conditionnelles || []).filter(id => $('showOutTheme').checked || allowed(id))];
   for (const t of TABS) {
-    const n = ids.filter(id => card(id) && t.genres.includes(card(id).genre)).length;
+    const n = ids.filter(id => card(id) && inTab(t, card(id))).length;
     tabsBox.append(h('button', { class: t.id === tab ? 'active' : '', onclick: () => { tab = t.id; renderCatalog(); } }, `${t.label} (${n})`));
   }
   const genres = TABS.find(t => t.id === tab).genres;
@@ -99,17 +101,18 @@ function renderCatalog() {
     socle: (a, b) => sizeOf(a) - sizeOf(b) || a.nom.localeCompare(b.nom),
   };
   const sortFn = sorts[$('sortBy').value] || sorts.nom;
-  const list = ids.map(card).filter(c => c && genres.includes(c.genre) && (ronin || !isRonin(c) || isMulti(c)) && matches(c, q)
+  const list = ids.map(card).filter(c => c && inTab(TABS.find(t => t.id === tab), c) && (ronin || !isRonin(c) || isMulti(c)) && matches(c, q)
     && (outTheme || cardPermitted(c) !== false) && keep(c))
     .sort((a, b) => (isRonin(a) - isRonin(b)) || sortFn(a, b));
   fillTypeFilter(ids);
   $('catCount').textContent = `${list.length} carte(s) — ${faction().nom}${ronin ? ' + Ronin' : ''}`;
   const box = $('catList');
   box.textContent = '';
-  const inBand = new Set(state.items.map(it => it.id));
+  const inBand = new Set(state.items.filter(it => (genreOf(it) === 'invocation') === (tab === 'invocation')).map(it => it.id));
   for (const c of list) {
-    const used = state.items.filter(it => it.id === c.id).length;
-    const full = c.genre === 'profil' ? used >= 1 : perModelMax(c) ? false : used >= (c.max || 1);
+    const asSummon = tab === 'invocation';
+    const used = state.items.filter(it => it.id === c.id && (genreOf(it) === 'invocation') === asSummon).length;
+    const full = asSummon || c.genre === 'profil' ? used >= 1 : perModelMax(c) ? false : used >= (c.max || 1);
     const open = expanded.has(c.id);
     const row = h('div', { class: 'card-row' + (inBand.has(c.id) ? ' in-band' : '') + (c.cout === null || c.cout === undefined ? ' blocked' : '') },
       h('div', { class: 'card-head' },
@@ -123,7 +126,7 @@ function renderCatalog() {
           c.genre === 'terrain' && c.enJeu ? h('span', { class: 'tag', text: 'posé en partie' }) : null,
           cardPermitted(c) === false ? h('span', { class: 'tag ronin', text: 'hors thème' }) : null),
         h('span', { class: 'cost', text: costLabel(c) }),
-        h('button', { class: 'small', disabled: full, title: full ? 'Déjà dans la bande' : 'Ajouter à la bande', onclick: () => addCard(c.id) }, full ? '✓' : '＋')),
+        h('button', { class: 'small', disabled: full, title: full ? 'Déjà dans la bande' : 'Ajouter à la bande', onclick: () => addCard(c.id, { invoc: asSummon }) }, full ? '✓' : '＋')),
       statsLine(c),
       c.types && c.types.length ? h('div', { class: 'types', text: c.types.join(', ') }) : null,
       open ? ficheOf(c) : null);

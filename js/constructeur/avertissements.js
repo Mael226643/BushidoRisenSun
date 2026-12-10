@@ -14,7 +14,7 @@ function warnings() {
   if (!models.length) w.push('Aucune figurine dans la bande.');
   // Chaque carte une fois (profils) / Max (cartes spéciales)
   const counts = {};
-  for (const it of mainItems()) counts[it.id] = (counts[it.id] || 0) + 1;
+  for (const it of mainItems()) if (genreOf(it) !== 'invocation') counts[it.id] = (counts[it.id] || 0) + 1;
   for (const [id, n] of Object.entries(counts)) {
     const c = card(id);
     if (!c) continue;
@@ -38,12 +38,12 @@ function warnings() {
   for (const it of mainItems()) {
     const c = card(it.id);
     if (!c) { w.push(`Carte inconnue (${it.id}) : données mises à jour ?`); continue; }
-    if (c.genre === 'invocation') continue; // figurines invoquées : pas recrutées
+    if (genreOf(it) === 'invocation') continue; // figurines invoquées : pas recrutées
     if (!allowed(it.id)) w.push(`${c.nom} n'est pas recrutable par ${faction().nom}${isRonin(c) && !isMulti(c) ? ' (Ronin non autorisé)' : ''}.`);
     if (c.genre === 'profil' && !it.slots.some(Boolean)) w.push(`${c.nom} : aucune figurine choisie.`);
     if (c.genre === 'profil') for (const pb of linkProblems(c)) w.push(`${c.nom} : ${pb}.`);
     if ((c.genre === 'amelioration' || c.genre === 'equipement')) {
-      const target = models.find(m => m.key === it.cible);
+      const target = attachModels().find(m => m.key === it.cible);
       if (!target) w.push(`${c.nom} : à rattacher à une figurine.`);
       else for (const pb of upgradeProblems(c, target)) w.push(`${c.nom} sur ${target.label} : ${pb}.`);
     } else if (c.genre !== 'profil') {
@@ -55,8 +55,8 @@ function warnings() {
     }
     if (c.cout === null || c.cout === undefined) w.push(`${c.nom} : pas de coût en riz (Su / Sp), non recrutable directement.`);
   }
-  // Un Equipment par figurine
-  for (const m of models) {
+  // Un Equipment par figurine (invoquées comprises)
+  for (const m of attachModels()) {
     const eq = mainItems().filter(it => genreOf(it) === 'equipement' && it.cible === m.key);
     if (eq.length > 1) w.push(`${m.label} : ${eq.length} Equipment (1 au plus).`);
   }

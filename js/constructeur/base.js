@@ -10,7 +10,8 @@ const GENRE_LABEL = { amelioration: 'Enhancement', equipement: 'Equipment', even
   terrain: 'Terrain', communale: 'Communale', theme: 'Thème', profil: 'Profil', invocation: 'Invocation' };
 
 // ---- État ---------------------------------------------------------------------------
-// items : cartes choisies — { uid, id, slots?: [bool], tailles?: [mm], cible?: 'uid:slot', auDeploiement? }
+// items : cartes choisies — { uid, id, slots?: [bool], tailles?: [mm], cible?: 'uid:slot' | 's:<carte>:<groupe>:<n>'
+// (figurine invoquée), auDeploiement?, x? (coût variable), invoc? / auto? / nb? (invocation : nombre par groupe) }
 // Identifiant de la bande dans la bibliothèque de l'application (stable : un nouvel envoi la met à jour)
 const newAppId = () => 'cb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 
@@ -31,7 +32,8 @@ const faction = () => DATA.factions.find(f => f.id === state.faction) || { carte
 const conditional = id => (faction().conditionnelles || []).includes(id);
 const allowed = id => faction().cartes.includes(id)
   || (conditional(id) && ((!!themeRules() && cardPermitted(card(id)) === true) || unlockedBy(card(id)).length > 0));
-const genreOf = it => (card(it.id) || {}).genre;
+// Profil ajouté comme invocation (onglet Invocations) : it.invoc = true
+const genreOf = it => (it.invoc ? 'invocation' : (card(it.id) || {}).genre);
 // Cartes de la bande (hors réserve de tournoi)
 const mainItems = () => state.items.filter(it => !it.reserve);
 const reserveItems = () => state.items.filter(it => it.reserve);
@@ -82,6 +84,8 @@ function modsCost(c) {
 function itemCost(it) {
   const c = card(it.id);
   if (!c) return 0;
+  if (genreOf(it) === 'invocation') return 0; // invocations : hors du total
+  if (isSummonKey(it.cible)) return 0; // rattaché à une figurine invoquée : coût 0 (choix de l'utilisateur)
   if (c.genre !== 'profil') {
     if (c.coutX) return (Number(c.cout) || 0) + (Number(c.coutX.par) || 1) * itemX(it);
     const per = perModelCost(c);
@@ -141,11 +145,12 @@ function chosenModels() {
 }
 
 // ---- Ajout / retrait ----------------------------------------------------------------
-function addCard(id) {
+function addCard(id, { invoc = false } = {}) {
   const c = card(id);
   if (!c) return;
   const it = { uid: nextUid++, id };
-  if (c.genre === 'profil') {
+  if (invoc && c.genre === 'profil') it.invoc = true; // profil ajouté comme invocation
+  else if (c.genre === 'profil') {
     let first = true;
     it.slots = c.figurines.map(f => { const on = f.obligatoire || first; first = false; return on; });
     it.tailles = c.figurines.map(f => f.tailles[0]);

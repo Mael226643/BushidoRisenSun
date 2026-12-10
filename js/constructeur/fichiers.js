@@ -106,7 +106,7 @@ function restore(data) {
     state.items.push(it);
   }
   for (const it of state.items) {
-    if (it.cible) {
+    if (it.cible && !isSummonKey(it.cible)) { // figurine invoquée (« s:… ») : clé indépendante des uid
       const [u, i] = String(it.cible).split(':');
       it.cible = uidMap[u] ? `${uidMap[u]}:${i}` : '';
     }

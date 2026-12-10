@@ -71,12 +71,15 @@ function normalizeBand(src, id) {
     evenements: (Array.isArray(src.evenements) ? src.evenements : [])
       .map(e => ({ nom: String(e.nom || '?'), cout: e.cout ?? null, ...(Number.isFinite(e.x) ? { x: e.x } : {}), texte: String(e.texte || '') })), // x : valeur de X (coût variable)
     communales: strs(src.communales),
-    // Figurines invocables (constructeur) : posées en partie depuis la fiche du joueur
+    // Figurines invocables (constructeur) : max figurines par invocation, dans la réserve « Invocations » ;
+    // equipements[n] = Enhancements / Equipment de la n-ième figurine, effetsTheme = effets du thème
     invocations: (Array.isArray(src.invocations) ? src.invocations : []).filter(m => BASE_SIZES[m.taille] !== undefined).map(m => ({
       nom: String(m.nom || '?'), carte: String(m.carte || ''), ...(m.carteId ? { carteId: String(m.carteId) } : {}), taille: Number(m.taille),
       deplacement: num0(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num0(m.ki, DEFAULT_KI),
       traits: traitFlags(m.traits || {}), max: Math.max(1, Number(m.max) || 1), ...(m.stats ? { stats: normStats(m.stats) } : {}),
-      ...(m.kami === true ? { kami: true } : {}) })),
+      ...(m.kami === true ? { kami: true } : {}),
+      ...(Array.isArray(m.equipements) ? { equipements: m.equipements.map(x => strs(Array.isArray(x) ? x : [])) } : {}),
+      ...(Array.isArray(m.effetsTheme) && m.effetsTheme.length ? { effetsTheme: strs(m.effetsTheme) } : {}) })),
     terrains: (Array.isArray(src.terrains) ? src.terrains : []).map(t => ({
       ...normalizeDecor(t), // diametreMm (constructeur) ou diametre en pouces (bande déjà normalisée)
       auDeploiement: t.auDeploiement !== false, destructible: t.destructible === true })),

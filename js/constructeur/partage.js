@@ -17,6 +17,8 @@ function shareData() {
       if (it.cible) o.ci = it.cible; if (it.reserve) o.re = 1; if (it.auDeploiement === false) o.ad = 0;
       if (it.noms && Object.keys(it.noms).length) o.no = it.noms;
       if (Number.isFinite(it.x)) o.x = it.x; // coût variable
+      if (it.invoc) o.iv = it.auto ? 2 : 1; // invocation (profil ajouté / détectée)
+      if (it.nb) o.nb = it.nb;
       o.u = it.uid;
       return o;
     }) };
@@ -46,7 +48,8 @@ async function decodeShare(code) {
         ...(o.s !== undefined ? { slots: [...o.s].map(x => x === '1') } : {}),
         ...(o.ta ? { tailles: o.ta } : {}), ...(o.ci ? { cible: o.ci } : {}), ...(o.re ? { reserve: true } : {}),
         ...(o.ad === 0 ? { auDeploiement: false } : (card(o.id) || {}).genre === 'terrain' ? { auDeploiement: true } : {}),
-        ...(o.no ? { noms: o.no } : {}), ...(Number.isFinite(o.x) ? { x: o.x } : {}) })) },
+        ...(o.no ? { noms: o.no } : {}), ...(Number.isFinite(o.x) ? { x: o.x } : {}),
+        ...(o.iv ? { invoc: true, ...(o.iv === 2 ? { auto: true } : {}) } : {}), ...(o.nb ? { nb: o.nb } : {}) })) },
   };
 }
 async function copyShareLink() {

@@ -24,7 +24,7 @@ function listText() {
       }
     }
   }
-  const loose = itemsOf('amelioration', 'equipement').filter(u => !chosenModels().some(m => m.key === u.cible));
+  const loose = itemsOf('amelioration', 'equipement').filter(u => !attachModels().some(m => m.key === u.cible));
   for (const u of loose) L.push(`    + ${card(u.id).nom} (non rattaché, ${itemCost(u)} riz)`);
   const section = (title, items) => {
     if (!items.length) return;
@@ -34,6 +34,20 @@ function listText() {
   section('EVENTS', itemsOf('evenement', 'autre'));
   section('TERRAINS DE BANDE', itemsOf('terrain'));
   section('CARTES COMMUNALES', itemsOf('communale'));
+  // Invocations : nombre de figurines par invocation, rattachements (0 riz)
+  const sm = summonModels();
+  if (sm.length) {
+    L.push('', 'INVOCATIONS (hors du total)');
+    for (const entry of summonables()) {
+      const parts = summonGroups(entry.c).map((g, gi) => `${g.nom} ×${summonCount(entry, gi)}`);
+      L.push(`- ${entry.c.nom} : ${parts.join(', ')}`);
+      for (const m of sm.filter(x => x.c === entry.c)) {
+        for (const u of itemsOf('amelioration', 'equipement').filter(u => u.cible === m.key)) {
+          L.push(`    + ${card(u.id).nom} (${GENRE_LABEL[card(u.id).genre]}, 0 riz) sur ${m.nom}`);
+        }
+      }
+    }
+  }
   if (reserveItems().length) {
     L.push('', `RÉSERVE (${reserveCost()} / ${state.reserveLimite || '—'} riz)`);
     for (const it of reserveItems()) L.push(`- ${card(it.id).nom} — ${itemCost(it)} riz`);
