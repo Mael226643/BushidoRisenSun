@@ -38,6 +38,10 @@ const mainItems = () => state.items.filter(it => !it.reserve);
 const reserveItems = () => state.items.filter(it => it.reserve);
 const itemsOf = (...genres) => mainItems().filter(it => genres.includes(genreOf(it)));
 const isRonin = c => c.faction === 'Ronin';
+// Bande Ronin (faction « Ronin » du convertisseur, Ticket 7) : les Ronin y sont chez eux
+const roninBand = () => state.faction === 'ronin';
+// Ronin venu d'ailleurs : figurine Ronin dans une bande d'une autre faction
+const outsider = c => isRonin(c) && !roninBand();
 // Cartes de figurines : profils et cartes de référence d'invocation (sans coût)
 const isFigCard = c => !!c && (c.genre === 'profil' || c.genre === 'invocation');
 // Figurine i d'une carte de la bande cochée « invocation » (toujours pour une carte de référence) :

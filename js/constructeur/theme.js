@@ -38,7 +38,7 @@ function themeTerm(term, m) {
   if (/^more than \d+\b/.test(core)) return null;
   const fac = norm(faction().nom);
   const fcore = core.replace(/\bfaction\b/, '').trim(); // « Shiho Faction Models »
-  if (fcore && (fac.includes(fcore) || fcore.split(' ').every(w => fac.includes(w)))) return !isRonin(m.c);
+  if (fcore && (fac.includes(fcore) || fcore.split(' ').every(w => fac.includes(w)))) return !outsider(m.c);
   // « Other Kancho or Juhin than those listed » : noms listés en tête du thème (« Kancho: Jung Mari »)
   let o = core.match(/^other (.+?) than those listed$/);
   if (o) {
@@ -110,12 +110,12 @@ function themePermits(m) {
   const rules = themeRules();
   if (!rules) return true;
   for (const t of rules.exclusion) if (themeTerm(t, m) === true) return false;
-  if (!rules.permitted) return isRonin(m.c) ? rules.ronin : true;
+  if (!rules.permitted) return outsider(m.c) ? rules.ronin : true;
   let unknown = false;
   for (const t of rules.permitted) {
     const r = themeTerm(t, m);
     // Thème de faction : un Ronin n'est permis que par un terme « Ronin … »
-    if (r === true && isRonin(m.c) && !rules.ronin && !/\bronin\b/i.test(t)) continue;
+    if (r === true && outsider(m.c) && !rules.ronin && !/\bronin\b/i.test(t)) continue;
     if (r === true) return true;
     if (r === null) unknown = true;
   }
@@ -188,15 +188,15 @@ function themeEffects() {
 function themeEffectTarget(cible, m) {
   let t = norm(cible).replace(/^all\s+/, '').replace(/^friendly,?\s+/, '')
     .replace(/\s+(in|of) (this|the) warband$/, '').replace(/\s+recruited into (this|the) warband$/, '');
-  if (/\bfaction\b/.test(t)) { // « Friendly Faction Samurai » : pas les Ronin
-    if (isRonin(m.c)) return false;
+  if (/\bfaction\b/.test(t)) { // « Friendly Faction Samurai » : pas les Ronin (sauf bande Ronin)
+    if (outsider(m.c)) return false;
     t = t.replace(/\bfaction\b/, '').trim();
   }
   // « Minimoto Ashigaru » : nom de la faction (pas les Ronin) + type
   const facWords = norm(faction().nom).split(' ').filter(w => w.length > 3 && w !== 'clan' && w !== 'the');
   const w0 = t.split(' ')[0];
   if (facWords.includes(w0) && !nameOrType(m, w0)) {
-    if (isRonin(m.c)) return false;
+    if (outsider(m.c)) return false;
     t = t.slice(w0.length).replace(/^\s*clan\b/, '');
   }
   t = t.replace(/\b(models?|profiles?)\b/g, '').replace(/\s+/g, ' ').trim();

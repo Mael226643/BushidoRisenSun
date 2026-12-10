@@ -77,7 +77,9 @@ function renderCatalog() {
   }
   const genres = TABS.find(t => t.id === tab).genres;
   const q = $('search').value.trim().toLowerCase();
-  const ronin = $('showRonin').checked;
+  // Bande Ronin : la case « Ronin » ne sert pas (toutes les cartes sont Ronin)
+  const ronin = $('showRonin').checked || roninBand();
+  $('showRonin').parentElement.hidden = roninBand();
   const outTheme = $('showOutTheme').checked;
   // Filtres : socle, type, Unique, coût dans le riz restant ; tri
   const fSize = Number($('fSize').value), fType = $('fType').value;
@@ -105,7 +107,7 @@ function renderCatalog() {
     && (outTheme || cardPermitted(c) !== false) && keep(c))
     .sort((a, b) => (isRonin(a) - isRonin(b)) || sortFn(a, b));
   fillTypeFilter(ids);
-  $('catCount').textContent = `${list.length} carte(s) — ${faction().nom}${ronin ? ' + Ronin' : ''}`;
+  $('catCount').textContent = `${list.length} carte(s) — ${faction().nom}${ronin && !roninBand() ? ' + Ronin' : ''}`;
   const box = $('catList');
   box.textContent = '';
   const inBand = new Set(state.items.map(it => it.id));
@@ -122,7 +124,7 @@ function renderCatalog() {
           c.unique ? h('span', { class: 'tag unique', text: 'Unique' }) : null,
           vimOk(c) ? h('span', { class: 'tag vim', text: 'VIM', title: 'Peut être VIM (scénarios) : Unique, ni Insignificant, ni Animal, ni Abomination' }) : null,
           isMulti(c) ? h('span', { class: 'tag multi', text: 'Multi-factions', title: 'Carte commune à toutes les factions' })
-            : isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
+            : outsider(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
           c.genre === 'invocation' ? h('span', { class: 'tag inv', text: 'Invocation', title: 'Carte de référence : ses figurines sont invoquées (hors du total)' }) : null,
           c.genre === 'equipement' || c.genre === 'amelioration' ? h('span', { class: 'tag', text: GENRE_LABEL[c.genre] }) : null,
           c.genre === 'terrain' && c.enJeu ? h('span', { class: 'tag', text: 'posé en partie' }) : null,

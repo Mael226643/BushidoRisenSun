@@ -20,7 +20,7 @@ function renderSettings() {
   tsel.append(h('option', { value: '', text: '(aucun)' }));
   const themes = faction().cartes.map(card).filter(c => c && c.genre === 'theme')
     .sort((a, b) => (isRonin(a) - isRonin(b)) || a.nom.localeCompare(b.nom));
-  for (const c of themes) tsel.append(h('option', { value: c.id, text: c.nom + (isRonin(c) ? ' (Ronin)' : '') }));
+  for (const c of themes) tsel.append(h('option', { value: c.id, text: c.nom + (outsider(c) ? ' (Ronin)' : '') }));
   if (state.theme && !themes.some(c => c.id === state.theme) && card(state.theme)) {
     tsel.append(h('option', { value: state.theme, text: card(state.theme).nom + ' (hors faction)' }));
   }

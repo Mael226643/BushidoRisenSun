@@ -39,7 +39,7 @@ function warnings() {
     const c = card(it.id);
     if (!c) { w.push(`Carte inconnue (${it.id}) : données mises à jour ?`); continue; }
     if (genreOf(it) === 'invocation' || summonOnly(it)) continue; // figurines invoquées : pas recrutées
-    if (!allowed(it.id)) w.push(`${c.nom} n'est pas recrutable par ${faction().nom}${isRonin(c) && !isMulti(c) ? ' (Ronin non autorisé)' : ''}.`);
+    if (!allowed(it.id)) w.push(`${c.nom} n'est pas recrutable par ${faction().nom}${outsider(c) && !isMulti(c) ? ' (Ronin non autorisé)' : ''}.`);
     if (c.genre === 'profil' && !it.slots.some(Boolean)) w.push(`${c.nom} : aucune figurine choisie.`);
     if (c.genre === 'profil') for (const pb of linkProblems(c)) w.push(`${c.nom} : ${pb}.`);
     if ((c.genre === 'amelioration' || c.genre === 'equipement')) {

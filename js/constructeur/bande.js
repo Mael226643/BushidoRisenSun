@@ -59,7 +59,7 @@ function renderBand() {
   for (const it of profs) {
     const c = card(it.id);
     const box = h('div', { class: 'bitem' + (it.slots.some(Boolean) && allowed(it.id) ? '' : ' warn') },
-      h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
+      h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, outsider(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
         c.genre === 'invocation' ? h('span', { class: 'tag inv', text: 'Invocation', title: 'Carte de référence : figurines invoquées seulement' }) : null,
         vimOk(c) ? h('span', { class: 'tag vim', text: 'VIM' }) : null),
         h('span', { class: 'cost', text: itemCost(it), title: themeDiscount(it) ? `dont −${themeDiscount(it)} riz (thème)` : null },
