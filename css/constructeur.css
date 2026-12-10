@@ -66,6 +66,7 @@ h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spac
 .card-head .name:hover { text-decoration: underline; }
 .tag { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 3px; background: #44474d; color: #ddd; margin-left: 4px; font-weight: 400; }
 .tag.ronin { background: #5a2b2b; }
+.tag.multi { background: #2b4a5a; }
 .tag.unique { background: #5a4a1e; color: var(--gold); }
 .tag.vim { background: #1e4a5a; color: #9fe3ff; }
 .cost { font-weight: 700; color: var(--gold); white-space: nowrap; }

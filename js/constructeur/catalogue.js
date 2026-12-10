@@ -97,7 +97,7 @@ function renderCatalog() {
     socle: (a, b) => sizeOf(a) - sizeOf(b) || a.nom.localeCompare(b.nom),
   };
   const sortFn = sorts[$('sortBy').value] || sorts.nom;
-  const list = ids.map(card).filter(c => c && genres.includes(c.genre) && (ronin || !isRonin(c)) && matches(c, q)
+  const list = ids.map(card).filter(c => c && genres.includes(c.genre) && (ronin || !isRonin(c) || isMulti(c)) && matches(c, q)
     && (outTheme || cardPermitted(c) !== false) && keep(c))
     .sort((a, b) => (isRonin(a) - isRonin(b)) || sortFn(a, b));
   fillTypeFilter(ids);
@@ -115,7 +115,8 @@ function renderCatalog() {
           c.nom,
           c.unique ? h('span', { class: 'tag unique', text: 'Unique' }) : null,
           vimOk(c) ? h('span', { class: 'tag vim', text: 'VIM', title: 'Peut être VIM (scénarios) : Unique, ni Insignificant, ni Animal, ni Abomination' }) : null,
-          isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
+          isMulti(c) ? h('span', { class: 'tag multi', text: 'Multi-factions', title: 'Carte commune à toutes les factions' })
+            : isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
           c.genre === 'equipement' || c.genre === 'amelioration' ? h('span', { class: 'tag', text: GENRE_LABEL[c.genre] }) : null,
           c.genre === 'terrain' && c.enJeu ? h('span', { class: 'tag', text: 'posé en partie' }) : null,
           cardPermitted(c) === false ? h('span', { class: 'tag ronin', text: 'hors thème' }) : null),

@@ -37,6 +37,9 @@ const mainItems = () => state.items.filter(it => !it.reserve);
 const reserveItems = () => state.items.filter(it => it.reserve);
 const itemsOf = (...genres) => mainItems().filter(it => genres.includes(genreOf(it)));
 const isRonin = c => c.faction === 'Ronin';
+// Cartes de la bibliothèque Ronin des données officielles autres que profils / thèmes / invocations
+// (Events, Enhancements, Equipment, terrains) : communes à toutes les factions, affichées « Multi-factions »
+const isMulti = c => isRonin(c) && !['profil', 'theme', 'invocation'].includes(c.genre);
 // Caractéristiques affichées en jeu : Mêlée, Tir, Ki généré, coûts de Ki Boost
 // Trait Kami : le Ki sert de points de vie (KAMI Wounds)
 const isKami = f => /(^|[ ,])Kami\b(?!\s*\])/.test(f.traitsTexte || '');

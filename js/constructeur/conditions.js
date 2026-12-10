@@ -97,7 +97,7 @@ function upgradeProblems(c, m) {
     const named = cond.requis.some(alts => altsTrue(alts, m) === true) || [m.c.nom, ...(m.c.types || [])].some(x => x && !PROTECTED_TYPES.includes(x) && norm(c.texte).includes(norm(x)));
     if (!named) out.push(`figurine ${prot.join('/')} : seulement un Enhancement qui la nomme`);
   }
-  if (isRonin(m.c) && !isRonin(c)) out.push('figurine Ronin : seulement des Enhancements Ronin');
+  if (isRonin(m.c) && !isRonin(c)) out.push('figurine Ronin : seulement des Enhancements Multi-factions');
   for (const alts of cond.requis) if (altsTrue(alts, m) === false) out.push(`Requirement [${alts.map(a => a.join(' & ')).join(', ')}]`);
   for (const alts of cond.exclus) if (altsTrue(alts, m) === true) out.push(`Exclusion [${alts.map(a => a.join(' & ')).join(', ')}]`);
   if (c.reserveA && !c.reserveA.includes(m.c.nom)) out.push(`réservé à ${c.reserveA.join(', ')}`);
