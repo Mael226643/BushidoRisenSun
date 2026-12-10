@@ -115,3 +115,5 @@ h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spac
   body { height: auto; }
   html, body { height: auto; }
 }
+.tag.inv { background: #4a2b5a; }
+.slot .invflag { font-size: 11px; color: #c9a8e0; white-space: nowrap; }

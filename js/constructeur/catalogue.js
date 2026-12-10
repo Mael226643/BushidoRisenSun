@@ -6,16 +6,15 @@
 
 // Onglets du catalogue, onglet affiché, cartes dont la fiche est dépliée
 const TABS = [
-  { id: 'profil', label: 'Profils', genres: ['profil'] },
+  { id: 'profil', label: 'Profils', genres: ['profil', 'invocation'] },
   { id: 'upgrade', label: 'Enhancements & Equipment', genres: ['amelioration', 'equipement'] },
   { id: 'evenement', label: 'Events', genres: ['evenement', 'autre'] },
   { id: 'terrain', label: 'Terrains', genres: ['terrain'] },
   { id: 'communale', label: 'Communales', genres: ['communale'] },
-  { id: 'invocation', label: 'Invocations', genres: ['invocation'] },
 ];
 let tab = 'profil';
-// Carte affichée dans l'onglet t ? (Invocations : cartes de référence + profils invocables de la faction)
-const inTab = (t, c) => (t.id === 'invocation' ? summonTabIds().has(c.id) : t.genres.includes(c.genre));
+// Carte affichée dans l'onglet t ? (Profils : aussi les cartes de référence d'invocation)
+const inTab = (t, c) => t.genres.includes(c.genre);
 let expanded = new Set();
 
 // ---- Fiche complète d'une carte : fiche.js (partagé avec l'application) ----------------
@@ -29,7 +28,7 @@ function matches(c, q) {
 }
 
 function statsLine(c) {
-  if (c.genre === 'profil') {
+  if (isFigCard(c)) {
     const f = c.figurines[0];
     const tailles = [...new Set(c.figurines.flatMap(x => x.tailles))].map(t => t + ' mm').join(' / ');
     return h('div', { class: 'stats' },
@@ -44,6 +43,7 @@ function statsLine(c) {
 }
 
 function costLabel(c) {
+  if (c.genre === 'invocation') return '0'; // carte de référence : figurines invoquées, hors du total
   if (c.genre === 'profil' && c.figurines.length > 1) {
     const costs = [...new Set(c.figurines.map(f => f.cout))];
     const base = Number(c.cout) || 0;
@@ -83,10 +83,10 @@ function renderCatalog() {
   const fSize = Number($('fSize').value), fType = $('fType').value;
   const fUnique = $('fUnique').checked, fNon = $('fNonUnique').checked, fFits = $('fFits').checked;
   const left = Number(state.limite) > 0 ? Number(state.limite) - totalCost() : Infinity;
-  const minCost = c => c.genre === 'profil'
+  const minCost = c => isFigCard(c)
     ? (Number(c.cout) || 0) + Math.min(...c.figurines.map(f => Number(f.cout) || 0))
     : (Number(c.cout) || 0) + (c.coutX ? (Number(c.coutX.par) || 1) * defaultX(c) : 0);
-  const sizeOf = c => (c.genre === 'profil' ? Math.min(...c.figurines.flatMap(f => f.tailles)) : 0);
+  const sizeOf = c => (isFigCard(c) ? Math.min(...c.figurines.flatMap(f => f.tailles)) : 0);
   // Socle et Type ne concernent que les cartes de figurines (profils, invocations) : ils ne
   // vident pas les onglets Enhancements, Events, Terrains… quand ils restent réglés
   const hasFigs = c => Array.isArray(c.figurines) && c.figurines.length > 0;
@@ -108,13 +108,14 @@ function renderCatalog() {
   $('catCount').textContent = `${list.length} carte(s) — ${faction().nom}${ronin ? ' + Ronin' : ''}`;
   const box = $('catList');
   box.textContent = '';
-  const inBand = new Set(state.items.filter(it => (genreOf(it) === 'invocation') === (tab === 'invocation')).map(it => it.id));
+  const inBand = new Set(state.items.map(it => it.id));
   for (const c of list) {
-    const asSummon = tab === 'invocation';
-    const used = state.items.filter(it => it.id === c.id && (genreOf(it) === 'invocation') === asSummon).length;
-    const full = asSummon || c.genre === 'profil' ? used >= 1 : perModelMax(c) ? false : used >= (c.max || 1);
+    // Profils et invocations : ajoutables plusieurs fois (exemplaires à invoquer)
+    const used = state.items.filter(it => it.id === c.id).length;
+    const again = isFigCard(c) && used > 0;
+    const full = isFigCard(c) ? false : perModelMax(c) ? false : used >= (c.max || 1);
     const open = expanded.has(c.id);
-    const row = h('div', { class: 'card-row' + (inBand.has(c.id) ? ' in-band' : '') + (c.cout === null || c.cout === undefined ? ' blocked' : '') },
+    const row = h('div', { class: 'card-row' + (inBand.has(c.id) ? ' in-band' : '') + ((c.cout === null || c.cout === undefined) && c.genre !== 'invocation' ? ' blocked' : '') },
       h('div', { class: 'card-head' },
         h('span', { class: 'name', title: 'Afficher / masquer le détail', onclick: () => { open ? expanded.delete(c.id) : expanded.add(c.id); renderCatalog(); } },
           c.nom,
@@ -122,11 +123,13 @@ function renderCatalog() {
           vimOk(c) ? h('span', { class: 'tag vim', text: 'VIM', title: 'Peut être VIM (scénarios) : Unique, ni Insignificant, ni Animal, ni Abomination' }) : null,
           isMulti(c) ? h('span', { class: 'tag multi', text: 'Multi-factions', title: 'Carte commune à toutes les factions' })
             : isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
+          c.genre === 'invocation' ? h('span', { class: 'tag inv', text: 'Invocation', title: 'Carte de référence : ses figurines sont invoquées (hors du total)' }) : null,
           c.genre === 'equipement' || c.genre === 'amelioration' ? h('span', { class: 'tag', text: GENRE_LABEL[c.genre] }) : null,
           c.genre === 'terrain' && c.enJeu ? h('span', { class: 'tag', text: 'posé en partie' }) : null,
           cardPermitted(c) === false ? h('span', { class: 'tag ronin', text: 'hors thème' }) : null),
         h('span', { class: 'cost', text: costLabel(c) }),
-        h('button', { class: 'small', disabled: full, title: full ? 'Déjà dans la bande' : 'Ajouter à la bande', onclick: () => addCard(c.id, { invoc: asSummon }) }, full ? '✓' : '＋')),
+        h('button', { class: 'small', disabled: full, title: full ? 'Déjà dans la bande' : again ? 'Déjà dans la bande : ajouter un autre exemplaire (par ex. à invoquer)' : 'Ajouter à la bande',
+          onclick: () => addCard(c.id) }, full ? '✓' : again ? '✓＋' : '＋')),
       statsLine(c),
       c.types && c.types.length ? h('div', { class: 'types', text: c.types.join(', ') }) : null,
       open ? ficheOf(c) : null);

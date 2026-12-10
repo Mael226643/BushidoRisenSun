@@ -10,8 +10,8 @@ const GENRE_LABEL = { amelioration: 'Enhancement', equipement: 'Equipment', even
   terrain: 'Terrain', communale: 'Communale', theme: 'Thème', profil: 'Profil', invocation: 'Invocation' };
 
 // ---- État ---------------------------------------------------------------------------
-// items : cartes choisies — { uid, id, slots?: [bool], tailles?: [mm], cible?: 'uid:slot' | 's:<carte>:<groupe>:<n>'
-// (figurine invoquée), auDeploiement?, x? (coût variable), invoc? / auto? / nb? (invocation : nombre par groupe) }
+// items : cartes choisies — { uid, id, slots?: [bool], tailles?: [mm], inv?: { i: true } (figurine i invoquée),
+// cible?: 'uid:slot', auDeploiement?, x? (coût variable) }
 // Identifiant de la bande dans la bibliothèque de l'application (stable : un nouvel envoi la met à jour)
 const newAppId = () => 'cb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 
@@ -32,13 +32,20 @@ const faction = () => DATA.factions.find(f => f.id === state.faction) || { carte
 const conditional = id => (faction().conditionnelles || []).includes(id);
 const allowed = id => faction().cartes.includes(id)
   || (conditional(id) && ((!!themeRules() && cardPermitted(card(id)) === true) || unlockedBy(card(id)).length > 0));
-// Profil ajouté comme invocation (onglet Invocations) : it.invoc = true
-const genreOf = it => (it.invoc ? 'invocation' : (card(it.id) || {}).genre);
+const genreOf = it => (card(it.id) || {}).genre;
 // Cartes de la bande (hors réserve de tournoi)
 const mainItems = () => state.items.filter(it => !it.reserve);
 const reserveItems = () => state.items.filter(it => it.reserve);
 const itemsOf = (...genres) => mainItems().filter(it => genres.includes(genreOf(it)));
 const isRonin = c => c.faction === 'Ronin';
+// Cartes de figurines : profils et cartes de référence d'invocation (sans coût)
+const isFigCard = c => !!c && (c.genre === 'profil' || c.genre === 'invocation');
+// Figurine i d'une carte de la bande cochée « invocation » (toujours pour une carte de référence) :
+// hors du total de riz, de la limite de 15 et des avertissements de recrutement (choix de l'utilisateur)
+const invSlot = (it, i) => genreOf(it) === 'invocation' || !!(it.inv && it.inv[i]);
+const recSlot = (it, i) => !!(it.slots && it.slots[i]) && !invSlot(it, i);
+// Carte dont toutes les figurines choisies sont invoquées : pas recrutée
+const summonOnly = it => isFigCard(card(it.id)) && !!it.slots && it.slots.some(Boolean) && !it.slots.some((s, i) => recSlot(it, i));
 // Cartes de la bibliothèque Ronin des données officielles autres que profils / thèmes / invocations
 // (Events, Enhancements, Equipment, terrains) : communes à toutes les factions, affichées « Multi-factions »
 const isMulti = c => isRonin(c) && !['profil', 'theme', 'invocation'].includes(c.genre);
@@ -84,14 +91,14 @@ function modsCost(c) {
 function itemCost(it) {
   const c = card(it.id);
   if (!c) return 0;
-  if (genreOf(it) === 'invocation') return 0; // invocations : hors du total
+  if (genreOf(it) === 'invocation' || summonOnly(it)) return 0; // figurines invoquées : hors du total
   if (isSummonKey(it.cible)) return 0; // rattaché à une figurine invoquée : coût 0 (choix de l'utilisateur)
   if (c.genre !== 'profil') {
     if (c.coutX) return (Number(c.cout) || 0) + (Number(c.coutX.par) || 1) * itemX(it);
     const per = perModelCost(c);
     return per && it.cible ? per * Math.max(1, targetCardCount(it)) : Number(c.cout) || 0;
   }
-  const raw = (Number(c.cout) || 0) + c.figurines.reduce((s, f, i) => s + (it.slots[i] ? Number(f.cout) || 0 : 0), 0);
+  const raw = (Number(c.cout) || 0) + c.figurines.reduce((s, f, i) => s + (recSlot(it, i) ? Number(f.cout) || 0 : 0), 0);
   // Prix groupé quand toutes les figurines sont prises (« 30 for Both », thème « 28 Rice for both »)
   const group = groupCost(c, it);
   if (group !== null) return group + modsCost(c);
@@ -101,7 +108,7 @@ function itemCost(it) {
 // Prix groupé d'une carte à plusieurs figurines, toutes prises : celui du thème s'il y en a un,
 // sinon celui de la carte (coutGroupe) ; null = pas de prix groupé
 function groupCost(c, it) {
-  if (c.figurines.length < 2 || !it.slots || !c.figurines.every((f, i) => it.slots[i])) return null;
+  if (c.figurines.length < 2 || !it.slots || !c.figurines.every((f, i) => recSlot(it, i))) return null;
   const g = (themeRules()?.groupes || []).find(x => termTrue(x.term, modelOf(c)) === true);
   if (g) return g.prix;
   return c.coutGroupe ? Number(c.coutGroupe) : null;
@@ -113,7 +120,7 @@ function themeDiscount(it) {
   if (!rules || !rules.reductions.length || !c || c.genre !== 'profil') return 0;
   let d = 0;
   c.figurines.forEach((f, i) => {
-    if (!it.slots[i]) return;
+    if (!recSlot(it, i)) return;
     const m = { c, f, nom: c.figurines.length > 1 ? f.nom : c.nom };
     const price = c.figurines.length > 1 ? Number(f.cout) || 0 : Number(c.cout) || 0;
     if (price > 1 && rules.reductions.some(x => termTrue(x, m) === true)) d += 1;
@@ -126,13 +133,13 @@ function totalCost() {
   return t;
 }
 
-// Figurines choisies : { key: 'uid:i', it, c, f, i, taille, label }
+// Figurines recrutées (choisies, non invoquées) : { key: 'uid:i', it, c, f, i, taille, label }
 function chosenModels() {
   const out = [];
   for (const it of itemsOf('profil')) {
     const c = card(it.id);
     c.figurines.forEach((f, i) => {
-      if (!it.slots[i]) return;
+      if (!recSlot(it, i)) return;
       // Nom donné par le joueur (it.noms[i]), sinon nom de la carte / de la figurine
       const base = c.figurines.length > 1 ? f.nom : c.nom;
       const custom = it.noms && String(it.noms[i] || '').trim();
@@ -145,12 +152,11 @@ function chosenModels() {
 }
 
 // ---- Ajout / retrait ----------------------------------------------------------------
-function addCard(id, { invoc = false } = {}) {
+function addCard(id) {
   const c = card(id);
   if (!c) return;
   const it = { uid: nextUid++, id };
-  if (invoc && c.genre === 'profil') it.invoc = true; // profil ajouté comme invocation
-  else if (c.genre === 'profil') {
+  if (isFigCard(c)) {
     let first = true;
     it.slots = c.figurines.map(f => { const on = f.obligatoire || first; first = false; return on; });
     it.tailles = c.figurines.map(f => f.tailles[0]);
@@ -165,7 +171,7 @@ function removeItem(uid) {
   const it = state.items.find(x => x.uid === uid);
   state.items = state.items.filter(x => x.uid !== uid);
   // Détache les Enhancements rattachés aux figurines de ce profil
-  if (it && genreOf(it) === 'profil') {
+  if (it && isFigCard(card(it.id))) {
     for (const u of state.items) if (u.cible && u.cible.startsWith(uid + ':')) u.cible = '';
   }
   changed();

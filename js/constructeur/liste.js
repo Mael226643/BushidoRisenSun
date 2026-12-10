@@ -12,7 +12,7 @@ function listText() {
   L.push(`${totalCost()}${lim ? ' / ' + lim : ''} riz · ${chosenModels().length} figurine(s)`);
   L.push('');
   L.push('PROFILS');
-  for (const it of itemsOf('profil')) {
+  for (const it of itemsOf('profil').filter(x => !summonOnly(x))) {
     const c = card(it.id);
     const ms = chosenModels().filter(m => m.it === it);
     const simple = ms.length === 1 && c.figurines.length === 1 && ms[0].nom === c.nom;
@@ -34,17 +34,14 @@ function listText() {
   section('EVENTS', itemsOf('evenement', 'autre'));
   section('TERRAINS DE BANDE', itemsOf('terrain'));
   section('CARTES COMMUNALES', itemsOf('communale'));
-  // Invocations : nombre de figurines par invocation, rattachements (0 riz)
+  // Invocations : figurines cochées « invocation », rattachements (0 riz)
   const sm = summonModels();
   if (sm.length) {
     L.push('', 'INVOCATIONS (hors du total)');
-    for (const entry of summonables()) {
-      const parts = summonGroups(entry.c).map((g, gi) => `${g.nom} ×${summonCount(entry, gi)}`);
-      L.push(`- ${entry.c.nom} : ${parts.join(', ')}`);
-      for (const m of sm.filter(x => x.c === entry.c)) {
-        for (const u of itemsOf('amelioration', 'equipement').filter(u => u.cible === m.key)) {
-          L.push(`    + ${card(u.id).nom} (${GENRE_LABEL[card(u.id).genre]}, 0 riz) sur ${m.nom}`);
-        }
+    for (const m of sm) {
+      L.push(`- ${m.nom}${m.nom !== m.c.nom ? ` (${m.c.nom})` : ''} (${m.taille} mm)`);
+      for (const u of itemsOf('amelioration', 'equipement').filter(u => u.cible === m.key)) {
+        L.push(`    + ${card(u.id).nom} (${GENRE_LABEL[card(u.id).genre]}, 0 riz)`);
       }
     }
   }

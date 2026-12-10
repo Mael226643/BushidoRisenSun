@@ -17,7 +17,7 @@ function toReserve(uid, on) {
   const it = state.items.find(x => x.uid === uid);
   if (!it) return;
   it.reserve = on;
-  if (on && genreOf(it) === 'profil') for (const u of state.items) if (u.cible && u.cible.startsWith(uid + ':')) u.cible = '';
+  if (on && isFigCard(card(it.id))) for (const u of state.items) if (u.cible && u.cible.startsWith(uid + ':')) u.cible = '';
   if (on) it.cible = it.cible && genreOf(it) !== 'profil' ? '' : it.cible;
   changed();
 }
@@ -53,12 +53,14 @@ function renderBand() {
   // Profils
   const pbox = $('bandProfiles');
   pbox.textContent = '';
-  const profs = itemsOf('profil');
+  const profs = itemsOf('profil', 'invocation');
+  const summoned = summonModels();
   if (!profs.length) pbox.append(h('div', { class: 'empty', text: 'Ajoutez des profils depuis le catalogue.' }));
   for (const it of profs) {
     const c = card(it.id);
     const box = h('div', { class: 'bitem' + (it.slots.some(Boolean) && allowed(it.id) ? '' : ' warn') },
       h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, isRonin(c) ? h('span', { class: 'tag ronin', text: 'Ronin' }) : null,
+        c.genre === 'invocation' ? h('span', { class: 'tag inv', text: 'Invocation', title: 'Carte de référence : figurines invoquées seulement' }) : null,
         vimOk(c) ? h('span', { class: 'tag vim', text: 'VIM' }) : null),
         h('span', { class: 'cost', text: itemCost(it), title: themeDiscount(it) ? `dont −${themeDiscount(it)} riz (thème)` : null },
           themeDiscount(it) ? h('span', { class: 'note', text: ` (−${themeDiscount(it)} thème)` }) : null), removeBtn(it.uid)));
@@ -75,12 +77,15 @@ function renderBand() {
       const nameIn = h('input', { type: 'text', class: 'rename', maxlength: 40, value: (it.noms || {})[i] || '',
         placeholder: multi ? f.nom : c.nom, title: 'Nom de la figurine sur la table (facultatif)' });
       nameIn.addEventListener('change', () => { it.noms = { ...(it.noms || {}), [i]: nameIn.value.trim() }; if (!it.noms[i]) delete it.noms[i]; changed(); });
-      // Effets permanents du thème sur cette figurine (si elle est recrutée)
-      const m = it.slots[i] ? models.find(x => x.key === `${it.uid}:${i}`) : null;
+      // Invocation : figurine hors du total et de la limite de 15, à poser en partie depuis la réserve
+      const invCb = c.genre === 'profil' ? h('label', { class: 'invflag', title: 'Figurine invoquée en partie : hors du total de riz et de la limite de 15 ; ses Enhancements / Equipment coûtent 0' },
+        h('input', { type: 'checkbox', checked: invSlot(it, i), onchange: e => setInvSlot(it, i, e.target.checked) }), ' invocation') : null;
+      // Effets permanents du thème sur cette figurine (si elle est choisie)
+      const m = it.slots[i] ? [...models, ...summoned].find(x => x.key === `${it.uid}:${i}`) : null;
       const fx = m ? themeEffectsFor(m) : null;
       box.append(h('div', { class: 'slot' }, cb,
-        h('span', { class: 'sname', text: (multi ? `${f.cout} riz` : `Mv ${f.deplacement}${fx && fx.move ? '+' + fx.move : ''} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? ` · ${flags}` : '') }),
-        nameIn, sizeSel,
+        h('span', { class: 'sname', text: (multi ? (invSlot(it, i) ? 'invoquée' : `${f.cout} riz`) : `Mv ${f.deplacement}${fx && fx.move ? '+' + fx.move : ''} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? ` · ${flags}` : '') }),
+        nameIn, sizeSel, invCb,
         fx && fx.textes.length ? h('div', { class: 'seffet', text: '🏯 Thème : ' + fx.textes.join(' · ') }) : null));
     });
     pbox.append(box);
@@ -96,15 +101,17 @@ function renderBand() {
   for (const it of ups) {
     const c = card(it.id);
     const targets = attachModels(); // figurines recrutées puis invoquées (coût 0)
-    const options = targets.filter(m => showAllTargets || m.key === it.cible || !upgradeProblems(c, m).length);
+    // Figurines invoquées : toujours proposées, sans contrôle (le joueur se débrouille)
+    const problems = m => (m.summon ? [] : upgradeProblems(c, m));
+    const options = targets.filter(m => showAllTargets || m.summon || m.key === it.cible || !problems(m).length);
     const sel = h('select', { onchange: e => { it.cible = e.target.value; changed(); } },
       h('option', { value: '', text: options.length ? '— rattacher à… —' : '— aucune figurine valide —' }),
       options.map(m => {
-        const bad = upgradeProblems(c, m).length > 0;
+        const bad = problems(m).length > 0;
         const o = h('option', { value: m.key, text: (bad ? '⚠ ' : '') + m.label }); if (m.key === it.cible) o.selected = true; return o;
       }));
     const target = targets.find(m => m.key === it.cible);
-    const ok = !!target && !upgradeProblems(c, target).length;
+    const ok = !!target && !problems(target).length;
     ubox.append(h('div', { class: 'bitem' + (ok ? '' : ' warn') },
       h('div', { class: 'bhead' }, h('span', { class: 'name' }, c.nom, h('span', { class: 'tag', text: GENRE_LABEL[c.genre] })),
         h('span', { class: 'cost', text: c.cout == null ? '—' : itemCost(it), title: isSummonKey(it.cible) ? 'Rattaché à une figurine invoquée : 0 riz' : null }), removeBtn(it.uid)),
@@ -127,7 +134,6 @@ function renderBand() {
         'poser sur la table au déploiement (sinon : bouton « Poser » en partie)')));
   }
   simpleList($('bandCommunal'), itemsOf('communale'));
-  renderSummons();
   renderReserve();
 }
 

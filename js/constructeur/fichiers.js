@@ -94,19 +94,20 @@ function restore(data) {
   };
   nextUid = 1;
   const uidMap = {};
-  for (const src of k.items) {
-    const c = card(src.id);
+  for (const old of k.items) {
+    const src = migrateSummonItem(old);
+    const c = src && card(src.id);
     if (!c) continue;
     const it = { ...src, uid: nextUid++ };
     uidMap[src.uid] = it.uid;
-    if (c.genre === 'profil') {
+    if (isFigCard(c)) {
       it.slots = c.figurines.map((f, i) => !!(src.slots || [])[i]);
       it.tailles = c.figurines.map((f, i) => f.tailles.includes((src.tailles || [])[i]) ? src.tailles[i] : f.tailles[0]);
     }
     state.items.push(it);
   }
   for (const it of state.items) {
-    if (it.cible && !isSummonKey(it.cible)) { // figurine invoquée (« s:… ») : clé indépendante des uid
+    if (it.cible) { // ancienne clé « s:… » (section Invocations du 10/12/2026) : perdue
       const [u, i] = String(it.cible).split(':');
       it.cible = uidMap[u] ? `${uidMap[u]}:${i}` : '';
     }
