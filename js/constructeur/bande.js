@@ -75,9 +75,13 @@ function renderBand() {
       const nameIn = h('input', { type: 'text', class: 'rename', maxlength: 40, value: (it.noms || {})[i] || '',
         placeholder: multi ? f.nom : c.nom, title: 'Nom de la figurine sur la table (facultatif)' });
       nameIn.addEventListener('change', () => { it.noms = { ...(it.noms || {}), [i]: nameIn.value.trim() }; if (!it.noms[i]) delete it.noms[i]; changed(); });
+      // Effets permanents du thème sur cette figurine (si elle est recrutée)
+      const m = it.slots[i] ? models.find(x => x.key === `${it.uid}:${i}`) : null;
+      const fx = m ? themeEffectsFor(m) : null;
       box.append(h('div', { class: 'slot' }, cb,
-        h('span', { class: 'sname', text: (multi ? `${f.cout} riz` : `Mv ${f.deplacement} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? ` · ${flags}` : '') }),
-        nameIn, sizeSel));
+        h('span', { class: 'sname', text: (multi ? `${f.cout} riz` : `Mv ${f.deplacement}${fx && fx.move ? '+' + fx.move : ''} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? ` · ${flags}` : '') }),
+        nameIn, sizeSel,
+        fx && fx.textes.length ? h('div', { class: 'seffet', text: '🏯 Thème : ' + fx.textes.join(' · ') }) : null));
     });
     pbox.append(box);
   }

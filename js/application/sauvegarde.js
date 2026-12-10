@@ -13,7 +13,7 @@
 // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
 // toutes lisibles (absents = false / null).
 const SAVE_FORMAT = 'bushido-plateau';
-const SAVE_VERSION = 28; // v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
+const SAVE_VERSION = 29; // v29 : effets permanents du thème sur les figurines (socle effetsTheme, modeles[].effetsTheme des bandes) ; v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
 function saveGame() {
   if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -50,7 +50,7 @@ function serializeGame({ withDate = true } = {}) {
       deplacement: b.move, ...traitFlags(b), impassable: b.impassable,
       vie: b.vie, vieMax: b.vieMax, ki: b.ki, kiMax: b.kiMax, act: b.act,
       elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
-      srcIndex: b.srcIndex, equipements: b.equipements, ...(b.stats ? { stats: b.stats } : {}), ...(b.kami ? { kami: true } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
+      srcIndex: b.srcIndex, equipements: b.equipements, ...(b.effetsTheme.length ? { effetsTheme: b.effetsTheme } : {}), ...(b.stats ? { stats: b.stats } : {}), ...(b.kami ? { kami: true } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
       ...(b.reserve ? { reserve: true } : {}), // en réserve (v18) ; position recalculée au chargement
       ...(b.retire ? { retire: true } : {}), // retirée du plateau (v26) ; x / y / angle = sa dernière place
       ...(Object.keys(b.etats).length ? { etats: b.etats } : {}), // marqueurs d'état (v20)
@@ -164,6 +164,7 @@ function loadGame(data, { remote = false } = {}) {
       flankTurn: s.flankTurn ?? null, flankEdge: s.flankEdge ?? null, arriving: s.arriving === true,
       srcIndex: s.srcIndex ?? null,
       equipements: s.equipements, // absent avant v15
+      effetsTheme: s.effetsTheme, // absent avant v29
       stats: s.stats || null, // absent avant v17 (aucune caractéristique affichée)
       kami: s.kami === true,
       invoque: s.invoque === true, invIdx: Number.isInteger(s.invIdx) ? s.invIdx : null, // absent avant v16

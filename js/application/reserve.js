@@ -225,7 +225,7 @@ function deployList(band, key, player) {
     createBase(s.taille, 0, 0, {
       srcIndex: i, reserve: true, // rang dans la bande (ordre de la réserve)
       color: alignColor(player), angle: 0, name: s.nom, list: key,
-      move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements, stats: s.stats,
+      move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements, effetsTheme: s.effetsTheme, stats: s.stats,
       kami: s.kami === true, ...(s.kami ? { ki: s.ki } : {}),
     });
   });

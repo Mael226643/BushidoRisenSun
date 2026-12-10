@@ -46,6 +46,9 @@ function createBase(sizeMm, x, y, opts = {}) {
     arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null });
   // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
   base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
+  // Effets permanents du thème de la bande (lus par le constructeur) : affichés seulement ; le bonus
+  // de Move éventuel est déjà compris dans move
+  base.effetsTheme = Array.isArray(opts.effetsTheme) ? opts.effetsTheme.map(String) : [];
   base.stats = opts.stats ? normStats(opts.stats) : null; // Mêlée / Tir / Ki généré / Ki Boost (affichage)
   // Trait Kami : le Ki tient lieu de points de vie (un seul compteur « Ki = PV », hors de combat à 0)
   base.kami = opts.kami === true && base.kiMax > 0;

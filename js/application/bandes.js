@@ -59,6 +59,7 @@ function normalizeBand(src, id) {
       ...(m.carteId ? { carteId: String(m.carteId) } : {}), // identifiant exact (cartes.js)
       ...(m.vim === true ? { vim: true } : {}), // éligible VIM (constructeur)
       equipements: strs(m.equipements), // Enhancements / Equipment (constructeur) : affichés seulement
+      ...(Array.isArray(m.effetsTheme) && m.effetsTheme.length ? { effetsTheme: strs(m.effetsTheme) } : {}), // effets permanents du thème (affichés)
       ...(m.stats ? { stats: normStats(m.stats) } : {}),
       ...(m.kami === true ? { kami: true } : {}), // trait Kami : Ki = PV
     })),

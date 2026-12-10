@@ -136,3 +136,100 @@ function cardPermitted(c) {
   const vals = c.figurines.map(f => themePermits({ c, f, nom: c.figurines.length > 1 ? f.nom : c.nom }));
   return vals.includes(true) ? true : vals.includes(null) ? null : false;
 }
+
+// ---- Effets permanents du thème sur les figurines ---------------------------------------
+// Lignes « <cible> gain(s) / lose(s) <effet> » sans condition de moment (phase, tour, « once per
+// game », « while », « until »…) : ce sont des effets qui durent toute la partie. Les autres
+// (ponctuels ou conditionnels) restent seulement dans le texte du thème.
+// Résultat : [{ ligne, cible, verbe, effet, move (bonus de Move), traits ({ flank: true }…), armes }]
+const THEME_TEMPORAL = /\b(once per game|phases?|turns?|until|when|whenever|while|if|after|before|generation|activations?|choose|chosen|nominate|may|declare|declaring|every time|deployment|tokens?|markers?|counters?|for each|this card)\b/i;
+const THEME_TRAITS = { cloudwalk: 'cloudwalk', intangible: 'intangible', evasive: 'evasive', agile: 'agile',
+  'split attack': 'splitAttack', aware: 'aware', flank: 'flank' };
+const themeEffectCache = new Map();
+function themeEffects() {
+  const th = state.theme && card(state.theme);
+  if (!th) return [];
+  if (themeEffectCache.has(th.id)) return themeEffectCache.get(th.id);
+  const out = [];
+  for (const raw of String(th.texte || '').split('\n')) {
+    if (/^\s+-/.test(raw)) continue; // sous-liste d'une ligne conditionnelle (« gains the following benefits: »)
+    let line = raw.replace(/^\s*-\s*/, '').trim();
+    // « During Deployment X gain +1 Move for the rest of the game » : effet durable malgré « Deployment »
+    if (/for the rest of the game\.?$/i.test(line)) line = line.replace(/^during deployment,?\s*/i, '').replace(/\s*for the rest of the game(\.?)$/i, '$1');
+    if (!line || THEME_TEMPORAL.test(line)) continue;
+    const o = line.match(/^(.+?)\s+(gains?|loses?)\s+(.+?)\.?$/i);
+    if (!o) continue;
+    const cible = o[1].trim(), verbe = /^lose/i.test(o[2]) ? 'lose' : 'gain';
+    if (/^(enemy|opponent|opposing|this|one|two|three|a|an|\d+)\b/i.test(cible)) continue;
+    let effet = o[3].replace(/^the\s+/i, '').trim();
+    if (!/,|\band\b/i.test(effet)) effet = effet.replace(/\s+trait$/i, ''); // « the Impetuous (0) trait »
+    const e = { ligne: line, cible, verbe, effet, move: 0, traits: {}, armes: null };
+    // Armes : « Shortbow Ranged Weapons », « Shortbow and Call Lightning Ranged Weapons on Tengu profiles »,
+    // « Ranged Weapons in this Warband that have Strength Sp », « Melee Weapons »
+    const w = cible.match(/^(.*?)\s*\b(ranged|melee)\s+weapons?\b(.*)$/i);
+    if (w) {
+      e.armes = { noms: w[1].trim() ? w[1].split(/\s+and\s+|,\s*/).map(norm).filter(Boolean) : [], type: norm(w[2]) === 'melee' ? 'melee' : 'tir',
+        force: (w[3].match(/strength\s+(\S+)/i) || [])[1] || '' };
+      e.cible = (w[3].match(/\bon\s+(.+?)\s+profiles?$/i) || [])[1] || '';
+    } else {
+      const mv = effet.match(/^\+\s*(\d+)\s+move(?:\s+statistic)?$/i);
+      if (mv && verbe === 'gain') e.move = Number(mv[1]);
+      for (const part of effet.split(/,\s*(?:and\s+)?|\s+and\s+/)) {
+        const k = THEME_TRAITS[norm(part).replace(/\s+trait$/, '').replace(/\s*\(.*\)$/, '')];
+        if (k) e.traits[k] = verbe === 'gain';
+      }
+    }
+    out.push(e);
+  }
+  themeEffectCache.set(th.id, out);
+  return out;
+}
+// La figurine m est-elle visée par la cible d'un effet du thème ?
+function themeEffectTarget(cible, m) {
+  let t = norm(cible).replace(/^all\s+/, '').replace(/^friendly,?\s+/, '')
+    .replace(/\s+(in|of) (this|the) warband$/, '').replace(/\s+recruited into (this|the) warband$/, '');
+  if (/\bfaction\b/.test(t)) { // « Friendly Faction Samurai » : pas les Ronin
+    if (isRonin(m.c)) return false;
+    t = t.replace(/\bfaction\b/, '').trim();
+  }
+  // « Minimoto Ashigaru » : nom de la faction (pas les Ronin) + type
+  const facWords = norm(faction().nom).split(' ').filter(w => w.length > 3 && w !== 'clan' && w !== 'the');
+  const w0 = t.split(' ')[0];
+  if (facWords.includes(w0) && !nameOrType(m, w0)) {
+    if (isRonin(m.c)) return false;
+    t = t.slice(w0.length).replace(/^\s*clan\b/, '');
+  }
+  t = t.replace(/\b(models?|profiles?)\b/g, '').replace(/\s+/g, ' ').trim();
+  if (!t) return true;
+  // « Tengu with both Cloudwalk and Move 5 », « with Leadership »
+  const w = t.match(/^(.*?)\s*\bwith\s+(?:both\s+)?(.+)$/);
+  let head = t;
+  if (w) {
+    head = w[1].trim();
+    for (const c of w[2].split(/\s+and\s+/)) {
+      const mv = c.match(/^move (\d+)$/);
+      if (mv ? Number(m.f.deplacement) !== Number(mv[1]) : statCond(c, m) !== true) return false;
+    }
+    if (!head) return true;
+  }
+  return head.split(/\s*&\s*/).every(p => themeTerm(p, m) === true);
+}
+// Effets du thème qui s'appliquent à la figurine m : { textes: [...], move, traits }
+function themeEffectsFor(m) {
+  const res = { textes: [], move: 0, traits: {} };
+  for (const e of themeEffects()) {
+    if (e.cible && !themeEffectTarget(e.cible, m)) continue;
+    if (e.armes) {
+      const armes = (m.c.armes || []).filter(a => a.type === e.armes.type
+        && (!e.armes.noms.length || e.armes.noms.some(n => norm(a.nom).includes(n)))
+        && (!e.armes.force || norm(a.force) === norm(e.armes.force)));
+      if (!armes.length) continue;
+      res.textes.push(`${[...new Set(armes.map(a => a.nom))].join(', ')} : ${e.verbe === 'lose' ? 'lose ' : ''}${e.effet}`);
+      continue;
+    }
+    res.textes.push((e.verbe === 'lose' ? 'lose ' : '') + e.effet);
+    res.move += e.move;
+    Object.assign(res.traits, e.traits);
+  }
+  return res;
+}

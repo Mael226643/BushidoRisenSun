@@ -44,6 +44,10 @@ h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spac
 .note { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .theme-text { white-space: pre-wrap; background: #24262a; border-left: 3px solid var(--gold); padding: 6px 8px;
   color: #d8d8d8; font-size: 12px; line-height: 1.4; max-height: 220px; overflow-y: auto; }
+.theme-effects { margin-top: 6px; background: #24262a; border-left: 3px solid #e0b96a; padding: 6px 8px; font-size: 12px; line-height: 1.4; }
+.theme-effects b { color: #e0b96a; }
+.theme-effects ul { margin: 2px 0 0; padding-left: 18px; }
+.slot .seffet { flex-basis: 100%; color: #e0b96a; font-size: 11px; padding-left: 4px; }
 #warnings ul { margin: 0; padding-left: 18px; }
 #warnings li { margin: 3px 0; color: var(--warn); }
 #warnings .none { color: var(--ok); }
@@ -80,7 +84,7 @@ h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spac
 .bitem.warn { border-color: var(--warn); }
 .bhead { display: flex; align-items: center; gap: 8px; }
 .bhead .name { flex: 1; font-weight: 600; }
-.slot { display: flex; align-items: center; gap: 6px; margin: 3px 0 0 4px; font-size: 12px; }
+.slot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 3px 0 0 4px; font-size: 12px; }
 .slot .sname { flex: 1; }
 .slot input.rename { width: 130px; padding: 1px 4px; font-size: 12px; }
 .slot select { padding: 1px 4px; font-size: 12px; }

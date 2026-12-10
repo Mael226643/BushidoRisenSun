@@ -327,6 +327,8 @@ function modelList(key) {
       b.stats ? elh('div', { className: 'mstatsline', textContent: statsText(b.stats, b.move) }) : '',
       b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),
         title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
+      b.effetsTheme.length ? elh('div', { className: 'mequip mtheme', textContent: '🏯 Thème : ' + b.effetsTheme.join(' · '),
+        title: 'Effets permanents du thème de la bande (pour information ; un bonus de Move est déjà compté)' }) : '',
       flInfo,
       phase === 'jeu' ? elh('div', { className: 'mstates' }, [
         elh('span', { textContent: stateList(b).map(([d, v]) => stateLabel(d, v)).join('  ') }),

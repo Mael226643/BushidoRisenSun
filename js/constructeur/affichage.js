@@ -29,6 +29,14 @@ function renderSettings() {
   const th = state.theme && card(state.theme);
   tt.hidden = !th;
   tt.textContent = th ? (th.texte || '(pas de texte)') : '';
+  // Effets permanents reconnus dans le texte du thème (reportés sur les figurines à l'export)
+  const fx = $('themeEffects');
+  const ef = th ? themeEffects() : [];
+  fx.hidden = !ef.length;
+  fx.textContent = '';
+  if (ef.length) fx.append(h('b', { text: 'Effets du thème sur les figurines' }),
+    h('span', { class: 'note', text: ' (permanents, reportés dans l\'application ; les autres effets restent sur la carte du thème)' }),
+    h('ul', {}, ef.map(e => h('li', { text: e.ligne }))));
 }
 
 function renderWarnings() {

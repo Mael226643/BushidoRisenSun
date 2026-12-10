@@ -132,7 +132,7 @@ function renderCardPanel() {
   if (!c) { cardPanel.hidden = true; cardPanelKey = null; positionConfirm(); return; }
   const { band } = bandModelOf(b);
   const ups = (b.equipements || []).map(n => ({ n, c: findCard(n, ['amelioration', 'equipement'], band) }));
-  const key = [b.id, c.id, b.name, ...ups.map(u => u.n)].join('|');
+  const key = [b.id, c.id, b.name, ...ups.map(u => u.n), ...b.effetsTheme].join('|');
   cardPanel.hidden = false;
   cardPanel.style.setProperty('--pc', b.color);
   if (key !== cardPanelKey) {
@@ -150,6 +150,12 @@ function renderCardPanel() {
         ? `${u.c.genre === 'equipement' ? 'Equipment' : 'Enhancement'} : ${u.c.nom}${u.c.cout ? ` (${u.c.cout} riz)` : ''}` : u.n }));
       if (u.c) box.append(...window.Fiche.ficheOf(u.c).childNodes);
       body.append(box);
+    }
+    // Effets permanents du thème de la bande sur cette figurine
+    if (b.effetsTheme.length) {
+      body.append(elh('div', { className: 'cp-up fiche' }, [
+        elh('div', { className: 'fig', textContent: 'Thème' + (band && band.theme ? ' : ' + band.theme : '') }),
+        ...b.effetsTheme.map(t => elh('div', { textContent: t }))]));
     }
     body.scrollTop = 0;
   }

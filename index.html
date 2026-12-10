@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=21">
-<link rel="stylesheet" href="css/application.css?v=21">
-<script src="js/commun/outils.js?v=21"></script>
+<link rel="stylesheet" href="css/fiche.css?v=22">
+<link rel="stylesheet" href="css/application.css?v=22">
+<script src="js/commun/outils.js?v=22"></script>
 </head>
 <body>
 <div id="app">
@@ -299,6 +299,7 @@
       <li>Les bandes sont enregistrées <b>dans ce navigateur</b> ; <b>⬇ Exporter</b> donne un fichier <code>.json</code> neutre, réimportable chez n'importe quel joueur. Les bandes enregistrées avant les listes par joueur apparaissent dans les deux listes ; les supprimer d'un côté les laisse dans l'autre</li>
       <li><b>⚙ Constructeur de bande</b> (lien de l'étape Bandes, nouvel onglet) : construire une bande à partir des vraies cartes (faction, Ronin, riz, Enhancements, Equipment, Events, terrains), puis <b>Exporter</b> et <b>📂 Importer</b> ici, ou directement <b>➜ Joueur 1</b> / <b>➜ Joueur 2</b> (même navigateur : la bande apparaît aussitôt dans la liste de ce joueur, et une bande déjà envoyée à ce joueur est mise à jour)</li>
       <li><b>Terrains de bande</b> : ceux « au déploiement » attendent dans la <b>réserve</b> du joueur, sous ses figurines ; à l'étape Déploiement (ou en partie), glissez-les sur la table (pose libre) ou utilisez <b>Déploiement automatique</b> (rangée devant la zone) ; relâchés sur la réserve, ils y retournent. Liseré à la couleur du joueur ; une fois posés, ils restent <b>déplaçables et orientables à tout moment</b>, sans règles de pose (le texte de la carte fait foi). En partie, <b>Poser</b> / <b>Retirer</b> dans la fiche du joueur</li>
+      <li><b>🏯 Thème</b> : les effets permanents du thème de la bande (par exemple « Scout (0/2") », « Flank », « +1 Move ») sont lus par le constructeur et affichés sur la ligne de la figurine, au survol et sur sa carte ; un bonus de Move est déjà compté dans son déplacement, et Flank / Cloudwalk… sont de vrais traits. Les effets ponctuels (une fois par partie, à une phase, au tour 4…) restent sur la carte du thème. Une bande créée avant cette version doit être renvoyée depuis le constructeur pour en profiter</li>
       <li>Enhancements, Equipment et Events sont affichés pour information, sans effet dans l'application ; chaque Event a une case <b>joué</b> (barré une fois coché, enregistré avec la partie)</li>
       <li><b>Invocations</b> (fiche du joueur, en partie) : figurines que la bande peut invoquer (détectées par le constructeur) ; <b>Poser</b> la pose au centre de la vue (compteur posées / maximum), <b>✕ Retirer</b> dans la liste des modèles ; elles ne comptent pas dans la limite de 15</li>
       <li><b>Kami</b> (trait Kami, bandes du constructeur) : le Ki sert de points de vie — un seul compteur « Ki = PV », la figurine entre en jeu avec son Ki maximum et est hors de combat à 0 ; les <b>cartes communales</b> ont un compteur de Ki commun</li>
@@ -527,43 +528,43 @@
 <!-- Listes de socles (fichier externe, chargé avant l'application) -->
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="cartes.js?v=21"></script>
-<script src="js/commun/fiche.js?v=21"></script>
-<script src="etats.js?v=21"></script>
-<script src="techniques.js?v=21"></script>
+<script src="cartes.js?v=22"></script>
+<script src="js/commun/fiche.js?v=22"></script>
+<script src="etats.js?v=22"></script>
+<script src="techniques.js?v=22"></script>
 <!-- Catalogue des décors (fichier externe) -->
-<script src="Decors/decors.js?v=21"></script>
+<script src="Decors/decors.js?v=22"></script>
 <!-- Scénarios (fichier externe) -->
-<script src="Scenario/scenarios.js?v=21"></script>
+<script src="Scenario/scenarios.js?v=22"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=21"></script>
-<script src="js/application/figurines.js?v=21"></script>
-<script src="js/application/carte.js?v=21"></script>
-<script src="js/application/marqueurs.js?v=21"></script>
-<script src="js/application/obstacles.js?v=21"></script>
-<script src="js/application/chemin.js?v=21"></script>
-<script src="js/application/decors-table.js?v=21"></script>
-<script src="js/application/decors-regles.js?v=21"></script>
-<script src="js/application/bandes.js?v=21"></script>
-<script src="js/application/scenario.js?v=21"></script>
-<script src="js/application/tours-etapes.js?v=21"></script>
-<script src="js/application/suivi.js?v=21"></script>
-<script src="js/application/colonnes.js?v=21"></script>
-<script src="js/application/terrains-bande.js?v=21"></script>
-<script src="js/application/deploiement.js?v=21"></script>
-<script src="js/application/reserve.js?v=21"></script>
-<script src="js/application/flank.js?v=21"></script>
-<script src="js/application/mouvement.js?v=21"></script>
-<script src="js/application/validation.js?v=21"></script>
-<script src="js/application/tir.js?v=21"></script>
-<script src="js/application/mesure.js?v=21"></script>
-<script src="js/application/regle.js?v=21"></script>
-<script src="js/application/sauvegarde.js?v=21"></script>
-<script src="js/application/melee-des.js?v=21"></script>
-<script src="js/application/jet-des.js?v=21"></script>
-<script src="js/application/en-ligne.js?v=21"></script>
-<script src="js/application/editeur-bande.js?v=21"></script>
-<script src="js/application/commandes.js?v=21"></script>
-<script src="js/application/demarrage.js?v=21"></script>
+<script src="js/application/base.js?v=22"></script>
+<script src="js/application/figurines.js?v=22"></script>
+<script src="js/application/carte.js?v=22"></script>
+<script src="js/application/marqueurs.js?v=22"></script>
+<script src="js/application/obstacles.js?v=22"></script>
+<script src="js/application/chemin.js?v=22"></script>
+<script src="js/application/decors-table.js?v=22"></script>
+<script src="js/application/decors-regles.js?v=22"></script>
+<script src="js/application/bandes.js?v=22"></script>
+<script src="js/application/scenario.js?v=22"></script>
+<script src="js/application/tours-etapes.js?v=22"></script>
+<script src="js/application/suivi.js?v=22"></script>
+<script src="js/application/colonnes.js?v=22"></script>
+<script src="js/application/terrains-bande.js?v=22"></script>
+<script src="js/application/deploiement.js?v=22"></script>
+<script src="js/application/reserve.js?v=22"></script>
+<script src="js/application/flank.js?v=22"></script>
+<script src="js/application/mouvement.js?v=22"></script>
+<script src="js/application/validation.js?v=22"></script>
+<script src="js/application/tir.js?v=22"></script>
+<script src="js/application/mesure.js?v=22"></script>
+<script src="js/application/regle.js?v=22"></script>
+<script src="js/application/sauvegarde.js?v=22"></script>
+<script src="js/application/melee-des.js?v=22"></script>
+<script src="js/application/jet-des.js?v=22"></script>
+<script src="js/application/en-ligne.js?v=22"></script>
+<script src="js/application/editeur-bande.js?v=22"></script>
+<script src="js/application/commandes.js?v=22"></script>
+<script src="js/application/demarrage.js?v=22"></script>
 </body>
 </html>

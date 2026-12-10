@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Constructeur de bande</title>
-<link rel="stylesheet" href="css/fiche.css?v=21">
-<link rel="stylesheet" href="css/constructeur.css?v=21">
-<script src="js/commun/outils.js?v=21"></script>
+<link rel="stylesheet" href="css/fiche.css?v=22">
+<link rel="stylesheet" href="css/constructeur.css?v=22">
+<script src="js/commun/outils.js?v=22"></script>
 </head>
 <body>
 <header>
@@ -59,9 +59,10 @@
     </div>
     <div class="field"><label class="note" title="Tournoi : un Ronin hors thème toléré"><input type="checkbox" id="hiredSwords"> Hired Swords (1 Ronin hors thème)</label></div>
     <div id="themeText" class="theme-text" hidden></div>
+    <div id="themeEffects" class="theme-effects" hidden></div>
     <h3>Avertissements</h3>
     <div id="warnings"></div>
-    <p class="note" style="margin-top:14px">Le constructeur contrôle les règles de base : limite de riz, cartes de la faction et Ronin autorisés, une carte de chaque, nombre de figurines, Max des cartes spéciales, un Equipment par figurine, 15 figurines au plus. Les Requirement / Exclusion écrits sur les cartes sont lus (types, noms, traits, éléments, thème) ; pas d'Enhancement sur une figurine Insignificant ; Animal / Construct / Kami / Swarm seulement avec un Enhancement qui les nomme ; Ronin seulement avec des Enhancements Ronin. Ce qui n'est pas interprétable n'est pas contrôlé : le texte des cartes fait foi.</p>
+    <p class="note" style="margin-top:14px">Le constructeur contrôle les règles de base : limite de riz, cartes de la faction et Ronin autorisés, une carte de chaque, nombre de figurines, Max des cartes spéciales, un Equipment par figurine, 15 figurines au plus. Les Requirement / Exclusion écrits sur les cartes sont lus (types, noms, traits, éléments, thème) ; pas d'Enhancement sur une figurine Insignificant ; Animal / Construct / Kami / Swarm seulement avec un Enhancement qui les nomme ; Ronin seulement avec des Enhancements Ronin. Ce qui n'est pas interprétable n'est pas contrôlé : le texte des cartes fait foi. Les effets permanents du thème (« Kairai gain Scout », « +1 Move »…) sont listés sous le thème, notés « 🏯 Thème » sur chaque figurine concernée et envoyés à l'application ; les effets ponctuels restent sur la carte du thème.</p>
     <p class="note">Données : <a href="https://github.com/GCT-Studios/bushido-data" target="_blank" rel="noopener">GCT-Studios/bushido-data</a>.</p>
   </section>
 
@@ -106,24 +107,24 @@
   </div>
 </div>
 
-<script src="cartes.js?v=21"></script>
-<script src="js/commun/fiche.js?v=21"></script>
+<script src="cartes.js?v=22"></script>
+<script src="js/commun/fiche.js?v=22"></script>
 <!-- Constructeur : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/constructeur/base.js?v=21"></script>
-<script src="js/constructeur/conditions.js?v=21"></script>
-<script src="js/constructeur/theme.js?v=21"></script>
-<script src="js/constructeur/recrutements.js?v=21"></script>
-<script src="js/constructeur/avertissements.js?v=21"></script>
-<script src="js/constructeur/affichage.js?v=21"></script>
-<script src="js/constructeur/catalogue.js?v=21"></script>
-<script src="js/constructeur/bande.js?v=21"></script>
-<script src="js/constructeur/historique.js?v=21"></script>
-<script src="js/constructeur/fichiers.js?v=21"></script>
-<script src="js/constructeur/invocations.js?v=21"></script>
-<script src="js/constructeur/partage.js?v=21"></script>
-<script src="js/constructeur/liste.js?v=21"></script>
-<script src="js/constructeur/bibliotheque.js?v=21"></script>
-<script src="js/constructeur/commandes.js?v=21"></script>
-<script src="js/constructeur/demarrage.js?v=21"></script>
+<script src="js/constructeur/base.js?v=22"></script>
+<script src="js/constructeur/conditions.js?v=22"></script>
+<script src="js/constructeur/theme.js?v=22"></script>
+<script src="js/constructeur/recrutements.js?v=22"></script>
+<script src="js/constructeur/avertissements.js?v=22"></script>
+<script src="js/constructeur/affichage.js?v=22"></script>
+<script src="js/constructeur/catalogue.js?v=22"></script>
+<script src="js/constructeur/bande.js?v=22"></script>
+<script src="js/constructeur/historique.js?v=22"></script>
+<script src="js/constructeur/fichiers.js?v=22"></script>
+<script src="js/constructeur/invocations.js?v=22"></script>
+<script src="js/constructeur/partage.js?v=22"></script>
+<script src="js/constructeur/liste.js?v=22"></script>
+<script src="js/constructeur/bibliotheque.js?v=22"></script>
+<script src="js/constructeur/commandes.js?v=22"></script>
+<script src="js/constructeur/demarrage.js?v=22"></script>
 </body>
 </html>

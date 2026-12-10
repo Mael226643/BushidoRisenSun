@@ -25,11 +25,18 @@ function exportData() {
     limiteRiz: Number(state.limite) || null,
     coutTotal: totalCost(),
     theme: state.theme && card(state.theme) ? card(state.theme).nom : '',
-    modeles: models.map(m => ({
-      nom: m.nom, taille: m.taille, deplacement: m.f.deplacement, vie: m.f.vie, ki: m.f.ki, vim: vimOk(m.c, m.f),
-      stats: statsOf(m.f), kami: isKami(m.f),
-      traits: { ...(m.f.traits || {}) }, carte: m.c.nom, carteId: m.c.id, equipements: equips(m.key),
-    })),
+    // Effets permanents du thème : bonus de Move ajouté, traits connus (Flank…), textes affichés
+    modeles: models.map(m => {
+      const fx = themeEffectsFor(m);
+      const md = {
+        nom: m.nom, taille: m.taille, deplacement: fx.move ? (Number(m.f.deplacement) || 0) + fx.move : m.f.deplacement, vie: m.f.vie, ki: m.f.ki, vim: vimOk(m.c, m.f),
+        stats: statsOf(m.f), kami: isKami(m.f),
+        traits: { ...(m.f.traits || {}), ...fx.traits }, carte: m.c.nom, carteId: m.c.id, equipements: equips(m.key),
+      };
+      for (const [k, v] of Object.entries(fx.traits)) if (!v) delete md.traits[k]; // « lose Flank »
+      if (fx.textes.length) md.effetsTheme = fx.textes;
+      return md;
+    }),
     evenements: itemsOf('evenement', 'autre').map(it => ({ nom: card(it.id).nom, cout: card(it.id).cout, texte: card(it.id).texte || '' })),
     communales: itemsOf('communale').map(it => card(it.id).nom),
     invocations: summonExport(),
