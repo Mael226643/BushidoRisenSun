@@ -137,6 +137,7 @@ button.pre-chip:disabled { cursor: default; opacity: 0.6; }
 .bandcards .bcrow { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
 .bandcards .bcrow .bcname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bandcards .bcrow .bccost { color: #ffd54a; font-size: 12px; }
+.bandcards .bcrow .bcwarn { color: #ff6b5e; cursor: help; }
 .bandcards .bcrow.played .bcname { text-decoration: line-through; color: var(--muted); }
 .bandcards .bcrow button { padding: 1px 7px; font-size: 12px; }
 .bandcards .bcinfo { color: var(--muted); font-size: 12px; }

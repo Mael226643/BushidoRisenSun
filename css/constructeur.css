@@ -117,3 +117,4 @@ h3 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spac
 }
 .tag.inv { background: #4a2b5a; }
 .slot .invflag { font-size: 11px; color: #c9a8e0; white-space: nowrap; }
+.bitem .bsub.pose { color: #9fc4e8; font-size: 11px; }

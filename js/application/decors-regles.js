@@ -79,10 +79,65 @@ function decorViolations(d) {
   return out;
 }
 
+// ---- Conditions de pose des terrains de bande (Ticket 9) ---------------------------------------
+// Seules les conditions écrites sur la carte (js/commun/terrains-regles.js) ; non respectées : simple
+// avertissement (contour rouge, infobulle, ⚠ dans la fiche du joueur), jamais bloquant.
+// Position par rapport à la ligne centrale : > 0 du côté du joueur 1 (bas / coin bas-gauche)
+const centreSide = p => (deploySelect.value === 'baseline' ? p.y - BOARD_SIZE / 2 : (p.y - p.x) / Math.SQRT2);
+const bandRules = d => (d.bande ? window.TerrainRegles.regles(d.texte) : []);
+const placeRules = d => bandRules(d).filter(r => r.type !== 'max'); // conditions qui dépendent de la place
+const rectDist = (v, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - v.x, 0, v.x - x1), Math.max(y0 - v.y, 0, v.y - y1));
+// Conditions non respectées par le terrain de bande d (libellés) ; at = { x, y } : essai à une autre place
+function bandTerrainIssues(d, at) {
+  if (!d.bande || (d.reserve && !at)) return [];
+  const rules = bandRules(d);
+  if (!rules.length) return [];
+  const g = at ? { ...d, ...at } : d, P = decorPoly(g), pts = P.pts, B = BOARD_SIZE, e = 1e-6;
+  const others = () => tableDecors().filter(o => o !== d);
+  const out = [];
+  for (const r of rules) {
+    let ok = true;
+    if (r.type === 'centre') {
+      const s = pts.map(centreSide), lo = Math.min(...s), hi = Math.max(...s);
+      ok = (lo > 0 ? lo : hi < 0 ? -hi : 0) <= r.n + e;
+    } else if (r.type === 'bord') ok = pts.every(v => Math.min(v.x, v.y, B - v.x, B - v.y) >= r.n - e);
+    else if (r.type === 'moitie') { const k = sideOf(d.owner) === 'j1' ? 1 : -1; ok = pts.every(v => k * centreSide(v) >= -e); }
+    else if (r.type === 'deploiement') { const R = deployRects(d.owner); ok = pts.every(v => Math.min(...R.map(x => rectDist(v, x))) <= r.n + e); }
+    else if (r.type === 'zoneNon') ok = !scenarioZones.some(z => pointPolyDistance(z, P) < z.r - e);
+    else if (r.type === 'zonePasEntier') ok = !scenarioZones.some(z => pts.every(v => Math.hypot(v.x - z.x, v.y - z.y) <= z.r + e));
+    else if (r.type === 'zoneSeul') ok = scenarioZones.some(z => Math.hypot(g.x - z.x, g.y - z.y) <= z.r + e);
+    else if (r.type === 'pasImpassable') ok = !others().some(o => o.passage === 'Impassable' && polysOverlap(P, decorPoly(o)));
+    else if (r.type === 'ecart') ok = !others().some(o => !o.objectif && polyDistance(P, decorPoly(o)) < r.n - e);
+    else if (r.type === 'max') ok = tableDecors().filter(o => o.bande && o.nom === d.nom).length <= r.n;
+    if (!ok) out.push(window.TerrainRegles.libelle(r));
+  }
+  return out;
+}
+// Zone autorisée d'un terrain de bande pendant qu'on le glisse : places (centre, pas de 0,5") où
+// toutes ses conditions de place sont respectées, dans la couleur du joueur
+function drawBandAllowed(d) {
+  document.getElementById('bandAllowed')?.remove();
+  if (!d || !placeRules(d).length) return;
+  const g = el('g', { id: 'bandAllowed', 'pointer-events': 'none' }, landingLayer);
+  const S = 0.5, n = Math.round(BOARD_SIZE / S), col = playerColor(d.owner);
+  const okAt = (x, y) => !bandTerrainIssues(d, { x, y }).some(t => placeRules(d).some(r => window.TerrainRegles.libelle(r) === t));
+  for (let j = 0; j < n; j++) {
+    let start = -1;
+    for (let i = 0; i <= n; i++) {
+      const ok = i < n && okAt((i + 0.5) * S, (j + 0.5) * S);
+      if (ok && start < 0) start = i;
+      if (!ok && start >= 0) {
+        el('rect', { x: start * S, y: j * S, width: (i - start) * S, height: S, fill: col, 'fill-opacity': 0.22 }, g);
+        start = -1;
+      }
+    }
+  }
+}
+
 // Décors posés avant le choix d'un scénario (ou chargés) qui ne respectent pas les règles :
-// signalés en rouge, sans être déplacés
+// signalés en rouge, sans être déplacés ; terrains de bande : conditions de leur carte
 function refreshDecorWarnings() {
-  for (const d of decors) d.g.classList.toggle('invalid', decorViolations(d).length > 0);
+  for (const d of decors) d.g.classList.toggle('invalid', decorViolations(d).length > 0 || bandTerrainIssues(d).length > 0);
   renderForbidden();
 }
 
@@ -181,6 +236,7 @@ function startDecorPointer(e, d) {
   const from = { x: d.x, y: d.y, angle: d.angle, wasValid: decorViolations(d).length === 0 };
   if (e.button === 0) {
     decorDrag = { d, pointerId: e.pointerId, offX: d.x - w.x, offY: d.y - w.y, from };
+    if (d.bande) drawBandAllowed(d); // zone autorisée par la carte
   } else {
     decorRot = { d, pointerId: e.pointerId, startAngle: d.angle,
       startPointer: Math.atan2(w.y - d.y, w.x - d.x) * 180 / Math.PI, from };
@@ -206,6 +262,7 @@ function endDecorPointer() {
   const st = decorDrag || decorRot;
   decorDrag = null; decorRot = null;
   document.getElementById('landingGhost')?.remove();
+  document.getElementById('bandAllowed')?.remove();
   hideTooltip();
   if (!st) return;
   const d = st.d;
@@ -214,6 +271,7 @@ function endDecorPointer() {
     const wasReserve = d.reserve;
     d.reserve = !!st.overRes;
     if (d.reserve || wasReserve) layoutReserve();
+    refreshDecorWarnings();
     renderTracker();
     renderMeasure();
     return;
@@ -225,6 +283,7 @@ function endDecorPointer() {
     placeDecor(d);
   }
   refreshDecorWarnings();
+  if (d.bande) renderTracker(); // ⚠ de la fiche du joueur
 }
 
 function moveDecorPointer(e) {
@@ -254,6 +313,11 @@ function moveDecorPointer(e) {
     moveTooltip(e);
     const now = performance.now();
     if (now - landingCalcAt > 100) { landingCalcAt = now; drawLanding(d, nearestValidSpot(d, d)); }
+  } else if (d.bande && !(decorDrag && decorDrag.overRes) && bandTerrainIssues(d).length) {
+    // Terrain de bande : avertissement seulement (pose libre)
+    tooltip.textContent = `⚠ Pose : ${bandTerrainIssues(d).join(', ')}`;
+    tooltip.classList.add('visible');
+    moveTooltip(e);
   } else {
     if (!hovered) tooltip.classList.remove('visible');
     drawLanding(d, null);
@@ -263,7 +327,7 @@ function moveDecorPointer(e) {
 function showDecorTooltip(d, e) {
   if (decorDrag || decorRot) return;
   hovered = d;
-  const bad = decorViolations(d);
+  const bad = [...decorViolations(d), ...bandTerrainIssues(d)];
   tooltip.textContent = `${d.nom} ${decorTraits(d)} — ${decorDims(d)}`
     + (isRestricted(d) && !d.objectif ? ' — restreint' : '')
     + (d.objectif ? ` — ${alignLabel(d.align)}` : '')

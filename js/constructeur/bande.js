@@ -131,10 +131,18 @@ function renderBand() {
       h('div', { class: 'bhead' }, h('span', { class: 'name', text: c.nom }), h('span', { class: 'cost', text: fmtCost(c.cout) }), removeBtn(it.uid)),
       h('label', { class: 'bsub' }, h('input', { type: 'checkbox', checked: it.auDeploiement,
         onchange: e => { it.auDeploiement = e.target.checked; changed(); } }),
-        'poser sur la table au déploiement (sinon : bouton « Poser » en partie)')));
+        'poser sur la table au déploiement (sinon : bouton « Poser » en partie)'),
+      // Conditions de pose écrites sur la carte (contrôlées sur la table de l'application)
+      poseLine(c)));
   }
   simpleList($('bandCommunal'), itemsOf('communale'));
   renderReserve();
+}
+
+// Conditions de pose d'un terrain de bande (js/commun/terrains-regles.js)
+function poseLine(c) {
+  const r = window.TerrainRegles.regles(c.texte).map(window.TerrainRegles.libelle);
+  return r.length ? h('div', { class: 'bsub pose', text: '📐 Pose : ' + r.join(' · ') }) : null;
 }
 
 // Case « X = » d'une carte à coût variable (Ambush : 1 + X riz, X de 1 à 3)

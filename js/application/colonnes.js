@@ -100,8 +100,12 @@ function bandCardsList(key) {
           } })
         : elh('button', { className: 'board-act', textContent: 'Poser', title: 'Poser ce terrain au centre de la vue',
           onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) placeBandTerrain(key, i); } });
-      box.append(elh('div', { className: 'bcrow', title: `${t.nom} ${decorTraits(t)} — ${decorDims(t)}${t.texte ? '\n' + t.texte : ''}` },
-        [cardLink(key, 'terrain', i, t.nom, 'bcname'), btn]));
+      // Conditions de pose de la carte non respectées sur la table (avertissement, Ticket 9)
+      const issues = onTable ? bandTerrainIssues(onTable) : [];
+      const pose = window.TerrainRegles.regles(t.texte).map(window.TerrainRegles.libelle);
+      box.append(elh('div', { className: 'bcrow', title: `${t.nom} ${decorTraits(t)} — ${decorDims(t)}${pose.length ? '\nPose : ' + pose.join(', ') : ''}${t.texte ? '\n' + t.texte : ''}` },
+        [cardLink(key, 'terrain', i, t.nom, 'bcname'),
+          issues.length ? elh('span', { className: 'bcwarn', textContent: '⚠', title: 'Pose : ' + issues.join(', ') }) : null, btn].filter(Boolean)));
     });
   }
   if (band.invocations.length) {
