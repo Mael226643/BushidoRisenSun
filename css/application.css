@@ -114,6 +114,24 @@ button.pre-chip:disabled { cursor: default; opacity: 0.6; }
 .jet-ctl button { padding: 0 7px; }
 .jet-who { min-height: 20px; margin-bottom: 6px; }
 .jet-who b { filter: brightness(1.4); }
+/* Historique des lancers */
+.histo-box { width: min(620px, calc(100% - 32px)); }
+#histoList { max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.hrow { border: 1px solid #3a3d42; border-radius: 5px; padding: 5px 8px; background: #26282c; }
+.hhead { color: var(--muted); font-size: 12px; margin-bottom: 3px; }
+.hdice, .hmelee { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.hmelee + .hmelee { margin-top: 3px; }
+.hwho { font-weight: 600; margin-right: 4px; filter: brightness(1.4); }
+.hlbl { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.htech { color: var(--muted); font-size: 12px; font-style: italic; margin-left: 6px; }
+.hdie { position: relative; display: inline-block; min-width: 20px; padding: 0 4px; text-align: center; border-radius: 4px;
+  background: #f2f2f2; color: #111; font-weight: 700; font-size: 13px; line-height: 20px; }
+.hdie.rerolled::after { content: '↻'; font-size: 10px; margin-left: 1px; color: #b35a00; }
+.hdie.pre { background: #fff4c8; box-shadow: 0 0 0 1px #d4a017; }
+.hdie.pre::before { content: '★'; font-size: 10px; margin-right: 1px; color: #b8860b; }
+.hnone { color: var(--muted); }
+.histo-count { color: var(--muted); font-size: 12px; margin-right: auto; align-self: center; }
+.hlegend { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .dice-actions { display: flex; gap: 8px; margin-top: 12px; }
 .dice-actions button.primary { background: #2f7d3c; border-color: #46a255; font-weight: 600; }
 .dice-actions button.primary:hover { background: #379146; }

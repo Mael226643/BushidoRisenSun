@@ -13,7 +13,7 @@
 // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
 // toutes lisibles (absents = false / null).
 const SAVE_FORMAT = 'bushido-plateau';
-const SAVE_VERSION = 33; // v33 : section Flank de la réserve (socle elsewhere + reserve ; tour / bord / arrivée Flank supprimés) ; v32 : informations cachées (notesSecretes, socles flankRevele / flankCache (abandonnés en v33), scenario.joueurs.jX.vimRevele / vimTour / vimCache) ; v31 : invocations en réserve (socles invoque + reserve), bandes.jX.invocations[].equipements / effetsTheme ; v30 : valeur de X des Events à coût variable (bandes.jX.evenements[].x) ; v29 : effets permanents du thème sur les figurines (socle effetsTheme, modeles[].effetsTheme des bandes) ; v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
+const SAVE_VERSION = 34; // v34 : historique des lancers de dés (historique : { gen, liste }) ; v33 : section Flank de la réserve (socle elsewhere + reserve ; tour / bord / arrivée Flank supprimés) ; v32 : informations cachées (notesSecretes, socles flankRevele / flankCache (abandonnés en v33), scenario.joueurs.jX.vimRevele / vimTour / vimCache) ; v31 : invocations en réserve (socles invoque + reserve), bandes.jX.invocations[].equipements / effetsTheme ; v30 : valeur de X des Events à coût variable (bandes.jX.evenements[].x) ; v29 : effets permanents du thème sur les figurines (socle effetsTheme, modeles[].effetsTheme des bandes) ; v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
 function saveGame() {
   if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -34,6 +34,7 @@ function serializeGame({ withDate = true } = {}) {
     tireur: selected && bases.includes(selected) ? bases.indexOf(selected) : null, // figurine sélectionnée par le joueur actif (lignes de tir chez l'adversaire)
     des: { j1: dice.j1, j2: dice.j2, n: diceSeq }, // pools, résultats et techniques spéciales des dés de mêlée (n = compteur de lancers, v24 ; attSpe / defSpe, v25)
     jet, // dernier jet de dés simple (v24)
+    historique: histo, // historique des lancers de dés : { gen, liste } (v34)
     evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
     kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
     preordain: { j1: preordain.j1, j2: preordain.j2 }, // valeurs Preordain notées et utilisées (v27)
@@ -134,6 +135,8 @@ function loadGame(data, { remote = false } = {}) {
   if (remote) diceRemoteSeen = true;
   // Jet de dés simple : par fichier seulement (en ligne, il passe par ses propres messages)
   if (!remote) { jet = normalizeJet(data.jet); jetSel = new Set(); }
+  // Historique des lancers (absent avant v34 : vide) ; en ligne, fusionné avec celui de ce poste
+  if (remote) histoMerge(data.historique); else histo = normalizeHisto(data.historique);
   const po = data.preordain || {}; // absent avant v27 : pas lancé
   preordain = { j1: normalizePreordain(po.j1), j2: normalizePreordain(po.j2) };
   const ns = data.notesSecretes || {}; // absent avant v32 : aucune note
@@ -253,6 +256,7 @@ document.getElementById('newBtn').addEventListener('click', e => {
   const scenarioId = scen ? scen.id : '';
   melee = null;
   clearBoard();
+  histoClear(); // historique des lancers vidé (chez l'adversaire aussi)
   edgesSwapped = false; // bords normaux
   renderDeployment();
   loadLists();

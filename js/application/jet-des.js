@@ -36,12 +36,14 @@ const jetRoller = () => (net.active && net.seat ? net.seat : jetPlayerSel.value 
 
 // Après un lancer / une relance : tri, partage avec l'adversaire, affichage
 function jetChanged(relance) {
+  const nRel = relance ? [...jetSel].filter(i => jet.res[i] && !jet.res[i].pre).length : 0; // avant le tri
   jet.res.sort((a, b) => b.v - a.v);
   jet.by = jetRoller();
   jet.relance = relance;
   jet.seq++;
   jetSel = new Set();
-  netMsg({ type: 'jet', jet });
+  const h = histoJet(jet, nRel); // historique (historique-des.js), envoyé avec le jet
+  netMsg({ type: 'jet', jet, histo: h, hgen: histo.gen });
   renderJet();
 }
 
@@ -63,6 +65,7 @@ function jetReroll() {
 function jetReceive(msg) {
   if (!msg.jet || !Array.isArray(msg.jet.res)) return;
   jet = normalizeJet(msg.jet);
+  if (msg.histo) histoReceive(msg.histo, msg.hgen);
   jetSel = new Set();
   renderJet();
   openModal(jetModal);

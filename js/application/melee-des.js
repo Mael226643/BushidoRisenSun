@@ -145,8 +145,8 @@ function meleeRoll() {
   if (!melee || !melee.revealed || melee.rolled) return;
   if (net.active && netLocked()) { netMsg({ type: 'melee', op: 'roll' }); return; }
   melee.rolled = true; // avant rollDice : la fenêtre reprend son bouton « Lancer » ordinaire
-  rollDice();
-  netMsg({ type: 'melee', op: 'rolled', melee, dice: { j1: dice.j1, j2: dice.j2 } });
+  const h = rollDice();
+  netMsg({ type: 'melee', op: 'rolled', melee, dice: { j1: dice.j1, j2: dice.j2 }, histo: h, hgen: histo.gen });
   renderTracker();
   openModal(document.getElementById('diceModal'));
 }
@@ -164,6 +164,7 @@ function meleeReceive(msg) {
   } else if ((msg.op === 'reveal' || msg.op === 'rolled') && msg.dice) {
     melee = msg.melee;
     for (const k of ['j1', 'j2']) if (msg.dice[k]) dice[k] = msg.dice[k];
+    if (msg.histo) histoReceive(msg.histo, msg.hgen);
     renderDice();
     openModal(document.getElementById('diceModal'));
   }
@@ -287,12 +288,15 @@ function rollDice() {
   preMenu = null;
   diceSeq++;
   renderDice();
+  return histoMelee(0); // historique (historique-des.js)
 }
 
 function rerollSelected() {
+  const n = allDice().filter(d => d.sel && !d.pre).length;
   for (const d of allDice()) if (d.sel && !d.pre) { d.v = d6(); d.sel = false; d.rerolled = true; }
   diceSeq++;
   renderDice();
+  if (n) histoMelee(n);
 }
 
 function renderDice() {
