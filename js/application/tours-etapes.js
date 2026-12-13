@@ -46,8 +46,10 @@ function nextTurn() {
   // Flank : révélation des figurines qui arrivent ce tour-ci (à déployer depuis la liste des modèles)
   for (const b of bases) {
     if (b.elsewhere && b.flankTurn === scen.tour) {
+      // En ligne, bord pas encore révélé : il reste secret dans la note (partagée)
       scen.notes.push(`Flank : ${b.name || BASE_SIZES[b.sizeMm]} (${playerName(playerOfList(b.list))}) `
-        + `arrive par le ${edgeLabel(b.flankEdge)} — bouton « Déployer » dans la liste des modèles.`);
+        + (secretsOnline() && !b.flankRevele ? 'peut arriver ce tour' : `arrive par le ${edgeLabel(b.flankEdge)}`)
+        + ' — bouton « Déployer » dans la liste des modèles.');
     }
   }
   // Decreasing : si un seul joueur a marqué un VP au tour qui s'achève, l'autre peut retirer un objectif

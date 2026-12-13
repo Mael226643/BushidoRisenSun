@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=28">
-<link rel="stylesheet" href="css/application.css?v=28">
-<script src="js/commun/outils.js?v=28"></script>
+<link rel="stylesheet" href="css/fiche.css?v=29">
+<link rel="stylesheet" href="css/application.css?v=29">
+<script src="js/commun/outils.js?v=29"></script>
 </head>
 <body>
 <div id="app">
@@ -350,6 +350,7 @@
       <li><b>Tir de l'adversaire</b> : en mode Tir (et avec 👁 LoS), le joueur inactif voit les lignes de tir (et les traits des ennemis qui la voient) de la figurine sélectionnée par le joueur actif (entourée en pointillés bleus) ; sa propre sélection n'affiche que la carte</li>
       <li><b>Pas votre tour</b> : un clic sur n'importe quelle figurine (la vôtre ou une adverse) la sélectionne et affiche sa carte, sans la déplacer ; cliquer-glisser déplace la vue. La sélection reste quand l'adversaire joue</li>
       <li><b>Votre colonne</b> reste modifiable même quand ce n'est pas votre tour : PV, Ki, activations, états et jetons (aussi depuis la palette, sur vos figurines), Pass Tokens, SP / VP, prières, VIM, Events joués, Ki communal — pour refléter une mêlée ou un tir. La colonne adverse est en lecture seule (on peut cliquer sur les noms). Poser / retirer un terrain ou une invocation, Flank, Déployer restent réservés au joueur qui a la main</li>
+      <li><b>Informations cachées</b> (en ligne seulement ; sur un seul écran rien n'est masqué) : le <b>VIM 🔒</b>, le tour et le bord d'arrivée d'un <b>Flank</b> et les <b>🔒 Notes secrètes</b> (dans votre fiche, en partie : « + Note secrète », pour tout autre choix caché, par ex. l'entrée de Hidden Eyrie) ne sont <b>jamais envoyés</b> à l'adversaire, qui voit « 🔒 caché ». Bouton <b>Révéler</b> pour les montrer quand vous le décidez (le tour de la révélation est noté) ; un Flank est révélé à l'arrivée de la figurine. Une sauvegarde faite en ligne ne contient que vos propres secrets</li>
       <li>Les lancers de dés sont partagés : un <b>Jet de dés</b> (lancé par l'un ou l'autre joueur, même sans la main) ou un lancer / une relance des <b>Dés de mêlée</b> ouvre la fenêtre chez les deux joueurs ; chacun la ferme quand il veut. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
       <li>Certains réseaux (entreprise, wifi public) bloquent la connexion directe</li>
     </ul>
@@ -528,44 +529,45 @@
 <!-- Listes de socles (fichier externe, chargé avant l'application) -->
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="cartes.js?v=28"></script>
-<script src="js/commun/fiche.js?v=28"></script>
-<script src="js/commun/terrains-regles.js?v=28"></script>
-<script src="etats.js?v=28"></script>
-<script src="techniques.js?v=28"></script>
+<script src="cartes.js?v=29"></script>
+<script src="js/commun/fiche.js?v=29"></script>
+<script src="js/commun/terrains-regles.js?v=29"></script>
+<script src="etats.js?v=29"></script>
+<script src="techniques.js?v=29"></script>
 <!-- Catalogue des décors (fichier externe) -->
-<script src="Decors/decors.js?v=28"></script>
+<script src="Decors/decors.js?v=29"></script>
 <!-- Scénarios (fichier externe) -->
-<script src="Scenario/scenarios.js?v=28"></script>
+<script src="Scenario/scenarios.js?v=29"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=28"></script>
-<script src="js/application/figurines.js?v=28"></script>
-<script src="js/application/carte.js?v=28"></script>
-<script src="js/application/marqueurs.js?v=28"></script>
-<script src="js/application/obstacles.js?v=28"></script>
-<script src="js/application/chemin.js?v=28"></script>
-<script src="js/application/decors-table.js?v=28"></script>
-<script src="js/application/decors-regles.js?v=28"></script>
-<script src="js/application/bandes.js?v=28"></script>
-<script src="js/application/scenario.js?v=28"></script>
-<script src="js/application/tours-etapes.js?v=28"></script>
-<script src="js/application/suivi.js?v=28"></script>
-<script src="js/application/colonnes.js?v=28"></script>
-<script src="js/application/terrains-bande.js?v=28"></script>
-<script src="js/application/deploiement.js?v=28"></script>
-<script src="js/application/reserve.js?v=28"></script>
-<script src="js/application/flank.js?v=28"></script>
-<script src="js/application/mouvement.js?v=28"></script>
-<script src="js/application/validation.js?v=28"></script>
-<script src="js/application/tir.js?v=28"></script>
-<script src="js/application/mesure.js?v=28"></script>
-<script src="js/application/regle.js?v=28"></script>
-<script src="js/application/sauvegarde.js?v=28"></script>
-<script src="js/application/melee-des.js?v=28"></script>
-<script src="js/application/jet-des.js?v=28"></script>
-<script src="js/application/en-ligne.js?v=28"></script>
-<script src="js/application/editeur-bande.js?v=28"></script>
-<script src="js/application/commandes.js?v=28"></script>
-<script src="js/application/demarrage.js?v=28"></script>
+<script src="js/application/base.js?v=29"></script>
+<script src="js/application/figurines.js?v=29"></script>
+<script src="js/application/carte.js?v=29"></script>
+<script src="js/application/marqueurs.js?v=29"></script>
+<script src="js/application/obstacles.js?v=29"></script>
+<script src="js/application/chemin.js?v=29"></script>
+<script src="js/application/decors-table.js?v=29"></script>
+<script src="js/application/decors-regles.js?v=29"></script>
+<script src="js/application/bandes.js?v=29"></script>
+<script src="js/application/scenario.js?v=29"></script>
+<script src="js/application/tours-etapes.js?v=29"></script>
+<script src="js/application/suivi.js?v=29"></script>
+<script src="js/application/colonnes.js?v=29"></script>
+<script src="js/application/terrains-bande.js?v=29"></script>
+<script src="js/application/deploiement.js?v=29"></script>
+<script src="js/application/reserve.js?v=29"></script>
+<script src="js/application/flank.js?v=29"></script>
+<script src="js/application/secrets.js?v=29"></script>
+<script src="js/application/mouvement.js?v=29"></script>
+<script src="js/application/validation.js?v=29"></script>
+<script src="js/application/tir.js?v=29"></script>
+<script src="js/application/mesure.js?v=29"></script>
+<script src="js/application/regle.js?v=29"></script>
+<script src="js/application/sauvegarde.js?v=29"></script>
+<script src="js/application/melee-des.js?v=29"></script>
+<script src="js/application/jet-des.js?v=29"></script>
+<script src="js/application/en-ligne.js?v=29"></script>
+<script src="js/application/editeur-bande.js?v=29"></script>
+<script src="js/application/commandes.js?v=29"></script>
+<script src="js/application/demarrage.js?v=29"></script>
 </body>
 </html>

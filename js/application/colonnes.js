@@ -17,8 +17,10 @@ let gameGen = newGen();
 function colState(k) {
   return JSON.parse(JSON.stringify({
     gen: gameGen,
-    models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats })),
+    // fl : Flank (tour / bord, scellés à l'envoi s'ils ne sont pas révélés : secrets.js)
+    models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats, fl: flankOf(b) })),
     passTokens: passTokens[k], events: eventsPlayed[k], kiCommun: kiCommun[k] || {}, preordain: preordain[k],
+    notes: notesSecretes[k],
     player: scen ? scen.players[k] : null,
   }));
 }
@@ -31,6 +33,7 @@ function applyCol(k, c) {
     const m = c.models[i] || {};
     b.vie = clamp(m.vie, b.vieMax); b.ki = clamp(m.ki, b.kiMax); b.act = clamp(m.act, ACT_LIMIT);
     b.etats = normEtats(m.etats);
+    if (m.fl && m.fl.x === !!b.elsewhere) applyFlankOf(b, m.fl); // même état Elsewhere : tour / bord (ou scellé)
     b.g.classList.toggle('ko', b.vie === 0);
     drawActivations(b);
   });
@@ -38,6 +41,7 @@ function applyCol(k, c) {
   eventsPlayed[k] = Array.isArray(c.events) ? c.events.map(Number) : [];
   kiCommun[k] = { ...(c.kiCommun || {}) };
   if ('preordain' in c) preordain[k] = normalizePreordain(c.preordain);
+  if ('notes' in c) notesSecretes[k] = normalizeNotes(c.notes);
   if (scen && c.player && scen.players[k]) Object.assign(scen.players[k], c.player);
   scheduleNames();
   renderStates();
@@ -169,6 +173,7 @@ function renderPlayerCard(key, container, def) {
     elh('span', { className: 'pt-discs', textContent: '●'.repeat(pt) }),
     pt ? elh('button', { textContent: '✕', title: 'Défausser tous les Pass Tokens', onclick: () => setPt(0) }) : '',
   ]));
+  if (phase === 'jeu') card.append(secretNotesBox(key)); // notes secrètes (Ticket 10)
   if (!def) { card.append(elh('div', { textContent: 'Partie libre', style: 'color: var(--muted)' })); return; }
   const pl = scen.players[key];
   const counter = (label, value, onMinus, onPlus, extra = []) => elh('div', { className: 'counter' }, [
@@ -197,7 +202,15 @@ function renderPlayerCard(key, container, def) {
       elh('span', { textContent: 'Friendly', style: 'color: var(--muted)' })]));
   }
   if (def.vim) {
-    const input = elh('input', { type: 'text', value: pl.vim, placeholder: 'Nom du VIM' });
+    // En ligne : VIM secret tant qu'il n'est pas révélé (« 🔒 caché » chez l'adversaire)
+    const when = pl.vimRevele ? ` (révélé${pl.vimTour ? ' au tour ' + pl.vimTour : ''})` : '';
+    if (hiddenFor(key) || pl.vimRevele) {
+      const txt = pl.vimRevele ? (pl.vim || '—') + when : pl.vimCache ? '🔒 caché' : '— (pas encore choisi)';
+      card.append(elh('div', { className: 'counter' }, [elh('span', { className: 'lbl', textContent: 'VIM' }),
+        elh('span', { className: 'vim-shown' + (pl.vimRevele ? '' : ' sn-hidden'), textContent: txt })]));
+      return;
+    }
+    const input = elh('input', { type: 'text', value: pl.vim, placeholder: secretsOnline() ? 'Nom du VIM (secret)' : 'Nom du VIM' });
     // Figurines éligibles (bande du constructeur) proposées dans la liste
     const vims = (bandOf(key)?.modeles || []).filter(m => m.vim).map(m => m.nom);
     if (vims.length) {
@@ -208,7 +221,9 @@ function renderPlayerCard(key, container, def) {
     }
     input.disabled = !colEditable(key);
     input.addEventListener('input', () => { if (colEditable(key)) pl.vim = input.value; });
-    card.append(elh('div', { className: 'counter' }, [elh('span', { className: 'lbl', textContent: 'VIM' }), input]));
+    const reveal = secretsOnline() && colEditable(key) ? elh('button', { textContent: 'Révéler', title: 'Montrer le VIM à l\'adversaire (il reste caché jusque-là)',
+      onclick: e => { e.currentTarget.blur(); revealVim(key); } }) : '';
+    card.append(elh('div', { className: 'counter' }, [elh('span', { className: 'lbl', textContent: secretsOnline() ? 'VIM 🔒' : 'VIM' }), input, reveal]));
   }
 }
 
@@ -317,8 +332,14 @@ function modelList(key) {
     let flInfo = '';
     if (b.elsewhere) {
       const due = !scen || b.flankTurn === null || scen.tour >= b.flankTurn;
+      // En ligne : tour et bord secrets tant qu'ils ne sont pas révélés (« Révéler » ou arrivée)
+      const secret = secretsOnline() && !b.flankRevele;
+      const flTxt = hiddenFor(key) && !b.flankRevele ? (b.flankCache ? 'tour 🔒 · bord 🔒' : 'tour ? · bord ?')
+        : `tour ${b.flankTurn ?? '?'} · ${edgeLabel(b.flankEdge)}${secret ? ' 🔒' : ''}`;
       flInfo = elh('div', { className: 'flInfo' }, [
-        elh('span', { textContent: `tour ${b.flankTurn ?? '?'} · ${edgeLabel(b.flankEdge)}` }),
+        elh('span', { textContent: flTxt, title: secret ? (hiddenFor(key) ? 'Information cachée par l\'adversaire' : 'Caché à l\'adversaire jusqu\'à l\'arrivée ou « Révéler »') : '' }),
+        secret && colEditable(key) ? elh('button', { className: 'flBtn', textContent: 'Révéler', title: 'Montrer le tour et le bord d\'arrivée à l\'adversaire',
+          onclick: e => { e.currentTarget.blur(); revealFlank(b); } }) : '',
         elh('button', { className: 'flBtn board-act', textContent: 'Déployer', disabled: !due,
           title: due ? 'Poser la figurine contre son bord neutre' : `Arrivée au tour ${b.flankTurn}`,
           onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) startFlankArrival(b); } })]);

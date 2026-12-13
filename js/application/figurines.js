@@ -43,7 +43,9 @@ function createBase(sizeMm, x, y, opts = {}) {
   // arriving = en cours de pose le long du bord ; srcIndex = rang dans la liste de socles.js
   // retire = retirée du plateau (morte, peut revenir) : voir setRetired()
   Object.assign(base, { elsewhere: false, retire: false, flankTurn: opts.flankTurn ?? null, flankEdge: opts.flankEdge ?? null,
-    arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null });
+    arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null,
+    // Informations cachées (en ligne) : Flank révélé / reçu scellé (secrets.js)
+    flankRevele: opts.flankRevele === true, flankCache: opts.flankCache === true });
   // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
   base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
   // Effets permanents du thème de la bande (lus par le constructeur) : affichés seulement ; le bonus

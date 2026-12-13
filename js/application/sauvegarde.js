@@ -13,7 +13,7 @@
 // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
 // toutes lisibles (absents = false / null).
 const SAVE_FORMAT = 'bushido-plateau';
-const SAVE_VERSION = 31; // v31 : invocations en réserve (socles invoque + reserve), bandes.jX.invocations[].equipements / effetsTheme ; v30 : valeur de X des Events à coût variable (bandes.jX.evenements[].x) ; v29 : effets permanents du thème sur les figurines (socle effetsTheme, modeles[].effetsTheme des bandes) ; v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
+const SAVE_VERSION = 32; // v32 : informations cachées (notesSecretes, socles flankRevele / flankCache, scenario.joueurs.jX.vimRevele / vimTour / vimCache) ; v31 : invocations en réserve (socles invoque + reserve), bandes.jX.invocations[].equipements / effetsTheme ; v30 : valeur de X des Events à coût variable (bandes.jX.evenements[].x) ; v29 : effets permanents du thème sur les figurines (socle effetsTheme, modeles[].effetsTheme des bandes) ; v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
 function saveGame() {
   if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -37,6 +37,7 @@ function serializeGame({ withDate = true } = {}) {
     evenementsJoues: { j1: eventsPlayed.j1, j2: eventsPlayed.j2 }, // Events cochés « joué » (v17)
     kiCommun: { j1: kiCommun.j1, j2: kiCommun.j2 }, // Ki des cartes communales (v17)
     preordain: { j1: preordain.j1, j2: preordain.j2 }, // valeurs Preordain notées et utilisées (v27)
+    notesSecretes: { j1: notesSecretes.j1, j2: notesSecretes.j2 }, // notes secrètes (v32 ; en ligne, celles de l'adversaire scellées)
     passTokens: { j1: passTokens.j1, j2: passTokens.j2 }, // Pass Tokens des joueurs (v21)
     moveType: moveTypeSelect.value, placeDist: placeDistSelect.value, moveDist: moveDistSelect.value,
     traversee: crossSelect.value, // Normale / Cloudwalk / Intangible (v23)
@@ -50,6 +51,7 @@ function serializeGame({ withDate = true } = {}) {
       deplacement: b.move, ...traitFlags(b), impassable: b.impassable,
       vie: b.vie, vieMax: b.vieMax, ki: b.ki, kiMax: b.kiMax, act: b.act,
       elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
+      ...(b.flankRevele ? { flankRevele: true } : {}), ...(b.flankCache ? { flankCache: true } : {}), // Flank révélé / scellé (v32)
       srcIndex: b.srcIndex, equipements: b.equipements, ...(b.effetsTheme.length ? { effetsTheme: b.effetsTheme } : {}), ...(b.stats ? { stats: b.stats } : {}), ...(b.kami ? { kami: true } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
       ...(b.reserve ? { reserve: true } : {}), // en réserve (v18) ; position recalculée au chargement
       ...(b.retire ? { retire: true } : {}), // retirée du plateau (v26) ; x / y / angle = sa dernière place
@@ -93,6 +95,7 @@ function clearBoard() {
   eventsPlayed = { j1: [], j2: [] }; // nouvelle partie / chargement
   kiCommun = { j1: {}, j2: {} };
   preordain = { j1: null, j2: null };
+  notesSecretes = { j1: [], j2: [] };
   passTokens = { j1: 0, j2: 0 };
   gameGen = newGen(); // nouvelle partie / chargement
   lastMove = null;
@@ -134,6 +137,8 @@ function loadGame(data, { remote = false } = {}) {
   if (!remote) { jet = normalizeJet(data.jet); jetSel = new Set(); }
   const po = data.preordain || {}; // absent avant v27 : pas lancé
   preordain = { j1: normalizePreordain(po.j1), j2: normalizePreordain(po.j2) };
+  const ns = data.notesSecretes || {}; // absent avant v32 : aucune note
+  notesSecretes = { j1: normalizeNotes(ns.j1), j2: normalizeNotes(ns.j2) };
   const ej = data.evenementsJoues || {}; // absent avant v17
   eventsPlayed = { j1: Array.isArray(ej.j1) ? ej.j1.map(Number) : [], j2: Array.isArray(ej.j2) ? ej.j2.map(Number) : [] };
   const pt = data.passTokens || {}; // absent avant v21 : 0
@@ -162,6 +167,7 @@ function loadGame(data, { remote = false } = {}) {
       act: Number.isFinite(Number(s.act)) && s.act !== undefined ? Number(s.act) : MAX_ACTIVATIONS, // absent avant v9
       // Flank (absent avant v11)
       flankTurn: s.flankTurn ?? null, flankEdge: s.flankEdge ?? null, arriving: s.arriving === true,
+      flankRevele: s.flankRevele === true, flankCache: s.flankCache === true, // absents avant v32
       srcIndex: s.srcIndex ?? null,
       equipements: s.equipements, // absent avant v15
       effetsTheme: s.effetsTheme, // absent avant v29

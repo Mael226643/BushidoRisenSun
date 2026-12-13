@@ -391,3 +391,11 @@ li.done { color: var(--muted); }
 .base-name.ko { fill: #9a9a9a; }
 .measure-text { font: 600 14px system-ui, sans-serif; fill: #fff; stroke: #000; stroke-width: 3px;
   paint-order: stroke; pointer-events: none; }
+/* Informations cachées (Ticket 10) : notes secrètes, VIM / Flank caché */
+.pcard .secret-notes { margin-top: 6px; }
+.pcard .secret-notes .sn-title { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+.pcard .secret-notes .sn-row { display: flex; gap: 4px; align-items: center; margin: 2px 0; font-size: 12px; }
+.pcard .secret-notes .sn-row input { flex: 1; min-width: 0; }
+.pcard .secret-notes .sn-row button, .pcard .secret-notes .sn-add { padding: 1px 6px; font-size: 11px; }
+.pcard .sn-hidden { color: var(--muted); font-style: italic; }
+.pcard .vim-shown { font-size: 12px; }

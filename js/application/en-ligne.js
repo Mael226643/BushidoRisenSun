@@ -45,7 +45,8 @@ const netError = msg => { netEl('netError').textContent = msg || ''; };
 
 // Envoie l'état complet de la partie à l'adversaire
 function netSendState(data) {
-  try { net.conn.send({ type: 'state', data }); } catch (e) { netError('Envoi impossible : ' + e.message); }
+  // Secrets de ce poste non révélés : scellés (secrets.js)
+  try { net.conn.send({ type: 'state', data: sealGame(data) }); } catch (e) { netError('Envoi impossible : ' + e.message); }
 }
 
 function netSend(force = false) {
@@ -91,7 +92,7 @@ function netSendCol() {
   const txt = JSON.stringify(col);
   if (txt === net.lastCol) return;
   net.lastCol = txt;
-  netMsg({ type: 'col', seat: net.seat, col });
+  netMsg({ type: 'col', seat: net.seat, col: sealCol(col) });
 }
 
 function netAttach(conn) {

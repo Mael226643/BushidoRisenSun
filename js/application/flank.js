@@ -88,6 +88,7 @@ function startFlankArrival(b) {
   if (pending) { flashConfirm(); return; }
   const e = edgeById(b.flankEdge) || neutralEdges()[0];
   b.flankEdge = e.id;
+  b.flankRevele = true; // l'arrivée révèle le tour et le bord
   const slots = edgeSlots(b, e);
   const g0 = e.segs[0], mid = { x: (g0.x0 + g0.x1) / 2, y: (g0.y0 + g0.y1) / 2 };
   const slot = nearestSlot(slots, mid);
@@ -109,6 +110,7 @@ function finishFlankArrival(b) {
   b.arriving = false;
   b.flankTurn = null;
   b.flankEdge = null;
+  b.flankRevele = false; b.flankCache = false;
   renderTracker();
   renderMeasure();
 }
@@ -136,6 +138,7 @@ function confirmFlankModal() {
   if (!b) return;
   b.flankTurn = Number(document.getElementById('flankTurnSel').value);
   b.flankEdge = document.getElementById('flankEdgeSel').value;
+  b.flankRevele = false; b.flankCache = false; // en ligne : secret jusqu'à l'arrivée ou « Révéler »
   closeModal(document.getElementById('flankModal'));
   setElsewhere(b, true);
   flankTarget = null;
