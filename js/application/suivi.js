@@ -26,7 +26,8 @@ function renderTracker() {
   const def = scen && scenarioDef(scen.id);
   document.getElementById('objSizeRow').hidden = !(def && def.tailleObjectifs === 'choix');
   document.getElementById('scenarioPreview').replaceChildren(...scenarioSheet(def));
-  if (phase !== 'jeu') return;
+  document.getElementById('setupScenarioBtn').hidden = !def;
+  if (phase !== 'jeu') { renderScenarioDetails(def); return; }
   renderGameBar(def);
   renderPlayerCard('j1', document.getElementById('playerCardJ1'), def);
   renderPlayerCard('j2', document.getElementById('playerCardJ2'), def);

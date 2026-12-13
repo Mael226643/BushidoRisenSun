@@ -176,8 +176,11 @@ button.pre-chip:disabled { cursor: default; opacity: 0.6; }
 #netCodeShow { font-size: 18px; background: #1e1f22; padding: 4px 10px; border-radius: 4px; user-select: all; }
 .net-error { color: #ff7a70; min-height: 18px; }
 /* Joueur sans la main : lecture seule (zoom, vue, mesure et aide restent utilisables) */
-body.net-locked .lockable:not(.side), body.net-locked .side.lockable > :not(.melee-box):not(.player-side):not(#setupBox),
-body.net-locked #setupBox > :is(section:not(#bandSection), .setup-nav) { pointer-events: none; opacity: 0.55; }
+/* (sans la main : le bouton 📋 Scénario et l'aperçu du scénario restent lisibles / cliquables) */
+body.net-locked .lockable:not(.side):not(#gameBar), body.net-locked #gameBar > :not(#scenarioBtn),
+body.net-locked .side.lockable > :not(.melee-box):not(.player-side):not(#setupBox),
+body.net-locked #setupBox > :is(section:not(#bandSection):not(#scenarioSetup), .setup-nav),
+body.net-locked #scenarioSetup > :not(#scenarioPreview) { pointer-events: none; opacity: 0.55; }
 /* Colonne de chaque joueur (en ligne) : modifiable par son propriétaire même sans la main ;
    colonne adverse en lecture seule (noms cliquables) ; actions sur le plateau réservées à la main */
 .player-side.col-ro :is(button:not(.mname):not(.cardlink), input, select, label) { pointer-events: none; }

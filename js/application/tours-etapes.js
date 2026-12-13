@@ -159,7 +159,6 @@ function setPhase(p, { keepView = false } = {}) {
     document.getElementById('deploySection').hidden = phase !== 'deploiement';
     if (phase === 'deploiement') renderEdgeInfo(); // noms des bandes à jour
     document.getElementById('scenarioSetup').hidden = phase !== 'scenario';
-    closeModal(document.getElementById('scenarioModal'));
   }
   // Catalogue des décors : seulement pendant l'étape « Décors »
   document.getElementById('decorPanel').hidden = phase !== 'decors';

@@ -121,10 +121,14 @@ document.getElementById('helpBtn').addEventListener('click', e => {
 });
 document.getElementById('meleeBtn').addEventListener('click', e => { e.currentTarget.blur(); startMelee(); });
 faceButton.addEventListener('click', e => { e.currentTarget.blur(); faceToFace(); });
-document.getElementById('scenarioBtn').addEventListener('click', e => {
-  e.currentTarget.blur();
-  openModal(document.getElementById('scenarioModal'));
-});
+// Fenêtre Scénario : bandeau de partie, ou panneau de mise en place (cliquables sans la main)
+for (const id of ['scenarioBtn', 'setupScenarioBtn']) {
+  document.getElementById(id).addEventListener('click', e => {
+    e.currentTarget.blur();
+    renderTracker();
+    openModal(document.getElementById('scenarioModal'));
+  });
+}
 
 window.addEventListener('keydown', e => {
   if (drag) return;

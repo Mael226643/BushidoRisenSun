@@ -225,17 +225,25 @@ function renderPlayerCard(key, container, def) {
   }
 }
 
-// Fenêtre « Scénario » : fiche, conditions de VP, notes, objectifs et zones
+// Fenêtre « Scénario » : fiche, conditions de VP, notes, objectifs et zones. Ouvrable par les deux
+// joueurs, même sans la main (bandeau de partie, ou bouton du panneau pendant la mise en place) ;
+// pendant la mise en place : fiche et conditions de VP seulement
 function renderScenarioDetails(def) {
   if (!def) { closeModal(document.getElementById('scenarioModal')); return; }
+  const setup = phase !== 'jeu';
   document.getElementById('scenarioModalTitle').textContent = `${def.nom} — ${def.niveau}`;
   document.getElementById('scenarioInfo').replaceChildren(...scenarioSheet(def));
   document.getElementById('vpList').replaceChildren(...def.vp.map(v => {
     const when = v.tour === 'dernier' ? 'fin du dernier tour' : `fin du tour ${v.tour}`;
     const done = gameOver() || (typeof v.tour === 'number' && v.tour < scen.tour);
-    return elh('li', { textContent: `${v.texte}, ${when}`, className: vpDue(def, v) ? 'due' : done ? 'done' : '' });
+    return elh('li', { textContent: `${v.texte}, ${when}`, className: setup ? '' : vpDue(def, v) ? 'due' : done ? 'done' : '' });
   }));
-  document.getElementById('turnNotes').replaceChildren(...scen.notes.map(n => elh('div', { textContent: n })));
+  document.getElementById('turnNotes').replaceChildren(...(setup ? [] : scen.notes.map(n => elh('div', { textContent: n }))));
+  if (setup) {
+    document.getElementById('objSection').hidden = true;
+    document.getElementById('zoneSection').hidden = true;
+    return;
+  }
 
   // Objectifs : alignement (Influence) et retrait (Decreasing)
   const objs = scenarioObjectives();

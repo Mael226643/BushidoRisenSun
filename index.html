@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=30">
-<link rel="stylesheet" href="css/application.css?v=30">
-<script src="js/commun/outils.js?v=30"></script>
+<link rel="stylesheet" href="css/fiche.css?v=31">
+<link rel="stylesheet" href="css/application.css?v=31">
+<script src="js/commun/outils.js?v=31"></script>
 </head>
 <body>
 <div id="app">
@@ -111,6 +111,7 @@
       <div id="setupProgress"></div>
       <h2 id="setupTitle"></h2>
       <p id="setupHelp"></p>
+      <button id="setupScenarioBtn" class="full" hidden title="Voir la fiche du scénario choisi et ses conditions de points de victoire (aussi sans la main)">📋 Scénario</button>
       <section id="bandSection" class="setup-step">
         <div id="bandChoices"></div>
         <div class="band-actions">
@@ -321,7 +322,7 @@
       <li><b>Modèles</b> (sous chaque fiche joueur, 15 au maximum) : nom (clic = sélection), <b>PV</b> et <b>Ki</b> avec −/+ ; les PV partent pleins, le Ki à 0, sans jamais dépasser le maximum ; à 0 PV le modèle est grisé « hors de combat » mais reste sur la table</li>
       <li><b>Retirée</b> (case de chaque figurine dans la colonne du joueur, en partie) : la figurine morte quitte le plateau (elle ne bloque plus, n'a plus de zone de contrôle, ne compte plus pour la ligne de vue ni le contact) ; sa fiche reste dans la colonne avec ses compteurs, et un clic sur son nom affiche sa carte. Décocher la case la remet sur le plateau à <b>sa dernière place</b> (ou à la place libre la plus proche si elle est prise). En ligne, il faut avoir la main. Les figurines à <b>0 PV</b> puis les figurines <b>retirées</b> sont rangées en bas de la liste des modèles (rien d'automatique à 0 PV)</li>
       <li><b>Activations</b> : 2 pastilles sur chaque figurine (pleine = disponible, vide = utilisée) ; − / + (<b>Act</b>) dans la liste des modèles, jusqu'à <b>3</b> pour les figurines qui ont une activation de plus (une 3e pastille apparaît alors sur le socle), <b>↺ Activations à 2</b> pour tout remettre à 2 ; rien n'est automatique, les joueurs gèrent</li>
-      <li><b>📋 Scénario</b> : fiche complète, conditions de VP, alignement des objectifs et des zones</li>
+      <li><b>📋 Scénario</b> : fiche complète, conditions de VP, alignement des objectifs et des zones. Pendant la mise en place, un bouton <b>📋 Scénario</b> en haut du panneau (dès qu'un scénario est choisi) montre la fiche et les conditions de VP. En ligne, les deux joueurs peuvent l'ouvrir, même sans la main (alignements en lecture seule)</li>
       <li><b>Decreasing</b> : notez les VP <b>avant</b> de cliquer sur Tour suivant ; si un seul joueur a marqué un VP pendant le tour, une fenêtre propose à l'autre joueur de retirer un objectif (ou aucun)</li>
       <li>Objectifs et zones posés sur la table (Joueur 1 = bord bas, sauf bords échangés) ; objectifs fixes et impassables</li>
     </ul>
@@ -514,45 +515,45 @@
 <!-- Listes de socles (fichier externe, chargé avant l'application) -->
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="cartes.js?v=30"></script>
-<script src="js/commun/fiche.js?v=30"></script>
-<script src="js/commun/terrains-regles.js?v=30"></script>
-<script src="etats.js?v=30"></script>
-<script src="techniques.js?v=30"></script>
+<script src="cartes.js?v=31"></script>
+<script src="js/commun/fiche.js?v=31"></script>
+<script src="js/commun/terrains-regles.js?v=31"></script>
+<script src="etats.js?v=31"></script>
+<script src="techniques.js?v=31"></script>
 <!-- Catalogue des décors (fichier externe) -->
-<script src="Decors/decors.js?v=30"></script>
+<script src="Decors/decors.js?v=31"></script>
 <!-- Scénarios (fichier externe) -->
-<script src="Scenario/scenarios.js?v=30"></script>
+<script src="Scenario/scenarios.js?v=31"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=30"></script>
-<script src="js/application/figurines.js?v=30"></script>
-<script src="js/application/carte.js?v=30"></script>
-<script src="js/application/marqueurs.js?v=30"></script>
-<script src="js/application/obstacles.js?v=30"></script>
-<script src="js/application/chemin.js?v=30"></script>
-<script src="js/application/decors-table.js?v=30"></script>
-<script src="js/application/decors-regles.js?v=30"></script>
-<script src="js/application/bandes.js?v=30"></script>
-<script src="js/application/scenario.js?v=30"></script>
-<script src="js/application/tours-etapes.js?v=30"></script>
-<script src="js/application/suivi.js?v=30"></script>
-<script src="js/application/colonnes.js?v=30"></script>
-<script src="js/application/terrains-bande.js?v=30"></script>
-<script src="js/application/deploiement.js?v=30"></script>
-<script src="js/application/reserve.js?v=30"></script>
-<script src="js/application/flank.js?v=30"></script>
-<script src="js/application/secrets.js?v=30"></script>
-<script src="js/application/mouvement.js?v=30"></script>
-<script src="js/application/validation.js?v=30"></script>
-<script src="js/application/tir.js?v=30"></script>
-<script src="js/application/mesure.js?v=30"></script>
-<script src="js/application/regle.js?v=30"></script>
-<script src="js/application/sauvegarde.js?v=30"></script>
-<script src="js/application/melee-des.js?v=30"></script>
-<script src="js/application/jet-des.js?v=30"></script>
-<script src="js/application/en-ligne.js?v=30"></script>
-<script src="js/application/editeur-bande.js?v=30"></script>
-<script src="js/application/commandes.js?v=30"></script>
-<script src="js/application/demarrage.js?v=30"></script>
+<script src="js/application/base.js?v=31"></script>
+<script src="js/application/figurines.js?v=31"></script>
+<script src="js/application/carte.js?v=31"></script>
+<script src="js/application/marqueurs.js?v=31"></script>
+<script src="js/application/obstacles.js?v=31"></script>
+<script src="js/application/chemin.js?v=31"></script>
+<script src="js/application/decors-table.js?v=31"></script>
+<script src="js/application/decors-regles.js?v=31"></script>
+<script src="js/application/bandes.js?v=31"></script>
+<script src="js/application/scenario.js?v=31"></script>
+<script src="js/application/tours-etapes.js?v=31"></script>
+<script src="js/application/suivi.js?v=31"></script>
+<script src="js/application/colonnes.js?v=31"></script>
+<script src="js/application/terrains-bande.js?v=31"></script>
+<script src="js/application/deploiement.js?v=31"></script>
+<script src="js/application/reserve.js?v=31"></script>
+<script src="js/application/flank.js?v=31"></script>
+<script src="js/application/secrets.js?v=31"></script>
+<script src="js/application/mouvement.js?v=31"></script>
+<script src="js/application/validation.js?v=31"></script>
+<script src="js/application/tir.js?v=31"></script>
+<script src="js/application/mesure.js?v=31"></script>
+<script src="js/application/regle.js?v=31"></script>
+<script src="js/application/sauvegarde.js?v=31"></script>
+<script src="js/application/melee-des.js?v=31"></script>
+<script src="js/application/jet-des.js?v=31"></script>
+<script src="js/application/en-ligne.js?v=31"></script>
+<script src="js/application/editeur-bande.js?v=31"></script>
+<script src="js/application/commandes.js?v=31"></script>
+<script src="js/application/demarrage.js?v=31"></script>
 </body>
 </html>
