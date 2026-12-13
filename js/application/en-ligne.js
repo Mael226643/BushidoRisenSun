@@ -64,6 +64,7 @@ function netReceive(msg) {
   if (msg && msg.type === 'jet') { jetReceive(msg); return; } // jet de dés simple (lancé par l'un ou l'autre)
   if (msg && msg.type === 'tact') { tactReceive(msg); return; } // jet de tactique (chacun sa colonne)
   if (msg && msg.type === 'preordain') { preordainReceive(msg); return; } // valeurs Preordain de l'adversaire
+  if (msg && msg.type === 'regle') { rulerReceive(msg); return; } // règle « Mesurer » de l'adversaire
   if (msg && msg.type === 'histo') { histoClearReceive(msg); return; } // historique des lancers effacé
   if (msg && msg.type === 'col') { // compteurs de la colonne de l'adversaire (modifiés sans la main)
     if (msg.seat !== net.seat && (msg.seat === 'j1' || msg.seat === 'j2') && phase === 'jeu'
@@ -105,6 +106,7 @@ function netAttach(conn) {
   conn.on('open', () => {
     net.connected = true;
     netError('');
+    rulerNetReset();
     if (net.seat === 'j1') tactSend({ force: true }); // jet de tactique en cours
     if (net.seat === 'j1') netSend(true); // l'hôte transmet la partie en cours au nouvel arrivant
     else window.trackEvent('en-ligne-rejointe', 'Partie en ligne rejointe');
@@ -112,7 +114,7 @@ function netAttach(conn) {
     refreshNetUi();
   });
   conn.on('data', netReceive);
-  conn.on('close', () => { net.connected = false; net.conn = null; netError('Connexion perdue.'); refreshNetUi(); });
+  conn.on('close', () => { net.connected = false; net.conn = null; rulerNetReset(); netError('Connexion perdue.'); refreshNetUi(); });
   conn.on('error', e => netError('Erreur de connexion : ' + (e.message || e.type)));
 }
 
@@ -161,6 +163,7 @@ function netQuit(silent = false) {
   try { if (net.conn) net.conn.close(); } catch {}
   try { if (net.peer) net.peer.destroy(); } catch {}
   Object.assign(net, { peer: null, conn: null, seat: null, hand: 'j1', active: false, connected: false, code: '', lastSent: '' });
+  rulerNetReset();
   if (!silent) netError('');
   refreshNetUi();
 }
@@ -187,6 +190,7 @@ netEl('netCopy').addEventListener('click', e => {
   try { navigator.clipboard.writeText(net.code); netError(''); } catch { /* copie manuelle */ }
 });
 setInterval(() => { netSend(false); netSendCol(); }, NET_TICK);
+setInterval(netSendRuler, RULER_TICK); // règle suivie en direct
 // Pendant un glisser / une rotation : synchronisation accélérée (mouvement suivi en direct)
 const NET_TICK_FAST = 150;
 setInterval(() => { if (drag || rot || decorDrag || decorRot) netSend(false); }, NET_TICK_FAST);

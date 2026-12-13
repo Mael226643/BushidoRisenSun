@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=37">
-<link rel="stylesheet" href="css/application.css?v=37">
-<script src="js/commun/outils.js?v=37"></script>
+<link rel="stylesheet" href="css/fiche.css?v=38">
+<link rel="stylesheet" href="css/application.css?v=38">
+<script src="js/commun/outils.js?v=38"></script>
 </head>
 <body>
 <div id="app">
@@ -291,6 +291,7 @@
     <h3>Mesurer</h3>
     <ul>
       <li>Bouton <b>📏 Mesurer</b> ou touche <kbd>M</kbd> : activer / désactiver</li>
+      <li>En ligne, chaque joueur voit en direct la règle de l'autre, avec ou sans la main : celle de l'adversaire est à la couleur de son joueur, avec son nom ; elle disparaît quand il l'efface</li>
       <li><kbd>Clic gauche</kbd> maintenu et glisser : mesurer entre deux points</li>
       <li>La mesure reste affichée jusqu'à la suivante</li>
       <li><kbd>Échap</kbd> : quitter l'outil de mesure</li>
@@ -552,47 +553,47 @@
 <!-- Listes de socles (fichier externe, chargé avant l'application) -->
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="cartes.js?v=37"></script>
-<script src="js/commun/fiche.js?v=37"></script>
-<script src="js/commun/terrains-regles.js?v=37"></script>
-<script src="etats.js?v=37"></script>
-<script src="techniques.js?v=37"></script>
+<script src="cartes.js?v=38"></script>
+<script src="js/commun/fiche.js?v=38"></script>
+<script src="js/commun/terrains-regles.js?v=38"></script>
+<script src="etats.js?v=38"></script>
+<script src="techniques.js?v=38"></script>
 <!-- Catalogue des décors (fichier externe) -->
-<script src="Decors/decors.js?v=37"></script>
+<script src="Decors/decors.js?v=38"></script>
 <!-- Scénarios (fichier externe) -->
-<script src="Scenario/scenarios.js?v=37"></script>
+<script src="Scenario/scenarios.js?v=38"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=37"></script>
-<script src="js/application/figurines.js?v=37"></script>
-<script src="js/application/carte.js?v=37"></script>
-<script src="js/application/marqueurs.js?v=37"></script>
-<script src="js/application/obstacles.js?v=37"></script>
-<script src="js/application/chemin.js?v=37"></script>
-<script src="js/application/decors-table.js?v=37"></script>
-<script src="js/application/decors-regles.js?v=37"></script>
-<script src="js/application/bandes.js?v=37"></script>
-<script src="js/application/scenario.js?v=37"></script>
-<script src="js/application/tours-etapes.js?v=37"></script>
-<script src="js/application/suivi.js?v=37"></script>
-<script src="js/application/colonnes.js?v=37"></script>
-<script src="js/application/terrains-bande.js?v=37"></script>
-<script src="js/application/deploiement.js?v=37"></script>
-<script src="js/application/reserve.js?v=37"></script>
-<script src="js/application/flank.js?v=37"></script>
-<script src="js/application/secrets.js?v=37"></script>
-<script src="js/application/mouvement.js?v=37"></script>
-<script src="js/application/validation.js?v=37"></script>
-<script src="js/application/tir.js?v=37"></script>
-<script src="js/application/mesure.js?v=37"></script>
-<script src="js/application/regle.js?v=37"></script>
-<script src="js/application/sauvegarde.js?v=37"></script>
-<script src="js/application/melee-des.js?v=37"></script>
-<script src="js/application/jet-des.js?v=37"></script>
-<script src="js/application/jet-tactique.js?v=37"></script>
-<script src="js/application/historique-des.js?v=37"></script>
-<script src="js/application/en-ligne.js?v=37"></script>
-<script src="js/application/editeur-bande.js?v=37"></script>
-<script src="js/application/commandes.js?v=37"></script>
-<script src="js/application/demarrage.js?v=37"></script>
+<script src="js/application/base.js?v=38"></script>
+<script src="js/application/figurines.js?v=38"></script>
+<script src="js/application/carte.js?v=38"></script>
+<script src="js/application/marqueurs.js?v=38"></script>
+<script src="js/application/obstacles.js?v=38"></script>
+<script src="js/application/chemin.js?v=38"></script>
+<script src="js/application/decors-table.js?v=38"></script>
+<script src="js/application/decors-regles.js?v=38"></script>
+<script src="js/application/bandes.js?v=38"></script>
+<script src="js/application/scenario.js?v=38"></script>
+<script src="js/application/tours-etapes.js?v=38"></script>
+<script src="js/application/suivi.js?v=38"></script>
+<script src="js/application/colonnes.js?v=38"></script>
+<script src="js/application/terrains-bande.js?v=38"></script>
+<script src="js/application/deploiement.js?v=38"></script>
+<script src="js/application/reserve.js?v=38"></script>
+<script src="js/application/flank.js?v=38"></script>
+<script src="js/application/secrets.js?v=38"></script>
+<script src="js/application/mouvement.js?v=38"></script>
+<script src="js/application/validation.js?v=38"></script>
+<script src="js/application/tir.js?v=38"></script>
+<script src="js/application/mesure.js?v=38"></script>
+<script src="js/application/regle.js?v=38"></script>
+<script src="js/application/sauvegarde.js?v=38"></script>
+<script src="js/application/melee-des.js?v=38"></script>
+<script src="js/application/jet-des.js?v=38"></script>
+<script src="js/application/jet-tactique.js?v=38"></script>
+<script src="js/application/historique-des.js?v=38"></script>
+<script src="js/application/en-ligne.js?v=38"></script>
+<script src="js/application/editeur-bande.js?v=38"></script>
+<script src="js/application/commandes.js?v=38"></script>
+<script src="js/application/demarrage.js?v=38"></script>
 </body>
 </html>

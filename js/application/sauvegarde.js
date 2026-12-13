@@ -123,7 +123,7 @@ function loadGame(data, { remote = false } = {}) {
     if (!remote) alert("Ce fichier n'est pas une partie enregistrée par cette application.");
     return;
   }
-  const keepRuler = ruler;
+  const keepRuler = String(data.partie) === gameGen ? ruler : null; // nouvelle partie : règles effacées
   if (!remote) { melee = null; clearPicked(); } // mêlée en cours : éphémère (gardée lors d'une synchronisation en ligne) ; ordre de la liste « Modèles »
   clearBoard();
   if (remote) { ruler = keepRuler; renderRuler(); }
