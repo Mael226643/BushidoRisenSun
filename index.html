@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=32">
-<link rel="stylesheet" href="css/application.css?v=32">
-<script src="js/commun/outils.js?v=32"></script>
+<link rel="stylesheet" href="css/fiche.css?v=33">
+<link rel="stylesheet" href="css/application.css?v=33">
+<script src="js/commun/outils.js?v=33"></script>
 </head>
 <body>
 <div id="app">
@@ -275,7 +275,7 @@
     </ul>
     <h3>Marqueurs d'état</h3>
     <ul>
-      <li>En partie, <b>🏷 États</b> (bandeau) affiche la palette sur deux lignes, <b>États</b> (17) puis <b>Jetons</b> qui ne sont pas des états (Virtue, Ammo, Blood of Orochi, Luck, Shame, Mirror, Darkness) : <b>glissez un jeton sur une figurine</b> pour le poser (ou cliquez-le pour la figurine sélectionnée)</li>
+      <li>En partie, <b>🏷 États</b> (bandeau) affiche la palette sur deux lignes, <b>États</b> (18, dont <b>🏃 Run</b> : a couru ce tour) puis <b>Jetons</b> qui ne sont pas des états (Virtue, Ammo, Blood of Orochi, Luck, Shame, Mirror, Darkness) : <b>glissez un jeton sur une figurine</b> pour le poser (ou cliquez-le pour la figurine sélectionnée)</li>
       <li>Les jetons s'affichent à droite de la figurine : icône seule, <b>×2</b> pour plusieurs marqueurs, ou les <b>valeurs</b> triées de la plus forte à la plus faible pour Bleed, Disguised, On Fire et Poisoned (ex. 🔥 3·1·1) ; noms en anglais, comme dans la communauté</li>
       <li><b>Pass Tokens</b> : compteur de chaque joueur en haut de sa fiche (− / +, ✕ pour tout défausser) ; le nombre de début de tour est à régler par les joueurs</li>
       <li><b>Clic sur un jeton</b> (ou <b>＋ États</b> dans la liste des modèles) : réglage des marqueurs — retirer, − / +, retirer une valeur, « Ajouter X × valeur Y » ; survol : rappel de la règle</li>
@@ -532,46 +532,46 @@
 <!-- Listes de socles (fichier externe, chargé avant l'application) -->
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="cartes.js?v=32"></script>
-<script src="js/commun/fiche.js?v=32"></script>
-<script src="js/commun/terrains-regles.js?v=32"></script>
-<script src="etats.js?v=32"></script>
-<script src="techniques.js?v=32"></script>
+<script src="cartes.js?v=33"></script>
+<script src="js/commun/fiche.js?v=33"></script>
+<script src="js/commun/terrains-regles.js?v=33"></script>
+<script src="etats.js?v=33"></script>
+<script src="techniques.js?v=33"></script>
 <!-- Catalogue des décors (fichier externe) -->
-<script src="Decors/decors.js?v=32"></script>
+<script src="Decors/decors.js?v=33"></script>
 <!-- Scénarios (fichier externe) -->
-<script src="Scenario/scenarios.js?v=32"></script>
+<script src="Scenario/scenarios.js?v=33"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=32"></script>
-<script src="js/application/figurines.js?v=32"></script>
-<script src="js/application/carte.js?v=32"></script>
-<script src="js/application/marqueurs.js?v=32"></script>
-<script src="js/application/obstacles.js?v=32"></script>
-<script src="js/application/chemin.js?v=32"></script>
-<script src="js/application/decors-table.js?v=32"></script>
-<script src="js/application/decors-regles.js?v=32"></script>
-<script src="js/application/bandes.js?v=32"></script>
-<script src="js/application/scenario.js?v=32"></script>
-<script src="js/application/tours-etapes.js?v=32"></script>
-<script src="js/application/suivi.js?v=32"></script>
-<script src="js/application/colonnes.js?v=32"></script>
-<script src="js/application/terrains-bande.js?v=32"></script>
-<script src="js/application/deploiement.js?v=32"></script>
-<script src="js/application/reserve.js?v=32"></script>
-<script src="js/application/flank.js?v=32"></script>
-<script src="js/application/secrets.js?v=32"></script>
-<script src="js/application/mouvement.js?v=32"></script>
-<script src="js/application/validation.js?v=32"></script>
-<script src="js/application/tir.js?v=32"></script>
-<script src="js/application/mesure.js?v=32"></script>
-<script src="js/application/regle.js?v=32"></script>
-<script src="js/application/sauvegarde.js?v=32"></script>
-<script src="js/application/melee-des.js?v=32"></script>
-<script src="js/application/jet-des.js?v=32"></script>
-<script src="js/application/historique-des.js?v=32"></script>
-<script src="js/application/en-ligne.js?v=32"></script>
-<script src="js/application/editeur-bande.js?v=32"></script>
-<script src="js/application/commandes.js?v=32"></script>
-<script src="js/application/demarrage.js?v=32"></script>
+<script src="js/application/base.js?v=33"></script>
+<script src="js/application/figurines.js?v=33"></script>
+<script src="js/application/carte.js?v=33"></script>
+<script src="js/application/marqueurs.js?v=33"></script>
+<script src="js/application/obstacles.js?v=33"></script>
+<script src="js/application/chemin.js?v=33"></script>
+<script src="js/application/decors-table.js?v=33"></script>
+<script src="js/application/decors-regles.js?v=33"></script>
+<script src="js/application/bandes.js?v=33"></script>
+<script src="js/application/scenario.js?v=33"></script>
+<script src="js/application/tours-etapes.js?v=33"></script>
+<script src="js/application/suivi.js?v=33"></script>
+<script src="js/application/colonnes.js?v=33"></script>
+<script src="js/application/terrains-bande.js?v=33"></script>
+<script src="js/application/deploiement.js?v=33"></script>
+<script src="js/application/reserve.js?v=33"></script>
+<script src="js/application/flank.js?v=33"></script>
+<script src="js/application/secrets.js?v=33"></script>
+<script src="js/application/mouvement.js?v=33"></script>
+<script src="js/application/validation.js?v=33"></script>
+<script src="js/application/tir.js?v=33"></script>
+<script src="js/application/mesure.js?v=33"></script>
+<script src="js/application/regle.js?v=33"></script>
+<script src="js/application/sauvegarde.js?v=33"></script>
+<script src="js/application/melee-des.js?v=33"></script>
+<script src="js/application/jet-des.js?v=33"></script>
+<script src="js/application/historique-des.js?v=33"></script>
+<script src="js/application/en-ligne.js?v=33"></script>
+<script src="js/application/editeur-bande.js?v=33"></script>
+<script src="js/application/commandes.js?v=33"></script>
+<script src="js/application/demarrage.js?v=33"></script>
 </body>
 </html>

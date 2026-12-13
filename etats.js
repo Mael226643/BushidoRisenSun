@@ -38,6 +38,8 @@ window.ETATS = [
     rappel: "-1 Melee Pool ; ne bloque pas les lignes de vue ; ZoC ignorable ; attaque en second. Seule action : Stand Up (retire le marqueur, peut pivoter)." },
   { id: 'reloading', nom: 'Rechargement', nomEn: 'Reloading', icone: '🔄', type: 'nombre',
     rappel: "Pas de tir avec une arme Reload. Wait : retire 1 marqueur." },
+  { id: 'run', nom: 'A couru ce tour', nomEn: 'Run', icone: '🏃', type: 'presence',
+    rappel: "A couru ce tour : -1 Melee Pool ; +1 au seuil des tirs qui le ciblent ; +1 au seuil de ses propres tirs. Certains thèmes et Unique Effects suppriment ces malus. À retirer en fin de tour." },
   { id: 'spirit_block', nom: 'Blocage spirituel', nomEn: 'Spirit Block', icone: '🚫', type: 'nombre',
     rappel: "Pas de génération de Ki ; 1 marqueur retiré à la fin de l'étape Ki Generation." },
   { id: 'stunned', nom: 'Étourdi', nomEn: 'Stunned', icone: '💫', type: 'nombre',
