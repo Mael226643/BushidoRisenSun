@@ -134,6 +134,21 @@ button.pre-chip:disabled { cursor: default; opacity: 0.6; }
 .tact-total { min-height: 22px; margin-top: 6px; font-weight: 600; }
 .tact-winner { min-height: 26px; margin-top: 10px; font-size: 16px; text-align: center; }
 .tact-winner b { filter: brightness(1.4); }
+/* Jet de dégâts */
+.deg-ctl { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+.deg-ctl .lbl { color: var(--muted); }
+#degFor { margin-right: 14px; }
+.deg-die { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.deg-re { padding: 0 7px; font-size: 12px; }
+.deg-re:disabled { opacity: 0.35; cursor: default; }
+.die.kept { border-color: #46c86e; box-shadow: 0 0 0 3px rgba(70, 200, 110, 0.55); }
+.deg-result { min-height: 28px; margin: 10px 0 6px; font-size: 15px; }
+.deg-result b { color: #ff8a5c; font-size: 19px; }
+#degTable { margin-top: 12px; border-collapse: collapse; width: 100%; font-size: 12.5px; text-align: center; font-variant-numeric: tabular-nums; }
+#degTable th, #degTable td { border: 1px solid #444; padding: 2px 4px; }
+#degTable th { color: var(--muted); font-weight: 600; }
+#degTable .col, #degTable .row > * { background: #3a3d43; }
+#degTable .hit { background: #ff8a5c; color: #111; font-weight: 700; }
 /* Historique des lancers */
 .histo-box { width: min(620px, calc(100% - 32px)); }
 #histoList { max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
@@ -148,6 +163,7 @@ button.pre-chip:disabled { cursor: default; opacity: 0.6; }
   background: #f2f2f2; color: #111; font-weight: 700; font-size: 13px; line-height: 20px; }
 .hdie.rerolled::after { content: '↻'; font-size: 10px; margin-left: 1px; color: #b35a00; }
 .hdie.pre { background: #fff4c8; box-shadow: 0 0 0 1px #d4a017; }
+.hdie.kept { box-shadow: 0 0 0 2px #46c86e; }
 .hdie.pre::before { content: '★'; font-size: 10px; margin-right: 1px; color: #b8860b; }
 .hnone { color: var(--muted); }
 .histo-count { color: var(--muted); font-size: 12px; margin-right: auto; align-self: center; }

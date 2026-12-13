@@ -432,6 +432,7 @@ function preordainChanged() {
   if (!jetModal.hidden) renderJet();
   if (!document.getElementById('diceModal').hidden) renderDice();
   if (!tactModal.hidden) renderTact();
+  if (!degModal.hidden) renderDeg();
   renderPreSetup();
 }
 // Petit dé de Preordain (doré ; barré une fois utilisé)
