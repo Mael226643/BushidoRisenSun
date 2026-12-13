@@ -172,6 +172,16 @@ function renderDeg() {
   document.getElementById('degRollBtn').disabled = rolled;
   document.getElementById('degNew').disabled = !rolled;
 }
+// « 💥 Dégâts (SL n) » sous le résultat de mêlée : nouveau jet, niveau de succès rempli (valeurs Preordain
+// déjà réservées gardées)
+function degDeMelee(k, sl) {
+  const libre = !deg.res.length, pre = libre ? deg.pre : [];
+  deg = { round: libre ? deg.round : Math.max(deg.round + 1, Date.now()), by: k, sl: Math.min(DEG_SL_MAX, sl), mod: 0, n: Math.max(2, pre.length), res: [], garde: [], pre };
+  degPlayerSel.value = k;
+  closeModal(document.getElementById('diceModal'));
+  degChanged();
+  openDeg();
+}
 function openDeg() {
   renderDeg();
   openModal(degModal);

@@ -1,4 +1,4 @@
-// Mêlée (choix secret des dés d'attaque / défense) et fenêtre de lancer de dés.
+// Mêlée (choix secret des dés d'attaque / défense), fenêtre de lancer de dés et résultat de l'échange.
 // Fichier de l'application (index.html), chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/application/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
@@ -17,7 +17,8 @@
 // État éphémère, non enregistré (le simulateur de dés, lui, est enregistré).
 // pre : valeur Preordain du joueur placée dans un pool ({ i, v, cible: att | def | advAtt | advDef }, ou null),
 // réservée (barrée dans la colonne) dès le choix, appliquée au lancer de la révélation.
-let melee = null; // { j1: { fig, att, def, attSpe, defSpe, pre, ready }, j2: …, revealed, rolled }
+// figKata : figurine de l'échange précédent (case Kata gardée si c'est encore elle) ; actif : joueur actif.
+let melee = null; // { j1: { fig, att, def, attSpe, defSpe, pre, ready, figKata }, j2: …, revealed, rolled, actif }
 const figKey = b => (b ? String(bases.indexOf(b)) : '');
 const figOf = k => { const b = k === '' || k == null ? null : bases[Number(k)]; return b && !b.elsewhere && !b.reserve && !b.retire ? b : null; };
 const poolOf = b => { const v = parseInt(b && b.stats ? b.stats.melee : '', 10); return Number.isNaN(v) ? null : v; };
@@ -86,7 +87,9 @@ function startMelee() {
     if (o && o.list !== selected.list) figs[playerOfList(o.list)] = o;
   }
   releaseMeleePre();
-  melee = { j1: meleeSide(figs.j1), j2: meleeSide(figs.j2), revealed: false, rolled: false };
+  // Joueur actif : en ligne, celui qui a la main ; sinon celui de la figurine sélectionnée
+  const actif = net.active ? net.hand : figs.j2 && figs.j2 === selected ? 'j2' : 'j1';
+  melee = { j1: meleeSide(figs.j1), j2: meleeSide(figs.j2), revealed: false, rolled: false, actif };
   netMsg({ type: 'melee', op: 'start', melee });
   renderTracker();
 }
@@ -123,7 +126,10 @@ function checkMeleeReveal() {
   if (!melee || melee.revealed || !melee.j1.ready || !melee.j2.ready) return;
   if (net.active && netLocked()) return; // l'adversaire (qui a la main) révèle et envoie les pools
   for (const k of ['j1', 'j2']) Object.assign(dice[k], { att: melee[k].att, def: melee[k].def, attSpe: melee[k].attSpe || '', defSpe: melee[k].defSpe || '',
-    pre: { att: [], def: [] }, res: { att: [], def: [] } });
+    pre: { att: [], def: [] }, res: { att: [], def: [] },
+    bonus: { att: 0, def: 0 }, kata: melee[k].figKata === melee[k].fig && dice[k].kata }); // Kata : gardé avec la même figurine
+  for (const k of ['j1', 'j2']) melee[k].figKata = melee[k].fig;
+  diceActif = melee.actif || '';
   // Valeurs Preordain choisies : dés fixés dans le pool visé (le sien ou celui de l'adversaire)
   for (const k of ['j1', 'j2']) {
     const p = melee[k].pre;
@@ -134,7 +140,7 @@ function checkMeleeReveal() {
   melee.revealed = true; melee.rolled = false;
   preMenu = null;
   diceSeq++; // l'adversaire ouvre aussi la fenêtre à l'état reçu
-  netMsg({ type: 'melee', op: 'reveal', melee, dice: { j1: dice.j1, j2: dice.j2 } });
+  netMsg({ type: 'melee', op: 'reveal', melee, dice: { j1: dice.j1, j2: dice.j2 }, actif: diceActif });
   renderDice();
   openModal(document.getElementById('diceModal'));
 }
@@ -146,7 +152,7 @@ function meleeRoll() {
   if (net.active && netLocked()) { netMsg({ type: 'melee', op: 'roll' }); return; }
   melee.rolled = true; // avant rollDice : la fenêtre reprend son bouton « Lancer » ordinaire
   const h = rollDice();
-  netMsg({ type: 'melee', op: 'rolled', melee, dice: { j1: dice.j1, j2: dice.j2 }, histo: h, hgen: histo.gen });
+  netMsg({ type: 'melee', op: 'rolled', melee, dice: { j1: dice.j1, j2: dice.j2 }, actif: diceActif, histo: h, hgen: histo.gen });
   renderTracker();
   openModal(document.getElementById('diceModal'));
 }
@@ -157,13 +163,17 @@ function meleeReceive(msg) {
   else if (msg.op === 'end') { releaseMeleePre(); melee = null; }
   else if (msg.op === 'again' && melee) { for (const k of ['j1', 'j2']) Object.assign(melee[k], { ready: false, attSpe: '', defSpe: '', pre: null }); melee.revealed = false; melee.rolled = false; }
   else if (msg.op === 'roll') { if (!netLocked()) meleeRoll(); return; } // demande de l'adversaire sans la main
-  else if (msg.op === 'choice' && (msg.seat === 'j1' || msg.seat === 'j2')) {
+  else if (msg.op === 'mods') { // bonus / Kata de l'adversaire sans la main (transmis ensuite par l'état complet)
+    if (msg.seat !== net.seat && (msg.seat === 'j1' || msg.seat === 'j2')) applyDiceMods(msg.seat, msg);
+    return;
+  } else if (msg.op === 'choice' && (msg.seat === 'j1' || msg.seat === 'j2')) {
     if (!melee) melee = { j1: meleeSide(null), j2: meleeSide(null), revealed: false };
     if (msg.seat !== net.seat) melee[msg.seat] = msg.side; // jamais le bloc de ce poste
     checkMeleeReveal();
   } else if ((msg.op === 'reveal' || msg.op === 'rolled') && msg.dice) {
     melee = msg.melee;
-    for (const k of ['j1', 'j2']) if (msg.dice[k]) dice[k] = msg.dice[k];
+    for (const k of ['j1', 'j2']) if (msg.dice[k]) dice[k] = normalizeDiceSide(msg.dice[k]);
+    diceActif = normalizeActif(msg.actif);
     if (msg.histo) histoReceive(msg.histo, msg.hgen);
     renderDice();
     openModal(document.getElementById('diceModal'));
@@ -258,7 +268,7 @@ function renderMelee() {
 
 // ---- Simulateur de dés -------------------------------------------------------
 // Chaque joueur a un pool d'attaque et un pool de défense (D6). « Lancer » tire tous les dés ;
-// on peut ensuite sélectionner des dés (clic) et les relancer. Aucune règle de jeu appliquée.
+// on peut ensuite sélectionner des dés (clic) et les relancer. Le résultat de l'échange est calculé sous les dés.
 // Pools et résultats enregistrés dans la sauvegarde (des) ; en ligne, ils suivent l'état du joueur qui
 // a la main, et chaque lancer / relance (compteur diceSeq) ouvre la fenêtre chez l'adversaire.
 const MAX_DICE = 10;
@@ -266,13 +276,21 @@ let diceSeq = 0;
 let diceRemoteSeen = false; // un état a déjà été reçu de l'adversaire (pas d'ouverture à la connexion)
 // pre : valeurs Preordain réservées pour le prochain lancer de chaque pool ([{ k, i, v }], v27) ; dans
 // les résultats, un dé Preordain porte pre: true (fixé, ne se relance pas)
-const newDiceSide = () => ({ att: 3, def: 2, attSpe: '', defSpe: '', pre: { att: [], def: [] }, res: { att: [], def: [] } });
+// bonus : total des modificateurs de chaque lancer ; kata : les 1 comptent (trait Kata) (v39, Ticket 20)
+const newDiceSide = () => ({ att: 3, def: 2, attSpe: '', defSpe: '', pre: { att: [], def: [] }, res: { att: [], def: [] }, bonus: { att: 0, def: 0 }, kata: false });
 const dice = { j1: newDiceSide(), j2: newDiceSide() };
+// Joueur actif de l'échange (attaque en premier, gagne les dernières égalités) ; '' = pas encore choisi
+let diceActif = '';
+const normalizeActif = v => (v === 'j1' || v === 'j2' ? v : '');
+const actifDe = () => diceActif || (net.active ? net.hand : 'j1');
+const BONUS_MAX = 20;
+const normalizeBonus = b => Object.fromEntries(['att', 'def'].map(p => [p, Math.max(-BONUS_MAX, Math.min(BONUS_MAX, Math.round(Number(b && b[p])) || 0))]));
 let preMenu = null; // pool dont la liste Preordain est ouverte dans la fenêtre ('j1-att'…), sur ce poste
 // Côté de dés lu d'une sauvegarde (techniques absentes avant la version 25 : Bluff ; Preordain avant v27)
 const normalizeDiceSide = d => ({ ...newDiceSide(), ...d, attSpe: typeof d.attSpe === 'string' ? d.attSpe : '',
   defSpe: typeof d.defSpe === 'string' ? d.defSpe : '',
-  pre: { att: normalizePreList(d.pre && d.pre.att), def: normalizePreList(d.pre && d.pre.def) } });
+  pre: { att: normalizePreList(d.pre && d.pre.att), def: normalizePreList(d.pre && d.pre.def) },
+  bonus: normalizeBonus(d.bonus), kata: !!d.kata });
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 const allDice = () => ['j1', 'j2'].flatMap(k => [...dice[k].res.att, ...dice[k].res.def]);
 
@@ -286,6 +304,7 @@ function rollDice() {
     }
   }
   preMenu = null;
+  diceActif = actifDe();
   diceSeq++;
   renderDice();
   return histoMelee(0); // historique (historique-des.js)
@@ -299,9 +318,106 @@ function rerollSelected() {
   if (n) histoMelee(n);
 }
 
+// ---- Résultat de l'échange (Ticket 20, règle donnée par l'utilisateur) -----------------------
+// Lancer : dé le plus haut + 1 par dé de soutien (2 au plus) + bonus ; les 1 sont retirés, sauf avec Kata.
+// Plus aucun dé : 0, bonus non compté.
+function meleePool(values, bonus, kata) {
+  const g = kata ? values : values.filter(v => v > 1);
+  const haut = Math.max(0, ...g), soutien = Math.max(0, Math.min(2, g.length - 1));
+  return { des: values.length, garde: g.length, haut, soutien, bonus, total: g.length ? haut + soutien + bonus : 0 };
+}
+// c = { j1: { att: [{ v }], def, bonus, kata }, j2: … } (dés ou entrée de l'historique). Deux comparaisons :
+// attaque du joueur actif, puis riposte. Égalité : le plus de dés (attaque + défense, sans les 1), puis le joueur actif.
+function meleeBilan(c, actif) {
+  const r = {};
+  for (const k of ['j1', 'j2']) {
+    const p = pool => meleePool(c[k][pool].map(d => d.v), c[k].bonus[pool], c[k].kata);
+    r[k] = { att: p('att'), def: p('def') };
+    r[k].nb = r[k].att.garde + r[k].def.garde;
+  }
+  return [actif, otherPlayer(actif)].map(A => {
+    const D = otherPlayer(A), a = r[A].att, d = r[D].def;
+    if (!a.des) return { A, D, a, d, aucune: true };
+    const ecart = a.total - d.total, egal = ecart ? '' : r[A].nb !== r[D].nb ? 'des' : 'actif';
+    const reussie = ecart ? ecart > 0 : egal === 'des' ? r[A].nb > r[D].nb : A === actif;
+    return { A, D, a, d, ecart: Math.abs(ecart), egal, nbA: r[A].nb, nbD: r[D].nb, reussie };
+  });
+}
+function meleePoolTexte(p) {
+  if (!p.garde) return `0 (${p.des ? 'que des 1' : 'aucun dé'})`;
+  const parts = [String(p.haut)];
+  if (p.soutien) parts.push(`+ ${p.soutien} soutien`);
+  if (p.bonus) parts.push(`${p.bonus > 0 ? '+' : '−'} ${Math.abs(p.bonus)} bonus`);
+  return parts.length > 1 ? `${p.total} (${parts.join(' ')})` : String(p.total);
+}
+const meleeCalcul = x => `attaque ${meleePoolTexte(x.a)} contre défense ${meleePoolTexte(x.d)}`;
+function meleeIssue(x) {
+  const egal = x.egal === 'des' ? ` · égalité : ${x.nbA} dé${x.nbA > 1 ? 's' : ''} contre ${x.nbD}`
+    : x.egal === 'actif' ? ' · égalité, même nombre de dés : le joueur actif l\'emporte' : '';
+  return (x.reussie ? `✔ Attaque réussie, SL ${x.ecart}` : `🛡 Défense réussie${x.ecart ? `, écart ${x.ecart}` : ''}`) + egal;
+}
+// Résultat affiché quand tous les dés demandés ont été lancés
+const diceComplet = () => allDice().length > 0 && ['j1', 'j2'].every(k => ['att', 'def'].every(p => dice[k].res[p].length === dice[k][p]));
+const diceBilan = () => (diceComplet() ? meleeBilan(Object.fromEntries(['j1', 'j2'].map(k => [k, { ...dice[k].res, bonus: dice[k].bonus, kata: dice[k].kata }])), actifDe()) : null);
+
+// Bonus et Kata : chaque joueur les siens, avant ou après les dés ; en ligne, même sans la main (message « mods »)
+function applyDiceMods(k, m) {
+  if (m.bonus) dice[k].bonus = normalizeBonus(m.bonus);
+  if (typeof m.kata === 'boolean') dice[k].kata = m.kata;
+  if (!netLocked()) histoMeleeMaj();
+  if (!document.getElementById('diceModal').hidden) renderDice();
+}
+function setDiceMods(k, m) {
+  if (!colEditable(k)) return;
+  applyDiceMods(k, m);
+  if (netLocked()) netMsg({ type: 'melee', op: 'mods', seat: k, bonus: dice[k].bonus, kata: dice[k].kata });
+}
+function setDiceActif(k) {
+  if (netLocked()) return;
+  diceActif = k;
+  if (melee) melee.actif = k;
+  histoMeleeMaj();
+  renderDice();
+}
+function bonusRow(k, pool) {
+  const v = dice[k].bonus[pool], mine = colEditable(k);
+  const set = n => setDiceMods(k, { bonus: { ...dice[k].bonus, [pool]: n } });
+  return elh('div', { className: 'bonus-row', title: 'Total des bonus et malus de ce lancer (compté s\'il reste au moins un dé)' }, [elh('span', { className: 'lbl', textContent: 'Bonus' }),
+    elh('button', { textContent: '−', disabled: !mine || v <= -BONUS_MAX, onclick: () => set(v - 1) }),
+    elh('span', { className: 'val', textContent: signed(v) }),
+    elh('button', { textContent: '+', disabled: !mine || v >= BONUS_MAX, onclick: () => set(v + 1) })]);
+}
+function kataBox(k) {
+  const box = elh('input', { type: 'checkbox', checked: dice[k].kata, disabled: !colEditable(k) });
+  box.addEventListener('change', () => { box.blur(); setDiceMods(k, { kata: box.checked }); });
+  return elh('label', { className: 'kata-box', title: 'Trait Kata : les 1 ne sont pas retirés (dé le plus haut, soutien, nombre de dés en cas d\'égalité)' }, [box, ' Kata']);
+}
+// Bloc sous les dés : joueur actif, puis l'attaque et la riposte
+function renderDiceResult() {
+  const sel = elh('select', { id: 'diceActif', disabled: netLocked(), title: 'Attaque en premier et gagne les dernières égalités' },
+    ['j1', 'j2'].map(k => elh('option', { value: k, textContent: playerName(k) })));
+  sel.value = actifDe();
+  sel.addEventListener('change', () => { sel.blur(); setDiceActif(sel.value); });
+  const who = k => { const b = elh('b', { textContent: playerName(k) }); b.style.color = alignColor(k); return b; };
+  const rows = (diceBilan() || []).map((x, i) => {
+    const head = elh('div', { className: 'mr-head' }, [i ? 'Riposte de ' : 'Attaque de ', who(x.A), ' contre ', who(x.D)]);
+    if (x.aucune) return elh('div', { className: 'mr-row' }, [head, elh('div', { className: 'mr-none', textContent: 'Pas d\'attaque (aucun dé d\'attaque)' })]);
+    // Technique spéciale du vainqueur, s'il avait au moins un dé dans ce lancer
+    const pool = x.reussie ? 'att' : 'def', nom = (x.reussie ? x.a : x.d).des ? dice[x.reussie ? x.A : x.D][pool + 'Spe'] : '';
+    return elh('div', { className: 'mr-row' }, [head,
+      elh('div', { className: 'mr-calc', textContent: meleeCalcul(x) }),
+      elh('div', { className: 'mr-issue' + (x.reussie ? ' ok' : '') }, [elh('span', { textContent: meleeIssue(x) }),
+        x.reussie && phase === 'jeu' ? elh('button', { className: 'mr-deg', textContent: `💥 Dégâts (SL ${x.ecart})`, title: 'Nouveau jet de dégâts avec ce niveau de succès',
+          onclick: e => { e.currentTarget.blur(); degDeMelee(x.A, x.ecart); } }) : '']),
+      nom ? elh('div', { className: 'mr-tech', title: techEffect(pool, nom) }, [`${techLabel(pool)} : `, elh('b', { textContent: nom })]) : '']);
+  });
+  document.getElementById('diceResult').replaceChildren(
+    elh('div', { className: 'mr-actif' }, [elh('label', { htmlFor: 'diceActif', textContent: 'Joueur actif :' }), ' ', sel]), ...rows);
+}
+
 function renderDice() {
   const cols = ['j1', 'j2'].map(k => {
-    const col = elh('div', { className: 'dice-col' }, [elh('div', { className: 'pname', textContent: playerName(k) })]);
+    const col = elh('div', { className: 'dice-col' }, [elh('div', { className: 'pname' }, [playerName(k), kataBox(k)])]);
     col.style.setProperty('--pc', alignColor(k));
     for (const [pool, label] of [['att', 'Attaque'], ['def', 'Défense']]) {
       // Changer le nombre de dés efface les résultats de ce pool
@@ -309,7 +425,7 @@ function renderDice() {
       const pre = dice[k].pre[pool];
       const setCount = n => { dice[k][pool] = Math.max(pre.length, Math.min(MAX_DICE, n)); dice[k].res[pool] = []; renderDice(); };
       const res = dice[k].res[pool];
-      const row = elh('div', { className: 'dice-row' }, res.length ? res.map(d => elh('button', {
+      const row = elh('div', { className: 'dice-row lockable' }, res.length ? res.map(d => elh('button', {
         className: 'die' + (d.sel ? ' sel' : '') + (d.rerolled ? ' rerolled' : '') + (d.pre ? ' pre' : ''), textContent: d.v,
         title: d.pre ? 'Preordain : valeur fixée, ne se relance pas' : d.sel ? 'Sélectionné pour la relance' : 'Cliquer pour sélectionner',
         onclick: e => { e.currentTarget.blur(); if (d.pre) return; d.sel = !d.sel; renderDice(); },
@@ -317,7 +433,7 @@ function renderDice() {
       // Preordain : valeurs réservées pour le prochain lancer de ce pool (clic = annuler), et choix d'une valeur
       const mkey = `${k}-${pool}`;
       const owners = ['j1', 'j2'].filter(o => canUsePreordain(o) && preordainLeft(o).length);
-      const preLine = elh('div', { className: 'pre-line' }, [
+      const preLine = elh('div', { className: 'pre-line lockable' }, [
         ...pre.map((o, j) => preChip(o.v, false, { className: 'pre-chip held', disabled: !canUsePreordain(o.k),
           title: `Preordain de ${playerName(o.k)} : dé fixé au prochain lancer (cliquer pour annuler)`,
           onclick: e => { e.currentTarget.blur(); if (setPreordainUsed(o.k, o.i, false)) { pre.splice(j, 1); renderDice(); } } })),
@@ -326,7 +442,7 @@ function renderDice() {
           onclick: e => { e.currentTarget.blur(); if (pre.length < dice[k][pool] && setPreordainUsed(o, x.i, true)) { pre.push({ k: o, i: x.i, v: x.v }); preMenu = null; renderDice(); } } }))) : []),
       ]);
       col.append(elh('div', { className: 'dice-pool' }, [
-        elh('div', { className: 'ptitle' }, [
+        elh('div', { className: 'ptitle lockable' }, [
           elh('span', { className: 'lbl', textContent: label }),
           elh('button', { textContent: '−', disabled: dice[k][pool] <= 0, onclick: () => setCount(dice[k][pool] - 1) }),
           elh('span', { className: 'val', textContent: dice[k][pool] }),
@@ -338,15 +454,17 @@ function renderDice() {
         ]),
         pre.length || preMenu === mkey ? preLine : '',
         row,
+        bonusRow(k, pool),
         // Technique spéciale de ce pool (Bluff par défaut) ; la changer n'efface pas les dés
-        elh('div', { className: 'tech-row' }, [elh('span', { className: 'lbl', textContent: techLabel(pool) }),
-          ...techPicker(pool, dice[k][pool + 'Spe'], v => { dice[k][pool + 'Spe'] = v; renderDice(); })]),
+        elh('div', { className: 'tech-row lockable' }, [elh('span', { className: 'lbl', textContent: techLabel(pool) }),
+          ...techPicker(pool, dice[k][pool + 'Spe'], v => { dice[k][pool + 'Spe'] = v; histoMeleeMaj(); renderDice(); })]),
       ]));
     }
     if (bothTechs(dice[k])) col.append(elh('div', { className: 'mlwarn', textContent: BOTH_TECHS_WARN }));
     return col;
   });
   document.getElementById('diceCols').replaceChildren(...cols);
+  renderDiceResult();
   document.getElementById('dicePre').replaceChildren(preordainHint());
   const nSel = allDice().filter(d => d.sel).length;
   const reroll = document.getElementById('diceReroll');
@@ -362,6 +480,7 @@ document.getElementById('diceRoll').addEventListener('click', e => { e.currentTa
 document.getElementById('diceReroll').addEventListener('click', e => { e.currentTarget.blur(); rerollSelected(); });
 document.getElementById('diceClear').addEventListener('click', e => {
   e.currentTarget.blur();
-  for (const k of ['j1', 'j2']) dice[k].res = { att: [], def: [] };
+  for (const k of ['j1', 'j2']) Object.assign(dice[k], { res: { att: [], def: [] }, bonus: { att: 0, def: 0 }, kata: false });
+  if (!melee) diceActif = '';
   renderDice();
 });

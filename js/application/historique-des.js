@@ -8,7 +8,8 @@
 // Entrée : { id (unique : poste + compteur), t (date, ms), tour (null hors partie), relance (nombre de
 // dés relancés, 0 = lancer), k: 'jet' | 'melee' | 'tact' | 'deg' } ;
 //  - jet   : by ('j1' | 'j2'), d: [{ v, r? (relancé), p? (Preordain) }] (dés triés) ;
-//  - melee : c: { j1: { fig (nom ou ''), att: [dés], def: [dés], attSpe, defSpe }, j2: … } ;
+//  - melee : c: { j1: { fig (nom ou ''), att: [dés], def: [dés], attSpe, defSpe, bonus: { att, def }, kata }, j2: … },
+//    actif ('' : pas de résultat ; entrées d'avant la v39) ; mise à jour si un bonus change (histoMeleeMaj) ;
 //  - tact  : c: { j1: { d: [dés], bonus }, j2: … }, win: 'j1' | 'j2' | 'egalite' ; une seule entrée par
 //    jet de tactique (id tiré de son numéro, le même sur les deux postes), mise à jour (histoTact) ;
 //  - deg   : by, sl, mod, d: [{ v, r?, p?, g? (gardé) }] ; une seule entrée par jet aussi (histoDeg).
@@ -40,8 +41,9 @@ function normalizeHistoEntry(e) {
     return { ...base, c: { j1: ts(e.c && e.c.j1), j2: ts(e.c && e.c.j2) }, win: ['j1', 'j2'].includes(e.win) ? e.win : 'egalite' };
   }
   const side = s => ({ fig: String((s && s.fig) || '').slice(0, 60), att: histoDice(s && s.att), def: histoDice(s && s.def),
-    attSpe: String((s && s.attSpe) || '').slice(0, 60), defSpe: String((s && s.defSpe) || '').slice(0, 60) });
-  return { ...base, c: { j1: side(e.c && e.c.j1), j2: side(e.c && e.c.j2) } };
+    attSpe: String((s && s.attSpe) || '').slice(0, 60), defSpe: String((s && s.defSpe) || '').slice(0, 60),
+    bonus: normalizeBonus(s && s.bonus), kata: !!(s && s.kata) });
+  return { ...base, c: { j1: side(e.c && e.c.j1), j2: side(e.c && e.c.j2) }, actif: normalizeActif(e.actif) };
 }
 function normalizeHisto(h) {
   const liste = (h && Array.isArray(h.liste) ? h.liste : []).map(normalizeHistoEntry).filter(Boolean);
@@ -71,9 +73,20 @@ function histoMelee(relance) {
   const side = k => {
     const b = melee ? figOf(melee[k].fig) : null;
     return { fig: b ? (b.name || BASE_SIZES[b.sizeMm]) : '', att: histoDice(dice[k].res.att), def: histoDice(dice[k].res.def),
-      attSpe: dice[k].attSpe || '', defSpe: dice[k].defSpe || '' };
+      attSpe: dice[k].attSpe || '', defSpe: dice[k].defSpe || '', bonus: { ...dice[k].bonus }, kata: dice[k].kata };
   };
-  return histoNew({ k: 'melee', relance, c: { j1: side('j1'), j2: side('j2') } });
+  return histoNew({ k: 'melee', relance, c: { j1: side('j1'), j2: side('j2') }, actif: diceComplet() ? actifDe() : '' });
+}
+// Bonus, Kata, joueur actif ou technique changés après les dés : dernière entrée de mêlée corrigée, si ce
+// sont bien les dés affichés (en ligne : par le joueur qui a la main, l'autre la reçoit avec l'état)
+function histoMeleeMaj() {
+  if (!diceComplet()) return;
+  const i = histo.liste.findLastIndex(x => x.k === 'melee'), e = histo.liste[i];
+  const des = k => JSON.stringify([histoDice(dice[k].res.att), histoDice(dice[k].res.def)]);
+  if (!e || ['j1', 'j2'].some(k => JSON.stringify([e.c[k].att, e.c[k].def]) !== des(k))) return;
+  const side = k => ({ ...e.c[k], attSpe: dice[k].attSpe, defSpe: dice[k].defSpe, bonus: { ...dice[k].bonus }, kata: dice[k].kata });
+  histo.liste[i] = normalizeHistoEntry({ ...e, c: { j1: side('j1'), j2: side('j2') }, actif: actifDe() });
+  if (!histoModal.hidden) renderHisto();
 }
 // Jet de tactique terminé (jet-tactique.js) : entrée ajoutée, ou remplacée si elle existe (relance, bonus)
 function histoTact(t, win) {
@@ -102,7 +115,10 @@ function histoReceive(e, gen) {
 function histoMerge(h) {
   const r = normalizeHisto(h);
   if (r.gen > histo.gen) histo = r;
-  else if (r.gen === histo.gen) r.liste.forEach(histoPut);
+  else if (r.gen === histo.gen) for (const e of r.liste) {
+    const i = e.k === 'melee' ? histo.liste.findIndex(x => x.id === e.id) : -1;
+    if (i >= 0) histo.liste[i] = e; else histoPut(e); // mêlée : bonus corrigés par le joueur qui a la main
+  }
   if (!histoModal.hidden) renderHisto();
 }
 // Effacer (bouton, Nouvelle partie) : nouvelle génération, partagée en ligne
@@ -144,12 +160,14 @@ function histoRow(e) {
       if (!s.att.length && !s.def.length) continue;
       const who = elh('span', { className: 'hwho', textContent: s.fig ? `${s.fig} (${playerName(k)})` : playerName(k) });
       who.style.color = alignColor(k);
-      const tech = [s.attSpe, s.defSpe].filter(Boolean).join(' · ');
+      const tech = [s.attSpe, s.defSpe, s.kata ? 'Kata' : ''].filter(Boolean).join(' · ');
       kids.push(elh('div', { className: 'hmelee' }, [who,
         elh('span', { className: 'hlbl', textContent: 'att.' }), ...histoDiceEls(s.att),
         elh('span', { className: 'hlbl', textContent: 'déf.' }), ...histoDiceEls(s.def),
         tech ? elh('span', { className: 'htech', textContent: tech }) : '']));
     }
+    if (e.actif) for (const x of meleeBilan(e.c, e.actif)) if (!x.aucune) kids.push(elh('div', { className: 'hres',
+      textContent: `${playerName(x.A)} : ${meleeCalcul(x)} → ${meleeIssue(x)}` }));
   }
   const title = elh('div', { className: 'hhead', textContent: head.join(' · ') });
   return elh('div', { className: 'hrow' }, [title, ...kids]);
