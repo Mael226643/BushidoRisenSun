@@ -62,6 +62,7 @@ function netReceive(msg) {
   if (msg && msg.type === 'melee') { meleeReceive(msg); return; } // choix de mêlée (hors main)
   if (msg && msg.type === 'band') { bandReceive(msg); return; } // bande choisie par l'adversaire (étape Bandes, hors main)
   if (msg && msg.type === 'jet') { jetReceive(msg); return; } // jet de dés simple (lancé par l'un ou l'autre)
+  if (msg && msg.type === 'tact') { tactReceive(msg); return; } // jet de tactique (chacun sa colonne)
   if (msg && msg.type === 'histo') { histoClearReceive(msg); return; } // historique des lancers effacé
   if (msg && msg.type === 'col') { // compteurs de la colonne de l'adversaire (modifiés sans la main)
     if (msg.seat !== net.seat && (msg.seat === 'j1' || msg.seat === 'j2') && phase === 'jeu'
@@ -101,6 +102,7 @@ function netAttach(conn) {
   conn.on('open', () => {
     net.connected = true;
     netError('');
+    if (net.seat === 'j1') tactSend({ force: true }); // jet de tactique en cours
     if (net.seat === 'j1') netSend(true); // l'hôte transmet la partie en cours au nouvel arrivant
     else window.trackEvent('en-ligne-rejointe', 'Partie en ligne rejointe');
     if (net.seat === 'j1' && melee) netMsg({ type: 'melee', op: 'start', melee });

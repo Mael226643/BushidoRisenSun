@@ -1,4 +1,4 @@
-// Historique des lancers de dés (bouton « 📜 Historique ») : jets de dés simples et dés de mêlée,
+// Historique des lancers de dés (bouton « 📜 Historique ») : jets simples, de tactique et dés de mêlée,
 // relances comprises, les plus récents en haut ; « Effacer » vide la liste.
 // Fichier de l'application (index.html), chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/application/ partagent les mêmes noms (constantes, fonctions, état).
@@ -6,9 +6,11 @@
 
 // histo = { gen, liste } : liste des HISTO_MAX derniers lancers, du plus ancien au plus récent.
 // Entrée : { id (unique : poste + compteur), t (date, ms), tour (null hors partie), relance (nombre de
-// dés relancés, 0 = lancer), k: 'jet' | 'melee' } ;
+// dés relancés, 0 = lancer), k: 'jet' | 'melee' | 'tact' } ;
 //  - jet   : by ('j1' | 'j2'), d: [{ v, r? (relancé), p? (Preordain) }] (dés triés) ;
-//  - melee : c: { j1: { fig (nom ou ''), att: [dés], def: [dés], attSpe, defSpe }, j2: … }.
+//  - melee : c: { j1: { fig (nom ou ''), att: [dés], def: [dés], attSpe, defSpe }, j2: … } ;
+//  - tact  : c: { j1: { d: [dés], bonus }, j2: … }, win: 'j1' | 'j2' | 'egalite' ; une seule entrée par
+//    jet de tactique (id tiré de son numéro, le même sur les deux postes), mise à jour (histoTact).
 // En ligne : chaque poste ajoute ses propres lancers et ceux qu'il reçoit (message « jet », état complet
 // du joueur qui a la main : fusion par id) ; gen = nombre d'effacements : un gen plus grand reçu
 // remplace la liste (« Effacer », Nouvelle partie). Enregistré dans la sauvegarde (v34).
@@ -23,10 +25,14 @@ const histoDie = d => ({ v: Math.max(1, Math.min(6, Math.round(Number(d && d.v))
 const histoDice = l => (Array.isArray(l) ? l : []).slice(0, 40).map(histoDie);
 
 function normalizeHistoEntry(e) {
-  if (!e || typeof e !== 'object' || typeof e.id !== 'string' || (e.k !== 'jet' && e.k !== 'melee')) return null;
+  if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !['jet', 'melee', 'tact'].includes(e.k)) return null;
   const base = { id: e.id.slice(0, 40), t: Number(e.t) || 0, tour: Number.isFinite(Number(e.tour)) && e.tour !== null ? Number(e.tour) : null,
     relance: Math.max(0, Math.round(Number(e.relance)) || 0), k: e.k };
   if (e.k === 'jet') return { ...base, by: e.by === 'j2' ? 'j2' : 'j1', d: histoDice(e.d) };
+  if (e.k === 'tact') {
+    const ts = s => ({ d: histoDice(s && s.d), bonus: Math.max(-99, Math.min(99, Math.round(Number(s && s.bonus)) || 0)) });
+    return { ...base, c: { j1: ts(e.c && e.c.j1), j2: ts(e.c && e.c.j2) }, win: ['j1', 'j2'].includes(e.win) ? e.win : 'egalite' };
+  }
   const side = s => ({ fig: String((s && s.fig) || '').slice(0, 60), att: histoDice(s && s.att), def: histoDice(s && s.def),
     attSpe: String((s && s.attSpe) || '').slice(0, 60), defSpe: String((s && s.defSpe) || '').slice(0, 60) });
   return { ...base, c: { j1: side(e.c && e.c.j1), j2: side(e.c && e.c.j2) } };
@@ -63,6 +69,16 @@ function histoMelee(relance) {
   };
   return histoNew({ k: 'melee', relance, c: { j1: side('j1'), j2: side('j2') } });
 }
+// Jet de tactique terminé (jet-tactique.js) : entrée ajoutée, ou remplacée si elle existe (relance, bonus)
+function histoTact(t, win) {
+  const id = `tact-${t.round}`, i = histo.liste.findIndex(x => x.id === id), old = histo.liste[i];
+  const side = s => ({ d: histoDice(s.res), bonus: s.bonus });
+  const e = normalizeHistoEntry({ id, t: old ? old.t : Date.now(), tour: old ? old.tour : histoTour(), relance: 0, k: 'tact',
+    c: { j1: side(t.j1), j2: side(t.j2) }, win });
+  if (!old) { histoPut(e); return; }
+  histo.liste[i] = e;
+  if (!histoModal.hidden) renderHisto();
+}
 // Entrée reçue avec un message (jet, mêlée) : même génération seulement
 function histoReceive(e, gen) {
   const n = normalizeHistoEntry(e);
@@ -97,6 +113,14 @@ function histoRow(e) {
   if (e.k === 'jet') {
     head.push(playerName(e.by), e.relance ? `relance de ${e.relance} dé${e.relance > 1 ? 's' : ''}` : `jet de ${e.d.length} dé${e.d.length > 1 ? 's' : ''}`);
     kids.push(elh('div', { className: 'hdice' }, histoDiceEls(e.d)));
+  } else if (e.k === 'tact') {
+    head.push('Jet de tactique', e.win === 'egalite' ? 'égalité parfaite' : `🏆 ${playerName(e.win)}`);
+    for (const k of ['j1', 'j2']) {
+      const s = e.c[k], r = tactResult(s.d.map(d => d.v), s.bonus);
+      const who = elh('span', { className: 'hwho', textContent: playerName(k) });
+      who.style.color = alignColor(k);
+      kids.push(elh('div', { className: 'hmelee' }, [who, ...histoDiceEls(s.d), elh('span', { className: 'hlbl', textContent: r ? tactDetail(r, s.bonus) : '' })]));
+    }
   } else {
     head.push(e.relance ? `Dés de mêlée · relance de ${e.relance} dé${e.relance > 1 ? 's' : ''}` : 'Dés de mêlée');
     for (const k of ['j1', 'j2']) {
