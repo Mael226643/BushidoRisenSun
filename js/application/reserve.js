@@ -260,6 +260,7 @@ function autoDeploy() {
       if (!q) continue;
       d.reserve = false; d.x = q.x; d.y = q.y; d.angle = 0;
       placeDecor(d);
+      if (!settleSolid(d)) d.reserve = true; // plus de place
     }
   }
   layoutReserve();

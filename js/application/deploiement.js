@@ -92,6 +92,7 @@ function renderEdgeInfo() {
     line.append(name, ` : ${sideLabel(p)}`);
     box.appendChild(line);
   }
+  renderPreSetup(); // Preordain (colonnes.js)
 }
 
 // « ⇅ Échanger les bords de table » (étape Déploiement) : les deux joueurs échangent leurs zones.
@@ -109,7 +110,7 @@ function swapEdges() {
     b.x = B - b.x; b.y = B - b.y; b.angle = (b.angle + 180) % 360;
     placeBase(b);
   }
-  for (const d of bandDecors()) { if (d.reserve) continue; d.x = B - d.x; d.y = B - d.y; placeDecor(d); }
+  for (const d of bandDecors()) { if (d.reserve) continue; d.x = B - d.x; d.y = B - d.y; placeDecor(d); settleSolid(d); }
   const flip = a => (a === 'j1' || a === 'j2' ? otherPlayer(a) : a);
   for (const d of scenarioObjectives()) d.align = flip(d.align);
   for (const z of scenarioZones) z.align = flip(z.align);

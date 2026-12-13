@@ -13,7 +13,7 @@
 // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
 // toutes lisibles (absents = false / null).
 const SAVE_FORMAT = 'bushido-plateau';
-const SAVE_VERSION = 36; // v36 : Preordain dans le jet de tactique (tactique.jX.pre : valeurs réservées, dés fixés pre) ; v35 : dernier jet de tactique (tactique : { round, j1, j2 }) et ses entrées d'historique (k: 'tact') ; v34 : historique des lancers de dés (historique : { gen, liste }) ; v33 : section Flank de la réserve (socle elsewhere + reserve ; tour / bord / arrivée Flank supprimés) ; v32 : informations cachées (notesSecretes, socles flankRevele / flankCache (abandonnés en v33), scenario.joueurs.jX.vimRevele / vimTour / vimCache) ; v31 : invocations en réserve (socles invoque + reserve), bandes.jX.invocations[].equipements / effetsTheme ; v30 : valeur de X des Events à coût variable (bandes.jX.evenements[].x) ; v29 : effets permanents du thème sur les figurines (socle effetsTheme, modeles[].effetsTheme des bandes) ; v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
+const SAVE_VERSION = 37; // v37 : terrains de bande fixes en partie (décor fixe) ; v36 : Preordain dans le jet de tactique (tactique.jX.pre : valeurs réservées, dés fixés pre) ; v35 : dernier jet de tactique (tactique : { round, j1, j2 }) et ses entrées d'historique (k: 'tact') ; v34 : historique des lancers de dés (historique : { gen, liste }) ; v33 : section Flank de la réserve (socle elsewhere + reserve ; tour / bord / arrivée Flank supprimés) ; v32 : informations cachées (notesSecretes, socles flankRevele / flankCache (abandonnés en v33), scenario.joueurs.jX.vimRevele / vimTour / vimCache) ; v31 : invocations en réserve (socles invoque + reserve), bandes.jX.invocations[].equipements / effetsTheme ; v30 : valeur de X des Events à coût variable (bandes.jX.evenements[].x) ; v29 : effets permanents du thème sur les figurines (socle effetsTheme, modeles[].effetsTheme des bandes) ; v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
 function saveGame() {
   if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -65,7 +65,7 @@ function serializeGame({ withDate = true } = {}) {
       couleur: d.couleur, role: d.role, restreint: d.restreint, x: d.x, y: d.y, angle: d.angle,
       ...(d.objectif ? { objectif: true, align: d.align, objNum: d.objNum } : {}),
       ...(d.bande ? { bande: true, owner: d.owner, bandIdx: d.bandIdx, texte: d.texte, destructible: d.destructible === true,
-        ...(d.reserve ? { reserve: true } : {}) } : {}), // terrain de bande en réserve (v22)
+        ...(d.reserve ? { reserve: true } : {}), ...(d.fixe ? { fixe: true } : {}) } : {}), // en réserve (v22), fixe en partie (v37)
     })),
     scenario: scen ? {
       id: scen.id, tailleObjectifs: objSizeSelect.value, tour: scen.tour, lastTurn: scen.lastTurn,
@@ -213,8 +213,10 @@ function loadGame(data, { remote = false } = {}) {
     const extra = s.objectif ? { objectif: true, align: s.align || 'neutre', objNum: Number(s.objNum) || 1 }
       : s.bande && (s.owner === 'j1' || s.owner === 'j2') // terrain de bande (absent avant v15)
         ? { bande: true, owner: s.owner, bandIdx: Number(s.bandIdx) || 0, destructible: s.destructible === true,
-          ...(s.reserve === true ? { reserve: true } : {}) } : {}; // en réserve : absent avant v22 → sur la table
-    createDecor({ ...src, ...extra }, Number(s.x) || 0, Number(s.y) || 0, Number(s.angle) || 0);
+          ...(s.reserve === true ? { reserve: true } : {}), ...(s.fixe === true ? { fixe: true } : {}) } : {}; // en réserve : absent avant v22 → sur la table
+    const d = createDecor({ ...src, ...extra }, Number(s.x) || 0, Number(s.y) || 0, Number(s.angle) || 0);
+    // Partie commencée avant la v37 : les terrains « au déploiement » déjà posés sont fixes
+    if (d.bande && !d.reserve && !(Number(data.version) >= 37) && (data.etape || 'jeu') === 'jeu' && isDeployTerrain(d)) d.fixe = true;
   }
   layoutReserve(); // terrains de bande en réserve rangés sous les figurines
   applyDecorLock();

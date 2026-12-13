@@ -163,18 +163,13 @@ function tactDetail(r, bonus) {
   if (r.soutien) parts.push(`+ ${r.soutien} (soutien)`);
   return `${parts.join(' ')} = ${r.total}`;
 }
-// Lignes Preordain de la colonne k, avant son lancer : valeurs à fixer dans ses dés (clic du propriétaire),
-// ou bouton des 2D6 dans la colonne du propriétaire s'il ne les a pas encore lancés
+// Lignes Preordain de la colonne k, avant son lancer : valeurs à fixer dans ses dés (clic du propriétaire)
 function tactPreLines(k) {
   if (tact[k].res.length) return [];
   const full = tactPreFor(k).length >= tact[k].n;
   return ['j1', 'j2'].map(o => {
     const mine = canUsePreordain(o), name = elh('b', { textContent: playerName(o) });
     name.style.color = alignColor(o);
-    if (hasPreordain(o) && !preordain[o]) return o !== k ? '' : elh('div', { className: 'pre-line' }, ['★ Preordain : ',
-      elh('button', { className: 'tact-2d6', textContent: '🎲 Lancer 2D6', disabled: !mine,
-        title: 'Avant le déploiement : lancer 2D6 et noter leurs valeurs (visibles des deux joueurs)',
-        onclick: e => { e.currentTarget.blur(); rollPreordain(o); } })]);
     const held = tact[o].pre.filter(p => p.cible === k).map(p => ({ i: p.i, v: p.v, held: true }));
     const chips = [...held, ...preordainLeft(o)].sort((a, b) => a.i - b.i);
     if (!chips.length) return '';

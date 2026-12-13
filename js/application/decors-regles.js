@@ -66,6 +66,8 @@ function decorViolations(d) {
   const out = [], P = decorPoly(d);
   const near = decors.find(o => o !== d && !o.objectif && !o.bande && polyDistance(P, decorPoly(o)) < DECOR_GAP - 1e-6);
   if (near) out.push(`à moins de ${DECOR_GAP}" du décor « ${near.nom} »`);
+  const solid = d.impassable && tableDecors().find(o => o.bande && o.impassable && polysOverlap(P, decorPoly(o)));
+  if (solid) out.push(`sur le terrain de bande « ${solid.nom} »`);
   if (isRestricted(d)) {
     const obj = decors.find(o => o.objectif && polyDistance(P, decorPoly(o)) < DECOR_GAP - 1e-6);
     if (obj) out.push(`décor restreint à moins de ${DECOR_GAP}" de l'${obj.nom.toLowerCase()}`);
@@ -78,6 +80,46 @@ function decorViolations(d) {
   }
   return out;
 }
+
+// ---- Terrains de bande solides (Impassable) -----------------------------------------------------
+// Un terrain de bande solide ne peut pas chevaucher une figurine de la table ni un autre décor solide
+// (objectifs compris) ; le contact est permis. Les terrains franchissables se posent librement.
+// Nom de ce que d chevauche à la place at ({ x, y }, par défaut la sienne), ou null
+function solidHit(d, at) {
+  if (!d.bande || !d.impassable) return null;
+  const g = at ? { ...d, x: at.x, y: at.y } : d, P = decorPoly(g), rond = g.forme === 'rond', e = 1e-6;
+  const b = onTable().find(o => (rond ? Math.hypot(o.x - g.x, o.y - g.y) < o.r + g.diametre / 2 - e : pointPolyDistance(o, P) < o.r - e));
+  if (b) return b.name || 'une figurine';
+  const o = tableDecors().find(o => o !== d && o.impassable && (rond && o.forme === 'rond'
+    ? Math.hypot(o.x - g.x, o.y - g.y) < (o.diametre + g.diametre) / 2 - e
+    : polysOverlap(P, decorPoly(o))));
+  return o ? o.nom : null;
+}
+// Place libre la plus proche de p pour le terrain solide d, jusqu'au contact de ce qui la gêne (null : aucune)
+function solidSpot(d, p) {
+  const c = clampDecor(p.x, p.y);
+  if (!solidHit(d, c)) return c;
+  for (let rad = 0.1; rad <= BOARD_SIZE; rad += 0.1) {
+    for (let k = 0; k < 72; k++) {
+      const a = (2 * Math.PI * k) / 72, q = { x: c.x + rad * Math.cos(a), y: c.y + rad * Math.sin(a) };
+      if (q.x < 0 || q.y < 0 || q.x > BOARD_SIZE || q.y > BOARD_SIZE || solidHit(d, q)) continue;
+      let lo = 0, hi = 1; // au plus près de c, le long du segment
+      const at = t => ({ x: c.x + (q.x - c.x) * t, y: c.y + (q.y - c.y) * t });
+      for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (solidHit(d, at(m))) lo = m; else hi = m; }
+      return at(hi);
+    }
+  }
+  return null;
+}
+// Terrain solide posé sur un obstacle : décalé vers la place libre la plus proche. Faux s'il n'y en a aucune
+function settleSolid(d) {
+  if (!solidHit(d)) return true;
+  const q = solidSpot(d, d);
+  if (q) { d.x = q.x; d.y = q.y; placeDecor(d); }
+  return !!q;
+}
+// Terrain posé au déploiement : fixe dès que la partie commence (ceux posés en partie restent libres)
+const terrainFixe = d => d.bande === true && d.fixe === true && phase === 'jeu';
 
 // ---- Conditions de pose des terrains de bande (Ticket 9) ---------------------------------------
 // Seules les conditions écrites sur la carte (js/commun/terrains-regles.js) ; non respectées : simple
@@ -207,7 +249,7 @@ function placeFromCatalog() {
 }
 
 function applyDecorLock() {
-  for (const d of decors) d.g.classList.toggle('locked', decorLock.checked && !d.bande);
+  for (const d of decors) d.g.classList.toggle('locked', d.bande ? terrainFixe(d) : decorLock.checked);
   if (decorLock.checked && !(selectedDecor && selectedDecor.bande)) selectDecor(null);
   renderForbidden();
 }
@@ -216,7 +258,8 @@ function startDecorPointer(e, d) {
   // Partie en ligne sans la main : le glisser déplace la vue ; un simple clic sur un terrain de bande
   // affiche sa carte
   if (netLocked()) { if (e.button === 0 && d.bande) lockedClickDecor = d; return; }
-  if (decorLock.checked && !d.bande) return; // verrouillé : le clic passe au fond (déplacement de la vue) ; terrain de bande : toujours libre
+  if (terrainFixe(d)) { if (e.button === 0) lockedClickDecor = d; return; } // ne bouge plus : clic = sa carte
+  if (decorLock.checked && !d.bande) return; // verrouillé : le clic passe au fond (déplacement de la vue) ; terrain de bande : libre
   if (d.objectif) return;        // objectifs de scénario : fixes, gérés dans le panneau Scénario
   if (e.button !== 0 && e.button !== 2) return;
   e.stopPropagation();
@@ -270,6 +313,7 @@ function endDecorPointer() {
   if (d.bande && st.offX !== undefined && (st.overRes || d.reserve)) {
     const wasReserve = d.reserve;
     d.reserve = !!st.overRes;
+    if (!d.reserve && !settleSolid(d)) d.reserve = true; // terrain solide, aucune place libre
     if (d.reserve || wasReserve) layoutReserve();
     refreshDecorWarnings();
     renderTracker();
@@ -282,6 +326,7 @@ function endDecorPointer() {
     else { d.x = st.from.x; d.y = st.from.y; d.angle = st.from.angle; }
     placeDecor(d);
   }
+  if (!settleSolid(d)) { d.x = st.from.x; d.y = st.from.y; d.angle = st.from.angle; placeDecor(d); }
   refreshDecorWarnings();
   if (d.bande) renderTracker(); // ⚠ de la fiche du joueur
 }
@@ -306,8 +351,14 @@ function moveDecorPointer(e) {
   // silhouette verte de la place valide la plus proche (calcul limité à ~10 fois par seconde).
   placeDecor(d);
   refreshDecorWarnings();
-  const bad = decorViolations(d);
-  if (bad.length && st.from.wasValid) {
+  const bad = decorViolations(d), hit = decorDrag && decorDrag.overRes ? null : solidHit(d);
+  if (hit) {
+    // Terrain de bande solide au-dessus d'un obstacle : silhouette verte de la place libre la plus proche
+    tooltip.textContent = `Place occupée : ${hit} (relâcher = place verte)`;
+    tooltip.classList.add('visible');
+    moveTooltip(e);
+    drawLanding(d, solidSpot(d, d));
+  } else if (bad.length && st.from.wasValid) {
     tooltip.textContent = `Interdit : ${bad.join(', ')} (relâcher = place verte)`;
     tooltip.classList.add('visible');
     moveTooltip(e);
@@ -318,6 +369,7 @@ function moveDecorPointer(e) {
     tooltip.textContent = `⚠ Pose : ${bandTerrainIssues(d).join(', ')}`;
     tooltip.classList.add('visible');
     moveTooltip(e);
+    drawLanding(d, null);
   } else {
     if (!hovered) tooltip.classList.remove('visible');
     drawLanding(d, null);

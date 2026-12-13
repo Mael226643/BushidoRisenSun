@@ -184,6 +184,7 @@ function nextPhase() {
     const left = bases.filter(b => b.reserve && !b.invoque && !b.elsewhere).length; // invocations, Flank : attendent en réserve
     if (left && !confirm(`${left} figurine(s) sont encore en réserve. Commencer quand même ? (elles pourront être posées pendant la partie)`)) return;
     if (!confirm('Commencer la partie ? Les menus de mise en place ne seront plus accessibles.')) return;
+    for (const d of tableDecors()) if (d.bande) d.fixe = true; // terrains posés au déploiement : ne bougent plus
     window.trackEvent('debut-de-partie', 'Début de partie' + (net.active ? ' (en ligne)' : ''));
   }
   setPhase(PHASES[Math.min(PHASES.indexOf(phase) + 1, PHASES.length - 1)]);

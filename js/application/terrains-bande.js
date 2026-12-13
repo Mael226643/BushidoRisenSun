@@ -5,8 +5,10 @@
 
 // ---- Terrains de bande (constructeur) ----------------------------------------
 // Posés au déploiement devant la zone du joueur (ceux marqués auDeploiement), ou en partie par
-// « Poser » dans la fiche du joueur. Libres : déplaçables / orientables à toutes les étapes,
-// sans règles de pose (le texte de la carte fait foi). bandIdx = rang dans band.terrains.
+// « Poser » dans la fiche du joueur. Pose libre (le texte de la carte fait foi), mais un terrain solide
+// (Impassable) ne chevauche ni figurine ni décor solide (solidHit, decors-regles.js). Déplaçables et
+// orientables pendant la mise en place ; ceux qui sont sur la table au début de la partie deviennent
+// fixes (d.fixe), ceux posés en cours de partie restent libres. bandIdx = rang dans band.terrains.
 const bandTerrainSize = t => (t.forme === 'rond' ? { w: t.diametre, h: t.diametre } : { w: t.largeur, h: t.profondeur });
 
 // Terrains « au déploiement » : créés dans la réserve du joueur (posés à la main ou par le
@@ -108,6 +110,8 @@ function placeBandTerrain(key, idx) {
     placeDecor(d);
     layoutReserve();
   } else d = createBandTerrain(t, key, idx, c.x, c.y, 0);
+  settleSolid(d);
+  refreshDecorWarnings();
   selectDecor(d);
   renderTracker();
   renderMeasure();

@@ -97,7 +97,7 @@ function bandCardsList(key) {
         ? elh('button', { className: 'board-act', textContent: 'Retirer', title: t.auDeploiement ? 'Remettre ce terrain dans la réserve' : 'Retirer ce terrain de la table',
           onclick: e => {
             e.currentTarget.blur(); if (!boardActOk(key)) return; if (pending) { flashConfirm(); return; }
-            if (t.auDeploiement) { onTable.reserve = true; layoutReserve(); } else removeDecor(onTable);
+            if (t.auDeploiement) { onTable.reserve = true; onTable.fixe = false; applyDecorLock(); layoutReserve(); } else removeDecor(onTable);
             renderTracker(); renderMeasure();
           } })
         : elh('button', { className: 'board-act', textContent: 'Poser', title: 'Poser ce terrain au centre de la vue',
@@ -375,7 +375,7 @@ function modelList(key) {
 let eventsPlayed = { j1: [], j2: [] };
 // ---- Preordain (Event Ronin) ----------------------------------------------------------------
 // « Before Deployment, roll 2D6 and note down their values » : bouton « 🎲 Lancer 2D6 » sur la ligne de
-// l'Event (une fois) ou dans la fenêtre du jet de tactique (les colonnes sont masquées au déploiement),
+// l'Event (une fois), et dans le panneau de l'étape Déploiement (renderPreSetup : colonnes masquées) ;
 // valeurs publiques. Avant n'importe quel lancer (jet simple, de tactique, dés de mêlée, choix secret de
 // mêlée), le propriétaire peut remplacer un dé par une valeur : le dé est fixé (doré, ne se
 // relance pas) et la valeur est utilisée (barrée) ; les deux utilisées → Event coché « joué »
@@ -432,6 +432,7 @@ function preordainChanged() {
   if (!jetModal.hidden) renderJet();
   if (!document.getElementById('diceModal').hidden) renderDice();
   if (!tactModal.hidden) renderTact();
+  renderPreSetup();
 }
 // Petit dé de Preordain (doré ; barré une fois utilisé)
 const preChip = (v, used, props = {}) => elh(props.onclick ? 'button' : 'span',
@@ -447,6 +448,21 @@ function preordainRow(key) {
     if (p.used.every(Boolean)) kids.push(elh('span', { className: 'pre-done', textContent: 'défaussée' }));
   }
   return elh('div', { className: 'pre-row' }, kids);
+}
+// Étape Déploiement : une ligne par joueur qui a Preordain (bouton des 2D6, puis les deux valeurs)
+function renderPreSetup() {
+  const rows = ['j1', 'j2'].filter(hasPreordain).map(k => {
+    const name = elh('b', { textContent: playerName(k) }), p = preordain[k];
+    name.style.setProperty('--pc', alignColor(k));
+    return elh('div', { className: 'pre-setup' }, [name, p
+      ? elh('div', { className: 'pre-line' }, ['★ Preordain : ', ...p.v.map((v, i) => preChip(v, p.used[i], { title: p.used[i] ? 'Valeur utilisée' : 'Valeur disponible' }))])
+      : elh('button', { className: 'full', textContent: '★ Preordain : 🎲 Lancer 2D6', disabled: !canUsePreordain(k),
+        title: 'Lancer 2D6 et noter leurs valeurs (une seule fois, visibles des deux joueurs)',
+        onclick: e => { e.currentTarget.blur(); rollPreordain(k); } })]);
+  });
+  const box = document.getElementById('preSetup');
+  box.hidden = !rows.length;
+  box.replaceChildren(...rows);
 }
 // Rappel en haut des fenêtres de dés : « Preordain disponible : 6, 2 »
 function preordainHint() {
