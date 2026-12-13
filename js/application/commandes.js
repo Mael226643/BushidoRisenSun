@@ -135,6 +135,7 @@ window.addEventListener('keydown', e => {
   // Fenêtre ouverte : Échap la ferme, les raccourcis du plateau sont ignorés
   const modal = openModalEl();
   if (modal) { if (e.key === 'Escape') closeModal(modal); return; }
+  if (e.key === 'Escape' && !cibleList.hidden) { openCibles(false); return; }
   if (e.key === 'Escape' && stateEdit) { closeStateEditor(); return; }
   if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return; // saisie en cours
   // Partie en ligne sans la main : seule la mesure (M / Échap) reste disponible

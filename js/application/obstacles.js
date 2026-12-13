@@ -9,9 +9,8 @@
 const onTable = () => bases.filter(o => !o.elsewhere && !o.reserve && !o.retire); // ni Elsewhere, ni en réserve, ni retirée
 const obstaclesFor = b => onTable().filter(o => o !== b && o.impassable);
 
-// Zones de contrôle (FRONT_ZONE devant chaque socle) : bloquantes, sauf en mêlée et en charge
-const ZONE_FREE_TYPES = ['melee', 'charge', 'move']; // Move : seuls socles et Impassable bloquent
-const zonesBlock = () => !ZONE_FREE_TYPES.includes(moveTypeSelect.value);
+// Zones de contrôle (FRONT_ZONE devant chaque socle) : bloquantes, sauf en Move, et sauf celles des
+// cibles choisies en mêlée et en charge (zoneBloque, cibles.js)
 
 const ARC_SEG = 48;   // côtés des polygones approchant un socle (calcul de chemin)
 const ZONE_SEG = 24;  // côtés de l'arc avant d'une zone de contrôle
@@ -27,7 +26,7 @@ function shapesFor(b) {
   if (passesThrough(b)) return []; // Cloudwalk / Intangible
   const shapes = blockingShapesFor(b);
   // ZoC des figurines ennemies seulement ; Evasive les ignore
-  if (zonesBlock() && !b.evasive) for (const o of onTable()) if (o !== b && o.list !== b.list) shapes.push(zoneShape(o, b.r));
+  if (!b.evasive) for (const o of onTable()) if (o !== b && o.list !== b.list && zoneBloque(b, o)) shapes.push(zoneShape(o, b.r));
   return shapes;
 }
 

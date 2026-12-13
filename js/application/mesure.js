@@ -75,6 +75,7 @@ function renderMeasure() {
     t.textContent = `${Math.round(b.angle)}° (${delta >= 0 ? '+' : ''}${Math.round(delta)}°)`;
   }
   renderShots();
+  drawCibles();
   if (!lastMove) return;
   const { base, start, waypoints, end, path } = lastMove;
   const rangeLayer = el('g', {}, trailLayer); // sous les tracés

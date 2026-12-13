@@ -31,6 +31,7 @@ function serializeGame({ withDate = true } = {}) {
     main: net.hand, // joueur qui a la main (partie en ligne)
     partie: gameGen, // identifiant de partie (colonnes en ligne ; ignoré au chargement d'un fichier)
     mouvement: moveForSync(), // mouvement en cours, affiché chez l'adversaire (ignoré au chargement d'un fichier)
+    cibles: ciblesForSync(), // cibles de la mêlée / charge en cours (ignorées au chargement d'un fichier)
     tireur: selected && bases.includes(selected) ? bases.indexOf(selected) : null, // figurine sélectionnée par le joueur actif (lignes de tir chez l'adversaire)
     des: { j1: dice.j1, j2: dice.j2, n: diceSeq }, // pools, résultats et techniques spéciales des dés de mêlée (n = compteur de lancers, v24 ; attSpe / defSpe, v25)
     jet, // dernier jet de dés simple (v24)
@@ -100,6 +101,7 @@ function clearBoard() {
   passTokens = { j1: 0, j2: 0 };
   gameGen = newGen(); // nouvelle partie / chargement
   lastMove = null;
+  clearCibles();
   ruler = null;
   select(null);
   selectDecor(null);
@@ -226,6 +228,7 @@ function loadGame(data, { remote = false } = {}) {
   if (data.placeDist) placeDistSelect.value = String(data.placeDist);
   moveDistSelect.value = String(data.moveDist || 3); // absent avant la version 6
   crossSelect.value = CROSS_MODES.includes(data.traversee) ? data.traversee : 'normale'; // absent avant v23
+  if (remote) ciblesFromSync(data.cibles); // avant le tracé du mouvement
   refreshMoveOptions();
   if (remote) lastMove = moveFromSync(data.mouvement); // mouvement en cours de l'adversaire
   remoteShooter = remote && Number.isInteger(data.tireur) ? bases[data.tireur] || null : null; // tireur de l'adversaire

@@ -13,6 +13,7 @@ function closePending() {
 
 function validateMove() {
   if (!pending) return;
+  if (isCibleMode() && pending.base === cibles.fig) clearCibles(); // déplacement fait : cibles à rechoisir
   closePending();
 }
 

@@ -221,7 +221,7 @@ function select(b) {
   if (b) b.g.classList.add('selected');
   notePicked(b); // en tête de la liste « Modèles » de son joueur (colonnes.js)
   updateFaceButton();
-  if (isShootMode() || losShown) renderMeasure(); // distances de tir / ennemis qui voient (👁 LoS)
+  if (isShootMode() || losShown || isCibleMode()) renderMeasure(); // distances de tir / ennemis qui voient (👁 LoS) / cibles
   renderTracker();                     // mise en évidence dans la liste des modèles
   renderCardPanel();
 }
@@ -236,6 +236,7 @@ function removeBase(b) {
   scheduleNames();
   if (selected === b) selected = null;
   if (selected2 === b) setSelected2(null);
+  if (cibles.fig === b) clearCibles();
   refreshContacts();
   if (pending && pending.base === b) closePending();
   if (hovered === b) hideTooltip();

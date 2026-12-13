@@ -23,6 +23,17 @@ button:hover { background: #474b52; }
 #toolbar label.label { color: var(--muted); font-size: 13px; }
 select { background: #3a3d43; color: var(--text); border: 1px solid #555; border-radius: 4px;
   padding: 4px 6px; font-size: 13px; cursor: pointer; }
+/* Cibles de mêlée / charge : bouton (orange sans cible) et liste à cocher */
+#cibleGroup { position: relative; }
+#cibleBtn.manque { border-color: #ffb020; color: #ffb020; }
+#cibleBtn:disabled { opacity: 0.45; cursor: default; }
+#cibleList { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; min-width: 230px; max-height: 60vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid #555; border-radius: 6px; padding: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+#cibleList[hidden] { display: none; }
+#cibleList label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; font-size: 13px; cursor: pointer; }
+#cibleList label:hover { background: #3a3d43; }
+#cibleList .cnom { flex: 1; white-space: nowrap; }
+#cibleList .cdist { color: var(--muted); font-variant-numeric: tabular-nums; }
 #zoomLevel { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; }
 #main { display: flex; flex: 1; min-height: 0; }
 /* Panneaux latéraux : mise en place / Joueur 1 à gauche, Joueur 2 à droite */

@@ -149,6 +149,7 @@ function refreshMoveOptions() {
   document.getElementById('placeGroup').hidden = !isPlacement();
   document.getElementById('moveDistGroup').hidden = !isMoveAction();
   document.getElementById('crossGroup').hidden = isPlacement();
+  refreshCibles(); // cibles : mêlée et charge
 }
 
 function placementMove(b, target, snap) {
