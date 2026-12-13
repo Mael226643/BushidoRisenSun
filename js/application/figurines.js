@@ -219,6 +219,7 @@ function select(b) {
   if (b !== selected || b === selected2) setSelected2(null); // autre figurine : la 2e sélection s'efface
   selected = b;
   if (b) b.g.classList.add('selected');
+  notePicked(b); // en tête de la liste « Modèles » de son joueur (colonnes.js)
   updateFaceButton();
   if (isShootMode() || losShown) renderMeasure(); // distances de tir / ennemis qui voient (👁 LoS)
   renderTracker();                     // mise en évidence dans la liste des modèles

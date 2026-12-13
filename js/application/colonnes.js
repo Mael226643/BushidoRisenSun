@@ -279,6 +279,19 @@ function renderScenarioDetails(def) {
   }));
 }
 
+// Dernière figurine sélectionnée de chaque joueur (Ticket 14) : en tête de sa liste « Modèles », même
+// après la désélection, jusqu'à la sélection d'une autre figurine de ce joueur. Propre à ce poste (non
+// enregistrée) ; repérée par son rang et son nom, car les socles sont recréés à chaque état reçu en ligne
+const lastPicked = { j1: null, j2: null };
+function notePicked(b) {
+  if (b && b.list && bases.includes(b)) lastPicked[playerOfList(b.list)] = { i: bases.indexOf(b), name: b.name, list: b.list };
+}
+function pickedBase(key) {
+  const p = lastPicked[key], b = p && bases[p.i];
+  return b && b.list === p.list && b.name === p.name ? b : null;
+}
+const clearPicked = () => { lastPicked.j1 = null; lastPicked.j2 = null; };
+
 // Liste des modèles d'un joueur : nom (clic = sélection), PV et Ki avec − / +
 function modelList(key) {
   const listKey = listOfPlayer(key);
@@ -290,9 +303,10 @@ function modelList(key) {
     elh('button', { className: 'actReset', textContent: `↺ Activations à ${MAX_ACTIVATIONS}`,
       title: 'Remettre toutes les figurines de ce joueur à 2 activations',
       onclick: e => { e.currentTarget.blur(); resetActivations(listKey); } })]);
-  // Figurines à 0 PV puis retirées du plateau en bas de la liste (ordre d'origine sinon)
-  // Invocations en attente dans la réserve tout en bas
-  const rank = b => (b.invoque && b.reserve ? 3 : b.retire ? 2 : b.vie === 0 ? 1 : 0);
+  // Dernière figurine sélectionnée en tête (sauf retirée du plateau) ; figurines à 0 PV puis retirées en bas de la liste
+  // (ordre d'origine sinon) ; invocations en attente dans la réserve tout en bas
+  const top = pickedBase(key);
+  const rank = b => (b === top && !b.retire ? -1 : b.invoque && b.reserve ? 3 : b.retire ? 2 : b.vie === 0 ? 1 : 0);
   for (const b of mine.slice().sort((a, c) => rank(a) - rank(c))) {
     const stat = (label, stat, max) => elh('span', { className: 'stat' }, [
       elh('span', { className: 'slbl', textContent: label }),

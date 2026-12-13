@@ -123,7 +123,7 @@ function loadGame(data, { remote = false } = {}) {
     return;
   }
   const keepRuler = ruler;
-  if (!remote) melee = null; // mêlée en cours : éphémère (gardée lors d'une synchronisation en ligne)
+  if (!remote) { melee = null; clearPicked(); } // mêlée en cours : éphémère (gardée lors d'une synchronisation en ligne) ; ordre de la liste « Modèles »
   clearBoard();
   if (remote) { ruler = keepRuler; renderRuler(); }
   // Dés et main (partie en ligne)
@@ -255,6 +255,7 @@ document.getElementById('newBtn').addEventListener('click', e => {
   if (!confirm('Recommencer une nouvelle partie ? Les positions actuelles seront perdues si elles ne sont pas enregistrées.')) return;
   const scenarioId = scen ? scen.id : '';
   melee = null;
+  clearPicked();
   clearBoard();
   histoClear(); // historique des lancers vidé (chez l'adversaire aussi)
   edgesSwapped = false; // bords normaux
