@@ -375,11 +375,13 @@ function modelList(key) {
 let eventsPlayed = { j1: [], j2: [] };
 // ---- Preordain (Event Ronin) ----------------------------------------------------------------
 // « Before Deployment, roll 2D6 and note down their values » : bouton « 🎲 Lancer 2D6 » sur la ligne de
-// l'Event (une fois), valeurs publiques. Avant n'importe quel lancer (jet simple, dés de mêlée, choix
-// secret de mêlée), le propriétaire peut remplacer un dé par une valeur : le dé est fixé (doré, ne se
+// l'Event (une fois) ou dans la fenêtre du jet de tactique (les colonnes sont masquées au déploiement),
+// valeurs publiques. Avant n'importe quel lancer (jet simple, de tactique, dés de mêlée, choix secret de
+// mêlée), le propriétaire peut remplacer un dé par une valeur : le dé est fixé (doré, ne se
 // relance pas) et la valeur est utilisée (barrée) ; les deux utilisées → Event coché « joué »
 // (défaussée). Réserver une valeur la marque utilisée ; annuler avant le lancer la rend.
-// État de la colonne du joueur (colState / applyCol), enregistré (preordain, v27).
+// État de la colonne du joueur (colState / applyCol), enregistré (preordain, v27). En ligne, envoyé aussi à
+// chaque changement (message « preordain ») : le propriétaire agit sans la main, même avant la partie.
 let preordain = { j1: null, j2: null }; // par joueur : null (pas lancé) ou { v: [a, b], used: [bool, bool] }
 const preordainIdx = k => {
   const band = bandOf(k);
@@ -388,8 +390,8 @@ const preordainIdx = k => {
 const hasPreordain = k => preordainIdx(k) >= 0;
 // Valeurs encore disponibles : [{ i, v }]
 const preordainLeft = k => { const p = preordain[k]; return p && hasPreordain(k) ? p.v.map((v, i) => ({ i, v })).filter(o => !p.used[o.i]) : []; };
-// Le propriétaire seul (en ligne : sa colonne ; avant la partie, il faut aussi la main)
-const canUsePreordain = k => hasPreordain(k) && colEditable(k) && (phase === 'jeu' || !netLocked());
+// Le propriétaire seul (en ligne : sa colonne, même sans la main)
+const canUsePreordain = k => hasPreordain(k) && colEditable(k);
 function normalizePreordain(p) {
   if (!p || !Array.isArray(p.v) || p.v.length !== 2) return null;
   const v = p.v.map(x => Math.max(1, Math.min(6, Math.round(Number(x)) || 1)));
@@ -398,17 +400,29 @@ function normalizePreordain(p) {
 function rollPreordain(k) {
   if (!canUsePreordain(k) || preordain[k]) return;
   preordain[k] = { v: [d6(), d6()], used: [false, false] };
+  preordainSend(k);
   preordainChanged();
 }
-// Marque une valeur utilisée (réservée pour un lancer) ou la rend ; Event « joué » quand les deux sont utilisées
+// Nouvel état des valeurs du joueur k ; Event « joué » quand les deux sont utilisées (décoché si une est rendue)
+function putPreordain(k, p) {
+  const full = x => !!x && x.used.every(Boolean), wasAll = full(preordain[k]), idx = preordainIdx(k);
+  preordain[k] = p;
+  if (idx < 0 || full(p) === wasAll) return;
+  eventsPlayed[k] = wasAll ? eventsPlayed[k].filter(x => x !== idx) : [...new Set([...eventsPlayed[k], idx])];
+}
+const preordainSend = k => netMsg({ type: 'preordain', seat: k, gen: gameGen, p: preordain[k] });
+// Valeurs de l'adversaire (message) : même partie seulement
+function preordainReceive(msg) {
+  if ((msg.seat !== 'j1' && msg.seat !== 'j2') || msg.seat === net.seat || msg.gen !== gameGen) return;
+  putPreordain(msg.seat, normalizePreordain(msg.p));
+  preordainChanged();
+}
+// Marque une valeur utilisée (réservée pour un lancer) ou la rend
 function setPreordainUsed(k, i, used) {
   const p = preordain[k];
   if (!p || !canUsePreordain(k) || p.used[i] === used) return false;
-  const wasAll = p.used.every(Boolean);
-  p.used[i] = used;
-  const idx = preordainIdx(k), all = p.used.every(Boolean);
-  if (all && !wasAll) eventsPlayed[k] = [...new Set([...eventsPlayed[k], idx])];
-  if (!all && wasAll) eventsPlayed[k] = eventsPlayed[k].filter(x => x !== idx);
+  putPreordain(k, { v: p.v, used: p.used.map((u, j) => (j === i ? used : u)) });
+  preordainSend(k);
   preordainChanged();
   return true;
 }
@@ -417,6 +431,7 @@ function preordainChanged() {
   renderTracker();
   if (!jetModal.hidden) renderJet();
   if (!document.getElementById('diceModal').hidden) renderDice();
+  if (!tactModal.hidden) renderTact();
 }
 // Petit dé de Preordain (doré ; barré une fois utilisé)
 const preChip = (v, used, props = {}) => elh(props.onclick ? 'button' : 'span',

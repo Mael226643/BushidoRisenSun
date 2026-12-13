@@ -63,6 +63,7 @@ function netReceive(msg) {
   if (msg && msg.type === 'band') { bandReceive(msg); return; } // bande choisie par l'adversaire (étape Bandes, hors main)
   if (msg && msg.type === 'jet') { jetReceive(msg); return; } // jet de dés simple (lancé par l'un ou l'autre)
   if (msg && msg.type === 'tact') { tactReceive(msg); return; } // jet de tactique (chacun sa colonne)
+  if (msg && msg.type === 'preordain') { preordainReceive(msg); return; } // valeurs Preordain de l'adversaire
   if (msg && msg.type === 'histo') { histoClearReceive(msg); return; } // historique des lancers effacé
   if (msg && msg.type === 'col') { // compteurs de la colonne de l'adversaire (modifiés sans la main)
     if (msg.seat !== net.seat && (msg.seat === 'j1' || msg.seat === 'j2') && phase === 'jeu'
@@ -73,10 +74,12 @@ function netReceive(msg) {
   if (pending) cancelMove(); // ne devrait pas arriver : seul le joueur qui a la main joue
   // Ce poste fait foi pour sa propre colonne : on la garde, sauf si la partie a changé
   const mine = phase === 'jeu' && net.seat ? colState(net.seat) : null;
+  const myPre = net.seat ? { gen: gameGen, p: preordain[net.seat] } : null; // Preordain : aussi avant la partie
   // Sélection locale (carte affichée) : conservée si la même figurine existe toujours
   const sel = selected ? { i: bases.indexOf(selected), list: selected.list, name: selected.name } : null;
   const focus = cardFocus;
   loadGame(msg.data, { remote: true });
+  if (myPre && myPre.gen === gameGen && JSON.stringify(myPre.p) !== JSON.stringify(preordain[net.seat])) { putPreordain(net.seat, myPre.p); preordainChanged(); }
   if (focus && !sel && hasFocusCard(focus)) { cardFocus = focus; renderCardPanel(); renderTracker(); }
   if (sel) {
     const nb = bases[sel.i];
