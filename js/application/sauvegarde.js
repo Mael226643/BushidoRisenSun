@@ -13,7 +13,7 @@
 // 12 : sans main / dés (partie en ligne) ; 13 : sans VP de début de tour (Decreasing) —
 // toutes lisibles (absents = false / null).
 const SAVE_FORMAT = 'bushido-plateau';
-const SAVE_VERSION = 32; // v32 : informations cachées (notesSecretes, socles flankRevele / flankCache, scenario.joueurs.jX.vimRevele / vimTour / vimCache) ; v31 : invocations en réserve (socles invoque + reserve), bandes.jX.invocations[].equipements / effetsTheme ; v30 : valeur de X des Events à coût variable (bandes.jX.evenements[].x) ; v29 : effets permanents du thème sur les figurines (socle effetsTheme, modeles[].effetsTheme des bandes) ; v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
+const SAVE_VERSION = 33; // v33 : section Flank de la réserve (socle elsewhere + reserve ; tour / bord / arrivée Flank supprimés) ; v32 : informations cachées (notesSecretes, socles flankRevele / flankCache (abandonnés en v33), scenario.joueurs.jX.vimRevele / vimTour / vimCache) ; v31 : invocations en réserve (socles invoque + reserve), bandes.jX.invocations[].equipements / effetsTheme ; v30 : valeur de X des Events à coût variable (bandes.jX.evenements[].x) ; v29 : effets permanents du thème sur les figurines (socle effetsTheme, modeles[].effetsTheme des bandes) ; v28 : bandes par joueur (bandes.jX.joueur, plus de champ exemple) ; v27 : Preordain (preordain ; dés fixés pre dans des et jet) ; v26 : figurines retirées du plateau (socle retire) ; v25 : techniques spéciales des dés de mêlée (des.jX.attSpe / defSpe) ; v24 : jet de dés simple (jet) ; v23 : traversée choisie (traversee) ; v22 : terrains de bande en réserve (décor reserve)
 
 function saveGame() {
   if (pending) { flashConfirm(); return; } // valider ou annuler le déplacement d'abord
@@ -50,8 +50,7 @@ function serializeGame({ withDate = true } = {}) {
       x: b.x, y: b.y, angle: b.angle,
       deplacement: b.move, ...traitFlags(b), impassable: b.impassable,
       vie: b.vie, vieMax: b.vieMax, ki: b.ki, kiMax: b.kiMax, act: b.act,
-      elsewhere: b.elsewhere, flankTurn: b.flankTurn, flankEdge: b.flankEdge, arriving: b.arriving,
-      ...(b.flankRevele ? { flankRevele: true } : {}), ...(b.flankCache ? { flankCache: true } : {}), // Flank révélé / scellé (v32)
+      elsewhere: b.elsewhere, // en Flank (section Flank de la réserve, avec reserve : true depuis v33)
       srcIndex: b.srcIndex, equipements: b.equipements, ...(b.effetsTheme.length ? { effetsTheme: b.effetsTheme } : {}), ...(b.stats ? { stats: b.stats } : {}), ...(b.kami ? { kami: true } : {}), ...(b.invoque ? { invoque: true, invIdx: b.invIdx } : {}),
       ...(b.reserve ? { reserve: true } : {}), // en réserve (v18) ; position recalculée au chargement
       ...(b.retire ? { retire: true } : {}), // retirée du plateau (v26) ; x / y / angle = sa dernière place
@@ -165,20 +164,19 @@ function loadGame(data, { remote = false } = {}) {
       vie: Number.isFinite(Number(s.vie)) && s.vie !== undefined ? Number(s.vie) : null,
       ki: Number(s.ki) || 0,
       act: Number.isFinite(Number(s.act)) && s.act !== undefined ? Number(s.act) : MAX_ACTIVATIONS, // absent avant v9
-      // Flank (absent avant v11)
-      flankTurn: s.flankTurn ?? null, flankEdge: s.flankEdge ?? null, arriving: s.arriving === true,
-      flankRevele: s.flankRevele === true, flankCache: s.flankCache === true, // absents avant v32
       srcIndex: s.srcIndex ?? null,
       equipements: s.equipements, // absent avant v15
       effetsTheme: s.effetsTheme, // absent avant v29
       stats: s.stats || null, // absent avant v17 (aucune caractéristique affichée)
       kami: s.kami === true,
       invoque: s.invoque === true, invIdx: Number.isInteger(s.invIdx) ? s.invIdx : null, // absent avant v16
-      reserve: s.reserve === true && s.elsewhere !== true, // absent avant v18 : sur la table
+      // absent avant v18 : sur la table ; Elsewhere (Flank) : dans la section Flank de la réserve (avant v33 :
+      // cachée hors de la table, tour / bord d'arrivée ignorés ; une arrivée en cours reste sur la table)
+      reserve: s.reserve === true || s.elsewhere === true,
       etats: s.etats, // marqueurs d'état (absent avant v20 : aucun)
     });
     b.impassable = s.impassable !== false;
-    if (s.elsewhere === true) setElsewhere(b, true); // en Flank (hors de la table)
+    if (s.elsewhere === true) { b.elsewhere = true; b.act = 0; drawActivations(b); } // en Flank
     else if (s.retire === true && !b.reserve) showRetired(b, true); // retirée du plateau (absent avant v26)
   }
   layoutReserve();

@@ -13,9 +13,7 @@ function closePending() {
 
 function validateMove() {
   if (!pending) return;
-  const b = pending.base;
   closePending();
-  if (b.arriving) finishFlankArrival(b); // arrivée par Flank terminée
 }
 
 // Point de départ de l'étape en cours : dernière étape intermédiaire, sinon l'origine
@@ -36,7 +34,7 @@ function updateStepButton() {
   if (!pending) return;
   const b = pending.base, s = legStart(pending);
   const blocked = !!(lastMove && lastMove.blocked);
-  stepButton.disabled = blocked || isPlacement() || isStraight() || b.arriving || Math.hypot(b.x - s.x, b.y - s.y) < 1e-6;
+  stepButton.disabled = blocked || isPlacement() || isStraight() || Math.hypot(b.x - s.x, b.y - s.y) < 1e-6;
   okButton.disabled = blocked;
 }
 

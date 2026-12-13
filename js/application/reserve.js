@@ -13,7 +13,8 @@ const reserveLayer = document.getElementById('reserveLayer');
 const deployGhostLayer = document.getElementById('deployGhostLayer');
 const reserveRect = p => (p === 'j1' ? [-RES_GAP - RES_W, 0, -RES_GAP, BOARD_SIZE]
   : [BOARD_SIZE + RES_GAP, 0, BOARD_SIZE + RES_GAP + RES_W, BOARD_SIZE]);
-const reserveShown = () => phase !== 'jeu' || bases.some(b => b.reserve) || decors.some(d => d.reserve);
+// Toujours affichée (aussi en partie : section Flank, figurines et invocations à poser)
+const reserveShown = () => true;
 // Orientation à la pose : vers l'adversaire (coins : vers le centre)
 const deployAngle = p => ((deploySelect.value === 'baseline' ? 0 : 45) + (sideOf(p) === 'j2' ? 180 : 0)) % 360;
 const bySrc = (a, b) => (a.srcIndex ?? 1e9) - (b.srcIndex ?? 1e9) || a.id - b.id;
@@ -25,7 +26,7 @@ function layoutReserve() {
   for (const p of ['j1', 'j2']) {
     const [x0, , x1] = reserveRect(p), M = 0.3;
     let x = x0 + M, y = 1.4, rowH = 0;
-    for (const b of bases.filter(o => o.reserve && !o.invoque && playerOfList(o.list) === p).sort(bySrc)) {
+    for (const b of bases.filter(o => o.reserve && !o.invoque && !o.elsewhere && playerOfList(o.list) === p).sort(bySrc)) {
       const d = 2 * b.r;
       if (x > x0 + M && x + d > x1 - M) { x = x0 + M; y += rowH + 0.75; rowH = 0; } // place du nom dessous
       b.x = x + b.r; b.y = y + b.r; b.angle = 0;
@@ -56,6 +57,20 @@ function layoutReserve() {
         x += d + 0.35; rowH = Math.max(rowH, d);
       }
     }
+    // Section Flank (étape Déploiement et partie) : tout en bas, jusqu'au bas de la réserve (zone de dépôt)
+    flankTop[p] = null;
+    if (flankSectionShown()) {
+      if (rowH) { y += rowH + 0.9; x = x0 + M; rowH = 0; }
+      flankTop[p] = y + 0.45;
+      y += 0.8;
+      for (const b of bases.filter(o => o.reserve && o.elsewhere && playerOfList(o.list) === p).sort(bySrc)) {
+        const d = 2 * b.r;
+        if (x > x0 + M && x + d > x1 - M) { x = x0 + M; y += rowH + 0.75; rowH = 0; }
+        b.x = x + b.r; b.y = y + b.r; b.angle = 0;
+        placeBase(b);
+        x += d + 0.35; rowH = Math.max(rowH, d);
+      }
+    }
   }
   renderReserve();
 }
@@ -77,6 +92,15 @@ function renderReserve() {
       el('text', { x: (x0 + x1) / 2, y: invTitleY[p], 'text-anchor': 'middle', 'font-size': 0.4, fill: '#cfd2d6' },
         reserveLayer).textContent = 'Invocations';
     }
+    if (flankTop[p] !== null) {
+      const top = flankTop[p] - FLANK_LINE;
+      // Zone de dépôt : surlignée quand une figurine du joueur la survole
+      if (flankHover === p) el('rect', { x: x0, y: top, width: x1 - x0, height: y1 - top, fill: '#c9a0ff', 'fill-opacity': 0.18 }, reserveLayer);
+      el('line', { x1: x0 + 0.3, x2: x1 - 0.3, y1: top, y2: top, stroke: '#c9a0ff',
+        'stroke-opacity': 0.7, 'stroke-width': 1, 'stroke-dasharray': '3 3', 'vector-effect': 'non-scaling-stroke' }, reserveLayer);
+      el('text', { x: (x0 + x1) / 2, y: flankTop[p], 'text-anchor': 'middle', 'font-size': 0.4, fill: '#d8c2ff' },
+        reserveLayer).textContent = 'Flank (hors de la table)';
+    }
   }
 }
 
@@ -96,11 +120,17 @@ function summonBack(b) {
   renderMeasure();
 }
 
-function putInReserve(b) {
+// flank : dans la section Flank (Elsewhere, sans activation) ; sinon réserve normale (2 activations
+// si elle sort du Flank)
+function putInReserve(b, flank = false) {
   if (b.retire) showRetired(b, false); // retirée du plateau : revient avec les autres
+  const was = b.elsewhere;
   b.reserve = true;
+  b.elsewhere = flank === true && !b.invoque;
   b.zone.style.display = 'none';
-  b.arriving = false;
+  if (b.elsewhere) b.act = 0;
+  else if (was) b.act = MAX_ACTIVATIONS;
+  if (b.elsewhere !== was) drawActivations(b);
 }
 
 // Position libre la plus proche de p où le socle b est dans sa zone de déploiement, sans chevaucher
@@ -172,7 +202,10 @@ function moveDeployDrag(e) {
   });
   const p = overReserve ? { x: w.x + drag.offX, y: w.y + drag.offY } : clampToBoard(b, w.x + drag.offX, w.y + drag.offY);
   b.x = p.x; b.y = p.y;
-  drag.spot = overReserve ? null : b.invoque ? freeSpot(b, p) : deploySpot(b, p);
+  // Invocation, ou arrivée depuis le Flank en partie : pose libre ; sinon dans la zone de déploiement
+  drag.spot = overReserve ? null : b.invoque || (b.elsewhere && phase === 'jeu') ? freeSpot(b, p) : deploySpot(b, p);
+  drag.toFlank = overReserve && flankDropOk(b, w); // lâchée ici : en Flank
+  setFlankHover(drag.toFlank ? playerOfList(b.list) : null);
   placeBase(b);
   drawDeployGhost(b, drag.spot);
 }
@@ -181,14 +214,16 @@ function endDeployDrag() {
   const d = drag, b = d.base;
   drag = null;
   deployGhostLayer.replaceChildren();
+  setFlankHover(null);
   if (!d.moved) return; // simple clic
   if (d.spot) {
-    if (b.reserve) b.angle = b.invoque ? (sideOf(playerOfList(b.list)) === 'j2' ? 180 : 0) : deployAngle(playerOfList(b.list));
+    if (b.reserve) b.angle = b.invoque || b.elsewhere ? (sideOf(playerOfList(b.list)) === 'j2' ? 180 : 0) : deployAngle(playerOfList(b.list));
+    if (b.elsewhere) { b.elsewhere = false; b.act = MAX_ACTIVATIONS; drawActivations(b); } // arrivée du Flank
     b.reserve = false;
     b.x = d.spot.x; b.y = d.spot.y;
     b.zone.style.display = '';
     placeBase(b);
-  } else putInReserve(b);
+  } else putInReserve(b, d.toFlank);
   layoutReserve();
   renderTracker();
   renderMeasure();
@@ -199,7 +234,7 @@ function endDeployDrag() {
 function autoDeploy() {
   if (pending) { flashConfirm(); return; }
   for (const p of ['j1', 'j2']) {
-    const res = bases.filter(b => b.reserve && !b.invoque && playerOfList(b.list) === p).sort(bySrc); // invocations : non
+    const res = bases.filter(b => b.reserve && !b.invoque && !b.elsewhere && playerOfList(b.list) === p).sort(bySrc); // invocations, Flank : non
     if (!res.length) continue;
     const items = res.map(b => ({ taille: b.sizeMm })), mode = deploySelect.value;
     const slots = mode === 'cornerSquare' ? slotsCornerSquare(items)
@@ -234,12 +269,12 @@ function autoDeploy() {
 
 function allToReserve({ ask = true } = {}) {
   if (pending) { flashConfirm(); return; }
-  const placed = bases.filter(b => !b.reserve && !b.elsewhere);
+  const placed = bases.filter(b => !b.reserve);
   const terr = decors.filter(d => d.bande && !d.reserve && isDeployTerrain(d));
   if (!placed.length && !terr.length) return;
   const what = [placed.length && `${placed.length} figurine(s)`, terr.length && `${terr.length} terrain(s) de bande`].filter(Boolean).join(' et ');
   if (ask && !confirm(`Remettre ${what} dans la réserve ?`)) return;
-  placed.forEach(putInReserve);
+  placed.forEach(b => putInReserve(b));
   terr.forEach(d => { d.reserve = true; });
   layoutReserve();
   renderTracker();
@@ -249,7 +284,7 @@ function allToReserve({ ask = true } = {}) {
 // Changement de type de déploiement : figurines recréées en réserve, terrains de bande replacés
 function redeployBases() {
   if (pending) { flashConfirm(); return; }
-  const placed = bases.filter(b => !b.reserve && !b.elsewhere).length;
+  const placed = bases.filter(b => !b.reserve).length;
   if (placed && !confirm(`Le déploiement a changé : remettre les ${placed} figurine(s) posée(s) en réserve et replacer les terrains de bande ?`)) return;
   select(null);
   for (const b of bases.slice()) removeBase(b);

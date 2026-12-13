@@ -23,7 +23,7 @@ function startDrag(e, base) {
   setSelected2(null); // clic normal : la 2e sélection s'efface
   // Déploiement : depuis la réserve (étape Déploiement ou en partie), ou déplacement libre dans la zone
   // pendant l'étape Déploiement
-  if (base.reserve || (phase === 'deploiement' && !base.elsewhere && !base.arriving)) {
+  if (base.reserve || phase === 'deploiement') {
     if (pending) { flashConfirm(); return; }
     if (base.reserve && phase !== 'deploiement' && phase !== 'jeu') { select(base); return; } // pose à l'étape Déploiement
     return startDeployDrag(e, base);
@@ -254,11 +254,14 @@ function moveDrag(e) {
   if (drag.deploy) return moveDeployDrag(e);
   const w = toWorld(screenPoint(e));
   const b = drag.base;
+  // Pointeur sur la section Flank de sa réserve : la figurine y partira au lâcher (elle reste sur la
+  // table en attendant ; un fantôme suit le pointeur)
+  drag.toFlank = flankDropOk(b, w);
+  setFlankHover(drag.toFlank ? playerOfList(b.list) : null);
+  drawDeployGhost(b, drag.toFlank ? { x: w.x + drag.offX, y: w.y + drag.offY } : null);
+  if (drag.toFlank) return;
   let p;
-  if (b.arriving) {
-    // Arrivée par Flank : seulement le long du bord neutre choisi
-    p = edgeSlide(b, { x: w.x + drag.offX, y: w.y + drag.offY });
-  } else if (isPlacement()) {
+  if (isPlacement()) {
     p = placementMove(b, clampToBoard(b, w.x + drag.offX, w.y + drag.offY), !e.altKey);
   } else if (isStraight()) {
     p = straightMove(b, clampToBoard(b, w.x + drag.offX, w.y + drag.offY), !e.altKey);
@@ -276,7 +279,7 @@ function moveDrag(e) {
   }
   drag.path += Math.hypot(p.x - drag.prev.x, p.y - drag.prev.y);
   drag.prev = p;
-  if (!isPlacement() && !b.arriving && ORIENT_TYPES.includes(moveTypeSelect.value)) orientAlongMove(b, p);
+  if (!isPlacement() && ORIENT_TYPES.includes(moveTypeSelect.value)) orientAlongMove(b, p);
   b.x = p.x; b.y = p.y;
   placeBase(b);
   lastMove.end = { x: p.x, y: p.y };
@@ -288,6 +291,16 @@ function endDrag() {
   if (drag.deploy) return endDeployDrag();
   const d = drag;
   drag = null;
+  if (d.toFlank) {
+    // Lâchée sur la section Flank : déplacement annulé, la figurine part en Flank
+    deployGhostLayer.replaceChildren();
+    setFlankHover(null);
+    d.base.x = d.start.x; d.base.y = d.start.y; d.base.angle = d.startAngle;
+    pending = null;
+    closePending();
+    sendToFlank(d.base);
+    return;
+  }
   if (d.path > 1e-6) {
     pending = { base: d.base, start: d.start, startAngle: d.startAngle, waypoints: d.waypoints, path: d.path };
     confirmBox.classList.add('visible');

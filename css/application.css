@@ -221,8 +221,7 @@ body.net-locked #board .base, body.net-locked #board .decor { cursor: default; }
 #setupBox button:disabled { opacity: 0.45; cursor: default; } /* ex. Étape suivante sans bande, ◀ Retour à la 1re étape, ✎ Éditer sans bande */
 /* Flank */
 .mrow .flTag { color: #c9a0ff; font-size: 11px; }
-.mrow .flInfo { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--muted); }
-.mrow .flInfo button, .mrow .flBtn { padding: 0 6px; font-size: 12px; }
+.mrow .flBtn { padding: 0 6px; font-size: 12px; }
 .mrow .flBtn { margin-left: auto; white-space: nowrap; }
 .mrow .retireBox { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .mrow .mhead > .retireBox { margin-left: auto; }

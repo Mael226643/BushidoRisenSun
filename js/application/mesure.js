@@ -75,22 +75,6 @@ function renderMeasure() {
     t.textContent = `${Math.round(b.angle)}° (${delta >= 0 ? '+' : ''}${Math.round(delta)}°)`;
   }
   renderShots();
-  // Arrivée par Flank : bord autorisé surligné, pas de mesure ni de portée
-  if (selected && selected.arriving) {
-    const e = edgeById(selected.flankEdge);
-    for (const g of e ? e.segs : []) {
-      el('line', { x1: g.x0, y1: g.y0, x2: g.x1, y2: g.y1, stroke: '#c9a0ff', 'stroke-width': 8,
-        'stroke-opacity': 0.8, 'vector-effect': 'non-scaling-stroke' }, trailLayer);
-    }
-    // Étiquette côté intérieur de la table (sinon elle sortirait de l'écran au bord)
-    const seg = e && (e.segs[selected.flankSeg] || e.segs[0]);
-    const c = toScreen(selected), off = selected.r * view.scale + 10, inw = seg ? seg.inward : { x: 0, y: 0 };
-    const t = el('text', { class: 'measure-text', x: c.x + inw.x * off, y: c.y + (inw.y ? inw.y * (off + 8) : 5),
-      'text-anchor': inw.x > 0 ? 'start' : inw.x < 0 ? 'end' : 'middle', fill: '#c9a0ff' }, overlay);
-    t.textContent = 'Arrivée par Flank : glisser le long du bord';
-    if (lastMove) { lastMove.blocked = false; updateStepButton(); }
-    return;
-  }
   if (!lastMove) return;
   const { base, start, waypoints, end, path } = lastMove;
   const rangeLayer = el('g', {}, trailLayer); // sous les tracés

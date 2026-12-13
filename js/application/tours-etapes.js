@@ -43,15 +43,6 @@ function nextTurn() {
     else scen.notes.push(`Début du tour ${scen.tour} : lancez 1D6 — sur 4+, la partie s'arrête à la fin de ce tour.`);
   }
   if (isLastTurn()) scen.notes.push('Dernier tour.');
-  // Flank : révélation des figurines qui arrivent ce tour-ci (à déployer depuis la liste des modèles)
-  for (const b of bases) {
-    if (b.elsewhere && b.flankTurn === scen.tour) {
-      // En ligne, bord pas encore révélé : il reste secret dans la note (partagée)
-      scen.notes.push(`Flank : ${b.name || BASE_SIZES[b.sizeMm]} (${playerName(playerOfList(b.list))}) `
-        + (secretsOnline() && !b.flankRevele ? 'peut arriver ce tour' : `arrive par le ${edgeLabel(b.flankEdge)}`)
-        + ' — bouton « Déployer » dans la liste des modèles.');
-    }
-  }
   // Decreasing : si un seul joueur a marqué un VP au tour qui s'achève, l'autre peut retirer un objectif
   if (def.decreasing && scenarioObjectives().length) {
     if (scorers.length === 1) {
@@ -177,7 +168,7 @@ function setPhase(p, { keepView = false } = {}) {
   applyDecorLock();
   renderTracker();
   refreshPassButton(); // en partie : « Passer la main » dans la fiche du joueur
-  renderReserve(); // réserves visibles pendant la mise en place (et en partie s'il en reste)
+  layoutReserve(); // section Flank à partir de l'étape Déploiement
   // La place disponible pour le plateau a changé ; un état reçu en ligne garde le zoom du joueur
   if (keepView) applyView(); else fitView();
 }
@@ -190,7 +181,7 @@ function nextPhase() {
     if (bad.length && !confirm(`${bad.length} décor(s) ne respectent pas les règles de placement (entourés en rouge). Continuer quand même ?`)) return;
   }
   if (phase === 'deploiement') {
-    const left = bases.filter(b => b.reserve && !b.invoque).length; // invocations : attendent en réserve
+    const left = bases.filter(b => b.reserve && !b.invoque && !b.elsewhere).length; // invocations, Flank : attendent en réserve
     if (left && !confirm(`${left} figurine(s) sont encore en réserve. Commencer quand même ? (elles pourront être posées pendant la partie)`)) return;
     if (!confirm('Commencer la partie ? Les menus de mise en place ne seront plus accessibles.')) return;
     window.trackEvent('debut-de-partie', 'Début de partie' + (net.active ? ' (en ligne)' : ''));

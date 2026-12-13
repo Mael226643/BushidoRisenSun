@@ -1,8 +1,9 @@
-// Informations cachées (Ticket 10) : VIM, Flank (tour et bord d'arrivée), notes secrètes libres.
+// Informations cachées (Ticket 10) : VIM et notes secrètes libres (le tour / bord d'arrivée d'un Flank
+// n'est plus noté : section Flank de la réserve, flank.js ; on l'écrit au besoin dans une note secrète).
 // En ligne seulement (choix de l'utilisateur : rien n'est masqué sur un seul écran) : une information
 // non révélée n'est jamais envoyée à l'adversaire — elle part « scellée » (valeur vide + cache: true)
 // et ce poste garde la sienne (colState / applyCol, en-ligne.js) ; son propriétaire la révèle quand il
-// veut (« Révéler », noté avec le tour) ; le Flank est révélé à l'arrivée de la figurine.
+// veut (« Révéler », noté avec le tour).
 // Fichier de l'application (index.html), chargé par une balise <script> (voir l'ordre dans index.html) :
 // tous les fichiers js/application/ partagent les mêmes noms (constantes, fonctions, état).
 'use strict';
@@ -27,12 +28,6 @@ function sealPlayerInfo(p) {
   if (p && p.vim && !p.vimRevele) { p.vim = ''; p.vimCache = true; }
 }
 const sealNotes = a => (a || []).map(n => (n.revele || n.cache ? n : { texte: '', revele: false, tour: null, cache: true }));
-// Socle sérialisé (s : flankTurn / flankEdge) ou entrée de colonne (fl : { t, e, r })
-function sealFlankSocle(s) {
-  if (s.elsewhere && !s.flankRevele && (s.flankTurn !== null || s.flankEdge !== null)) {
-    s.flankTurn = null; s.flankEdge = null; s.flankCache = true;
-  }
-}
 // État complet sérialisé envoyé par ce poste : ses propres secrets non révélés sont scellés
 function sealGame(data) {
   const k = net.seat;
@@ -40,8 +35,6 @@ function sealGame(data) {
   const d = JSON.parse(JSON.stringify(data));
   if (d.scenario && d.scenario.joueurs) sealPlayerInfo(d.scenario.joueurs[k]);
   if (d.notesSecretes) d.notesSecretes[k] = sealNotes(d.notesSecretes[k]);
-  const list = listOfPlayer(k);
-  for (const s of d.socles || []) if (s.liste === list) sealFlankSocle(s);
   return d;
 }
 // Compteurs de colonne envoyés par ce poste (colState)
@@ -50,16 +43,7 @@ function sealCol(c) {
   const d = JSON.parse(JSON.stringify(c));
   sealPlayerInfo(d.player);
   d.notes = sealNotes(d.notes);
-  for (const m of d.models || []) {
-    if (m.fl && m.fl.x && !m.fl.r && (m.fl.t !== null || m.fl.e !== null)) m.fl = { x: true, t: null, e: null, r: false, c: true };
-  }
   return d;
-}
-// Flank d'un socle pour colState / applyCol (x = Elsewhere)
-const flankOf = b => ({ x: !!b.elsewhere, t: b.flankTurn, e: b.flankEdge, r: !!b.flankRevele, c: !!b.flankCache });
-function applyFlankOf(b, fl) {
-  if (!fl || typeof fl !== 'object') return;
-  b.flankTurn = fl.t ?? null; b.flankEdge = fl.e ?? null; b.flankRevele = fl.r === true; b.flankCache = fl.c === true;
 }
 
 // ---- Révélations ----------------------------------------------------------------------------
@@ -68,11 +52,6 @@ function revealVim(k) {
   const pl = scen && scen.players[k];
   if (!pl || !colEditable(k) || !pl.vim) return;
   pl.vimRevele = true; pl.vimTour = tourNow();
-  renderTracker();
-}
-function revealFlank(b) {
-  if (!colEditable(playerOfList(b.list))) return;
-  b.flankRevele = true;
   renderTracker();
 }
 function revealNote(k, i) {

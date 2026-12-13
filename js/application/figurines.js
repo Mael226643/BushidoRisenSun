@@ -16,7 +16,7 @@
 //  - splitAttack: en mêlée / charge, peut aller au contact de 2 ennemis ou plus en ignorant leurs ZoC
 //                 (déjà le cas ici : les ZoC ne bloquent pas en mêlée / charge).
 //  - aware      : ligne de vue à 360°.
-//  - flank      : peut rester Elsewhere au déploiement et arriver par un bord neutre (voir Flank).
+//  - flank      : peut rester Elsewhere au déploiement (pour information : toute figurine peut aller en Flank).
 const TRAITS = [
   { key: 'cloudwalk', label: 'Cloudwalk' }, { key: 'intangible', label: 'Intangible' },
   { key: 'evasive', label: 'Evasive' }, { key: 'agile', label: 'Agile' },
@@ -39,13 +39,9 @@ function createBase(sizeMm, x, y, opts = {}) {
     vieMax, kiMax, vie: vie === null ? vieMax : Math.max(0, Math.min(vieMax, vie)), ki: Math.max(0, Math.min(kiMax, ki)),
     act: Math.max(0, Math.min(ACT_LIMIT, act)) };
   for (const t of TRAITS) base[t.key] = opts[t.key] === true;
-  // Flank : elsewhere = hors de la table ; flankTurn / flankEdge = tour et bord d'arrivée (cachés) ;
-  // arriving = en cours de pose le long du bord ; srcIndex = rang dans la liste de socles.js
-  // retire = retirée du plateau (morte, peut revenir) : voir setRetired()
-  Object.assign(base, { elsewhere: false, retire: false, flankTurn: opts.flankTurn ?? null, flankEdge: opts.flankEdge ?? null,
-    arriving: opts.arriving === true, srcIndex: opts.srcIndex ?? null,
-    // Informations cachées (en ligne) : Flank révélé / reçu scellé (secrets.js)
-    flankRevele: opts.flankRevele === true, flankCache: opts.flankCache === true });
+  // elsewhere = en Flank (dans la section Flank de la réserve, avec reserve : voir flank.js) ;
+  // srcIndex = rang dans la liste de socles.js ; retire = retirée du plateau (morte, peut revenir) : voir setRetired()
+  Object.assign(base, { elsewhere: false, retire: false, srcIndex: opts.srcIndex ?? null });
   // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
   base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
   // Effets permanents du thème de la bande (lus par le constructeur) : affichés seulement ; le bonus
@@ -144,7 +140,7 @@ function renderNames() {
   const layer = document.getElementById('nameOverlay');
   layer.replaceChildren();
   for (const b of bases) {
-    if (b.elsewhere || b.retire) continue;
+    if (b.retire) continue;
     const full = b.name || BASE_SIZES[b.sizeMm];
     const txt = full.length > NAME_MAX ? full.slice(0, NAME_MAX - 1).trimEnd() + '…' : full;
     // Nom du côté de l'arrière du socle (pas devant, sur l'arc avant / la zone de contrôle) :
@@ -172,7 +168,7 @@ function showRetired(b, on) { // affichage seul (chargement, mise en réserve)
   b.zone.style.display = on || b.reserve ? 'none' : '';
 }
 function setRetired(b, on) {
-  if (!boardActOk(playerOfList(b.list)) || b.reserve || b.elsewhere || b.arriving || b.retire === on) { renderTracker(); return; }
+  if (!boardActOk(playerOfList(b.list)) || b.reserve || b.retire === on) { renderTracker(); return; }
   if (pending) { flashConfirm(); renderTracker(); return; }
   if (on) {
     if (selected === b) select(null);
@@ -261,7 +257,7 @@ function drawActivations(b) {
 // Remet toutes les figurines d'une liste à 2 activations (bouton manuel, jamais automatique)
 function resetActivations(listKey) {
   if (!colEditable(playerOfList(listKey))) return;
-  for (const b of bases) if (b.list === listKey) { b.act = MAX_ACTIVATIONS; drawActivations(b); }
+  for (const b of bases) if (b.list === listKey && !b.elsewhere) { b.act = MAX_ACTIVATIONS; drawActivations(b); } // Flank : pas d'activation
   renderTracker();
 }
 

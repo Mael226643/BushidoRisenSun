@@ -17,8 +17,7 @@ let gameGen = newGen();
 function colState(k) {
   return JSON.parse(JSON.stringify({
     gen: gameGen,
-    // fl : Flank (tour / bord, scellés à l'envoi s'ils ne sont pas révélés : secrets.js)
-    models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats, fl: flankOf(b) })),
+    models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats })),
     passTokens: passTokens[k], events: eventsPlayed[k], kiCommun: kiCommun[k] || {}, preordain: preordain[k],
     notes: notesSecretes[k],
     player: scen ? scen.players[k] : null,
@@ -33,7 +32,6 @@ function applyCol(k, c) {
     const m = c.models[i] || {};
     b.vie = clamp(m.vie, b.vieMax); b.ki = clamp(m.ki, b.kiMax); b.act = clamp(m.act, ACT_LIMIT);
     b.etats = normEtats(m.etats);
-    if (m.fl && m.fl.x === !!b.elsewhere) applyFlankOf(b, m.fl); // même état Elsewhere : tour / bord (ou scellé)
     b.g.classList.toggle('ko', b.vie === 0);
     drawActivations(b);
   });
@@ -298,26 +296,19 @@ function modelList(key) {
     const focus = { key, kind: 'modele', idx: bases.indexOf(b) };
     const name = elh('button', { className: 'mname' + (b.retire && sameFocus(cardFocus, focus) ? ' on' : ''),
       textContent: b.name || BASE_SIZES[b.sizeMm],
-      title: b.elsewhere ? 'Elsewhere (hors de la table)' : b.retire ? 'Retirée du plateau : afficher sa carte' : 'Sélectionner sur le plateau',
-      disabled: b.elsewhere,
+      title: b.elsewhere ? 'En Flank (hors de la table) : sélectionner dans la réserve' : b.retire ? 'Retirée du plateau : afficher sa carte' : 'Sélectionner sur le plateau',
       onclick: e => { e.currentTarget.blur(); if (b.retire) showCardFocus(focus); else select(b); } });
-    // Tag : Elsewhere / arrivée en cours / hors de combat ; bouton d'action Flank à droite
+    // Tag : Flank / réserve / hors de combat ; bouton d'action à droite (invocation : ↩ Réserve)
     let tag = '', action = '';
-    const flankBtn = () => elh('button', { className: 'flBtn board-act', textContent: '⤴ Flank',
-      title: 'Partir en Flank (Elsewhere)', onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) openFlankModal(b); } });
     if (b.elsewhere) {
-      tag = elh('span', { className: 'flTag', textContent: 'Elsewhere · Flank' });
-    } else if (b.arriving) {
-      tag = elh('span', { className: 'flTag', textContent: 'arrivée par Flank' });
-      action = elh('button', { className: 'flBtn board-act', textContent: '✔ Arrivée', title: 'Terminer l\'arrivée (la figurine reste où elle est)',
-        onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) finishFlankArrival(b); } });
+      tag = elh('span', { className: 'flTag', textContent: 'en Flank',
+        title: 'Elsewhere, hors de la table : glisser la figurine de la section Flank de la réserve sur la table pour la faire arriver' });
     } else if (b.retire) {
       tag = elh('span', { className: 'koTag', textContent: 'retirée du plateau' + (b.vie === 0 ? ' · 0 PV' : '') });
     } else if (b.reserve && b.invoque) {
       tag = elh('span', { className: 'flTag', textContent: 'invocation en réserve' });
     } else if (b.reserve) {
       tag = elh('span', { className: 'flTag', textContent: 'en réserve' });
-      action = flankBtn();
     } else if (b.invoque) {
       tag = elh('span', { className: b.vie === 0 ? 'koTag' : 'flTag', textContent: b.vie === 0 ? 'invoqué · hors de combat' : 'invoqué' });
       // Tuée : retour dans la réserve « Invocations », invocable de nouveau
@@ -326,30 +317,13 @@ function modelList(key) {
         onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) summonBack(b); } });
     } else {
       if (b.vie === 0) tag = elh('span', { className: 'koTag', textContent: 'hors de combat' });
-      action = flankBtn();
-    }
-    // Elsewhere : tour et bord d'arrivée affichés (on fait confiance aux joueurs) ; « Déployer »
-    let flInfo = '';
-    if (b.elsewhere) {
-      const due = !scen || b.flankTurn === null || scen.tour >= b.flankTurn;
-      // En ligne : tour et bord secrets tant qu'ils ne sont pas révélés (« Révéler » ou arrivée)
-      const secret = secretsOnline() && !b.flankRevele;
-      const flTxt = hiddenFor(key) && !b.flankRevele ? (b.flankCache ? 'tour 🔒 · bord 🔒' : 'tour ? · bord ?')
-        : `tour ${b.flankTurn ?? '?'} · ${edgeLabel(b.flankEdge)}${secret ? ' 🔒' : ''}`;
-      flInfo = elh('div', { className: 'flInfo' }, [
-        elh('span', { textContent: flTxt, title: secret ? (hiddenFor(key) ? 'Information cachée par l\'adversaire' : 'Caché à l\'adversaire jusqu\'à l\'arrivée ou « Révéler »') : '' }),
-        secret && colEditable(key) ? elh('button', { className: 'flBtn', textContent: 'Révéler', title: 'Montrer le tour et le bord d\'arrivée à l\'adversaire',
-          onclick: e => { e.currentTarget.blur(); revealFlank(b); } }) : '',
-        elh('button', { className: 'flBtn board-act', textContent: 'Déployer', disabled: !due,
-          title: due ? 'Poser la figurine contre son bord neutre' : `Arrivée au tour ${b.flankTurn}`,
-          onclick: e => { e.currentTarget.blur(); if (boardActOk(key)) startFlankArrival(b); } })]);
     }
     const actStat = b.elsewhere
       ? elh('span', { className: 'stat' }, [elh('span', { className: 'slbl', textContent: 'Act' }),
         elh('span', { className: 'sval', textContent: '—', title: 'Pas d\'activation Elsewhere' })])
       : stat('Act', 'act', ACT_LIMIT);
     // Case « Retirée » : retire la figurine du plateau / l'y remet (à sa dernière place)
-    const canRetire = phase === 'jeu' && !b.reserve && !b.elsewhere && !b.arriving && !b.invoque; // invocation : ↩ Réserve
+    const canRetire = phase === 'jeu' && !b.reserve && !b.invoque; // invocation : ↩ Réserve
     const retireBox = canRetire ? elh('label', { className: 'retireBox board-act',
       title: b.retire ? 'Décocher pour remettre la figurine sur le plateau, à sa dernière place' : 'Retirer la figurine du plateau (morte) ; sa fiche reste ici' }, [
       elh('input', { type: 'checkbox', checked: b.retire, onchange: e => { e.currentTarget.blur(); setRetired(b, e.currentTarget.checked); } }),
@@ -363,7 +337,6 @@ function modelList(key) {
         title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
       b.effetsTheme.length ? elh('div', { className: 'mequip mtheme', textContent: '🏯 Thème : ' + b.effetsTheme.join(' · '),
         title: 'Effets permanents du thème de la bande (pour information ; un bonus de Move est déjà compté)' }) : '',
-      flInfo,
       phase === 'jeu' ? elh('div', { className: 'mstates' }, [
         elh('span', { textContent: stateList(b).map(([d, v]) => stateLabel(d, v)).join('  ') }),
         elh('button', { textContent: '＋ États', title: 'Poser / retirer des marqueurs d\'état sur cette figurine',

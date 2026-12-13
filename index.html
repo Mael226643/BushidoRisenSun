@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=29">
-<link rel="stylesheet" href="css/application.css?v=29">
-<script src="js/commun/outils.js?v=29"></script>
+<link rel="stylesheet" href="css/fiche.css?v=30">
+<link rel="stylesheet" href="css/application.css?v=30">
+<script src="js/commun/outils.js?v=30"></script>
 </head>
 <body>
 <div id="app">
@@ -309,7 +309,7 @@
       <li>Quatre étapes : <b>Bandes</b> → <b>Scénario</b> (avec le type de déploiement) → <b>Décors</b> → <b>Déploiement</b>, puis <b>Commencer la partie</b></li>
       <li><b>Réserve</b> : les figurines commencent à côté du plateau (Joueur 1 à gauche, Joueur 2 à droite). À l'étape <b>Déploiement</b>, glissez-les sur la table : elles se posent à la place libre la plus proche de <b>leur zone de déploiement</b> (silhouette verte), tournées vers l'adversaire ; en Baseline et Corner Edge, elles sont toujours <b>collées à leur bord</b> ; les bords du plateau sont infranchissables (la figurine glisse le long pour se caler contre) ; lâchées au-dessus d'une réserve ou sans place libre, elles retournent en réserve. Une figurine posée se déplace librement dans sa zone (ou se remet en réserve) pendant cette étape. <b>Déploiement automatique</b> pose celles qui restent (et les terrains de bande), <b>Tout remettre en réserve</b> les ramène</li>
       <li><b>⇅ Échanger les bords de table</b> (étape Déploiement) : le joueur qui choisit son bord prend celui d'en face ; les zones de déploiement s'échangent, les figurines déjà posées et les terrains de bande passent de l'autre côté, les objectifs et zones restent en place mais leur alignement Friendly suit le bord</li>
-      <li>Figurines encore en réserve au début de la partie : la réserve reste affichée et elles peuvent être glissées dans leur zone à tout moment (ou partir en <b>⤴ Flank</b>)</li>
+      <li>La réserve reste affichée pendant la partie : les figurines qui y sont encore peuvent être glissées dans leur zone à tout moment (ou dans la section <b>Flank</b>)</li>
       <li><b>◀ Retour</b> revient à l'étape précédente tant que la partie n'a pas commencé</li>
       <li>Une fois la partie commencée, les menus de mise en place disparaissent et les décors sont verrouillés</li>
       <li>Déploiement : bord de déploiement (Baseline, Corner Edge : trait épais à la couleur du joueur, socles au contact du bord) ou zone (Corner Square : carré à la couleur du joueur), <b style="color:#e6c84a">bords neutres</b> (trait épais) et ligne centrale (tirets)</li>
@@ -334,9 +334,9 @@
     </ul>
     <h3>Flank</h3>
     <ul>
-      <li>Trait <b>Flank</b> (case dans l'éditeur de bande) : pendant la partie, <b>⤴ Flank</b> sur la fiche de la figurine la met <b>Elsewhere</b> (hors de la table, sans activation) avec un tour d'arrivée (2, 3 ou 4 au premier tour, sinon un tour postérieur) et un bord neutre</li>
-      <li>La ligne de la figurine affiche son tour et son bord d'arrivée (on fait confiance aux joueurs)</li>
-      <li>Au tour d'arrivée : <b>Déployer</b> pose la figurine contre son bord avec 2 activations ; elle ne glisse que le long du bord (hors zone de déploiement adverse), puis <b>Valider</b> ou <b>✔ Arrivée</b></li>
+      <li>Chaque réserve a une section <b>Flank (hors de la table)</b> en bas, à partir de l'étape Déploiement. Une figurine qui y est rangée est <b>Elsewhere</b> : hors de la table (ni obstacle, ni zone de contrôle, ni ligne de vue), sans activation. N'importe quelle figurine peut y aller (on fait confiance aux joueurs)</li>
+      <li><b>Mettre en Flank</b> : glissez la figurine sur la section Flank de <b>sa</b> réserve (elle se surligne) — depuis la réserve ou la table à l'étape Déploiement, et <b>aussi en cours de partie</b> depuis la table (un déplacement en cours est alors annulé)</li>
+      <li><b>Arrivée</b> : glissez la figurine de la section Flank sur la table ; elle se pose <b>là où vous la lâchez</b> (n'importe où, sur un emplacement libre), avec 2 activations. Le tour et le bord d'arrivée ne sont pas notés : à vous de vous en souvenir, ou de les écrire dans une <b>🔒 note secrète</b></li>
       <li>Non gérés (aux joueurs de les appliquer) : Booted, Maku, War Weary, Giant Eagle, VIM</li>
     </ul>
     <h3>Jouer en ligne</h3>
@@ -350,7 +350,7 @@
       <li><b>Tir de l'adversaire</b> : en mode Tir (et avec 👁 LoS), le joueur inactif voit les lignes de tir (et les traits des ennemis qui la voient) de la figurine sélectionnée par le joueur actif (entourée en pointillés bleus) ; sa propre sélection n'affiche que la carte</li>
       <li><b>Pas votre tour</b> : un clic sur n'importe quelle figurine (la vôtre ou une adverse) la sélectionne et affiche sa carte, sans la déplacer ; cliquer-glisser déplace la vue. La sélection reste quand l'adversaire joue</li>
       <li><b>Votre colonne</b> reste modifiable même quand ce n'est pas votre tour : PV, Ki, activations, états et jetons (aussi depuis la palette, sur vos figurines), Pass Tokens, SP / VP, prières, VIM, Events joués, Ki communal — pour refléter une mêlée ou un tir. La colonne adverse est en lecture seule (on peut cliquer sur les noms). Poser / retirer un terrain ou une invocation, Flank, Déployer restent réservés au joueur qui a la main</li>
-      <li><b>Informations cachées</b> (en ligne seulement ; sur un seul écran rien n'est masqué) : le <b>VIM 🔒</b>, le tour et le bord d'arrivée d'un <b>Flank</b> et les <b>🔒 Notes secrètes</b> (dans votre fiche, en partie : « + Note secrète », pour tout autre choix caché, par ex. l'entrée de Hidden Eyrie) ne sont <b>jamais envoyés</b> à l'adversaire, qui voit « 🔒 caché ». Bouton <b>Révéler</b> pour les montrer quand vous le décidez (le tour de la révélation est noté) ; un Flank est révélé à l'arrivée de la figurine. Une sauvegarde faite en ligne ne contient que vos propres secrets</li>
+      <li><b>Informations cachées</b> (en ligne seulement ; sur un seul écran rien n'est masqué) : le <b>VIM 🔒</b> et les <b>🔒 Notes secrètes</b> (dans votre fiche, en partie : « + Note secrète », pour tout autre choix caché, par ex. le tour et le bord d'arrivée d'un Flank ou l'entrée de Hidden Eyrie) ne sont <b>jamais envoyés</b> à l'adversaire, qui voit « 🔒 caché ». Bouton <b>Révéler</b> pour les montrer quand vous le décidez (le tour de la révélation est noté). Une sauvegarde faite en ligne ne contient que vos propres secrets</li>
       <li>Les lancers de dés sont partagés : un <b>Jet de dés</b> (lancé par l'un ou l'autre joueur, même sans la main) ou un lancer / une relance des <b>Dés de mêlée</b> ouvre la fenêtre chez les deux joueurs ; chacun la ferme quand il veut. Si la connexion coupe : recréer la partie, ou s'envoyer le fichier 💾</li>
       <li>Certains réseaux (entreprise, wifi public) bloquent la connexion directe</li>
     </ul>
@@ -413,21 +413,6 @@
     <div class="dice-actions">
       <button id="jetRollBtn" class="primary">🎲 Lancer</button>
       <button id="jetRerollBtn">↻ Relancer la sélection</button>
-    </div>
-  </div>
-</div>
-
-<!-- Fenêtre : partir en Flank en cours de partie -->
-<div id="flankModal" class="modal" hidden>
-  <div class="modal-box flank-box lockable">
-    <button class="modal-close" title="Fermer (Échap)">✕</button>
-    <h2 id="flankModalTitle"></h2>
-    <p class="dice-hint">La figurine passe Elsewhere. Notez en secret le tour d'arrivée (après le tour en cours)
-      et un bord neutre : l'adversaire détourne le regard.</p>
-    <div class="trow"><label for="flankTurnSel">Tour d'arrivée :</label><select id="flankTurnSel"></select></div>
-    <div class="trow"><label for="flankEdgeSel">Bord neutre :</label><select id="flankEdgeSel"></select></div>
-    <div class="dice-actions">
-      <button id="flankConfirm" class="primary">⤴ Partir en Flank</button>
     </div>
   </div>
 </div>
@@ -529,45 +514,45 @@
 <!-- Listes de socles (fichier externe, chargé avant l'application) -->
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="cartes.js?v=29"></script>
-<script src="js/commun/fiche.js?v=29"></script>
-<script src="js/commun/terrains-regles.js?v=29"></script>
-<script src="etats.js?v=29"></script>
-<script src="techniques.js?v=29"></script>
+<script src="cartes.js?v=30"></script>
+<script src="js/commun/fiche.js?v=30"></script>
+<script src="js/commun/terrains-regles.js?v=30"></script>
+<script src="etats.js?v=30"></script>
+<script src="techniques.js?v=30"></script>
 <!-- Catalogue des décors (fichier externe) -->
-<script src="Decors/decors.js?v=29"></script>
+<script src="Decors/decors.js?v=30"></script>
 <!-- Scénarios (fichier externe) -->
-<script src="Scenario/scenarios.js?v=29"></script>
+<script src="Scenario/scenarios.js?v=30"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=29"></script>
-<script src="js/application/figurines.js?v=29"></script>
-<script src="js/application/carte.js?v=29"></script>
-<script src="js/application/marqueurs.js?v=29"></script>
-<script src="js/application/obstacles.js?v=29"></script>
-<script src="js/application/chemin.js?v=29"></script>
-<script src="js/application/decors-table.js?v=29"></script>
-<script src="js/application/decors-regles.js?v=29"></script>
-<script src="js/application/bandes.js?v=29"></script>
-<script src="js/application/scenario.js?v=29"></script>
-<script src="js/application/tours-etapes.js?v=29"></script>
-<script src="js/application/suivi.js?v=29"></script>
-<script src="js/application/colonnes.js?v=29"></script>
-<script src="js/application/terrains-bande.js?v=29"></script>
-<script src="js/application/deploiement.js?v=29"></script>
-<script src="js/application/reserve.js?v=29"></script>
-<script src="js/application/flank.js?v=29"></script>
-<script src="js/application/secrets.js?v=29"></script>
-<script src="js/application/mouvement.js?v=29"></script>
-<script src="js/application/validation.js?v=29"></script>
-<script src="js/application/tir.js?v=29"></script>
-<script src="js/application/mesure.js?v=29"></script>
-<script src="js/application/regle.js?v=29"></script>
-<script src="js/application/sauvegarde.js?v=29"></script>
-<script src="js/application/melee-des.js?v=29"></script>
-<script src="js/application/jet-des.js?v=29"></script>
-<script src="js/application/en-ligne.js?v=29"></script>
-<script src="js/application/editeur-bande.js?v=29"></script>
-<script src="js/application/commandes.js?v=29"></script>
-<script src="js/application/demarrage.js?v=29"></script>
+<script src="js/application/base.js?v=30"></script>
+<script src="js/application/figurines.js?v=30"></script>
+<script src="js/application/carte.js?v=30"></script>
+<script src="js/application/marqueurs.js?v=30"></script>
+<script src="js/application/obstacles.js?v=30"></script>
+<script src="js/application/chemin.js?v=30"></script>
+<script src="js/application/decors-table.js?v=30"></script>
+<script src="js/application/decors-regles.js?v=30"></script>
+<script src="js/application/bandes.js?v=30"></script>
+<script src="js/application/scenario.js?v=30"></script>
+<script src="js/application/tours-etapes.js?v=30"></script>
+<script src="js/application/suivi.js?v=30"></script>
+<script src="js/application/colonnes.js?v=30"></script>
+<script src="js/application/terrains-bande.js?v=30"></script>
+<script src="js/application/deploiement.js?v=30"></script>
+<script src="js/application/reserve.js?v=30"></script>
+<script src="js/application/flank.js?v=30"></script>
+<script src="js/application/secrets.js?v=30"></script>
+<script src="js/application/mouvement.js?v=30"></script>
+<script src="js/application/validation.js?v=30"></script>
+<script src="js/application/tir.js?v=30"></script>
+<script src="js/application/mesure.js?v=30"></script>
+<script src="js/application/regle.js?v=30"></script>
+<script src="js/application/sauvegarde.js?v=30"></script>
+<script src="js/application/melee-des.js?v=30"></script>
+<script src="js/application/jet-des.js?v=30"></script>
+<script src="js/application/en-ligne.js?v=30"></script>
+<script src="js/application/editeur-bande.js?v=30"></script>
+<script src="js/application/commandes.js?v=30"></script>
+<script src="js/application/demarrage.js?v=30"></script>
 </body>
 </html>
