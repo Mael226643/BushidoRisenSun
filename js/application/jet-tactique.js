@@ -228,7 +228,7 @@ function openTact() {
 }
 // Bouton de la barre du haut : à l'étape Déploiement et pendant la partie (setPhase)
 function refreshTactButton() {
-  document.getElementById('tactBtn').hidden = phase !== 'deploiement' && phase !== 'jeu';
+  document.getElementById('tactBtn').hidden = !['decors', 'deploiement', 'jeu'].includes(phase); // dès l'étape Décors (3/4)
 }
 
 document.getElementById('tactBtn').addEventListener('click', e => { e.currentTarget.blur(); openTact(); });

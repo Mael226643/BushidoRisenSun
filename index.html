@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=43">
-<link rel="stylesheet" href="css/application.css?v=43">
-<script src="js/commun/outils.js?v=43"></script>
+<link rel="stylesheet" href="css/fiche.css?v=44">
+<link rel="stylesheet" href="css/application.css?v=44">
+<script src="js/commun/outils.js?v=44"></script>
 </head>
 <body>
 <div id="app">
@@ -95,7 +95,7 @@
       <span id="netStatus" hidden></span>
       <button id="netPassBtn" class="net-pass" hidden title="Donner la main à l'adversaire">Passer la main ➜</button>
       <button id="jetBtn" title="Lancer des dés (nombre au choix, relance), visible par les deux joueurs">🎲 Jet de dés</button>
-      <button id="tactBtn" hidden title="Jet de tactique : dés et bonus de chaque joueur, gagnant affiché (déploiement et partie)">🎯 Jet de tactique</button>
+      <button id="tactBtn" hidden title="Jet de tactique : dés et bonus de chaque joueur, gagnant affiché (étapes Décors et Déploiement, et partie)">🎯 Jet de tactique</button>
       <button id="diceBtn" title="Dés de mêlée : attaque et défense de chaque joueur">🎲 Dés de mêlée</button>
       <button id="degBtn" hidden title="Jet de dégâts : niveau de succès, modificateur, blessures lues dans la table">💥 Dégâts</button>
       <button id="histoBtn" title="Historique des lancers de dés (jets, tactique, dés de mêlée, dégâts), visible par les deux joueurs">📜 Historique</button>
@@ -379,7 +379,7 @@
     <h3>Dés</h3>
     <ul>
       <li><b>🎲 Jet de dés</b> : choisir le nombre de dés (1 à 20) avec − / +, puis <b>Lancer</b> ; les dés sont rangés du plus haut au plus bas et la fenêtre indique qui a lancé (à un seul écran : choix <b>Pour</b> Joueur 1 / Joueur 2). Cliquer sur des dés puis <b>Relancer la sélection</b> ; les dés sont à nouveau triés. En ligne, chaque joueur peut lancer à tout moment, même sans la main, et le jet s'affiche chez les deux. Le dernier jet est enregistré</li>
-      <li><b>🎯 Jet de tactique</b> (barre du haut, à l'étape Déploiement et en partie) : chaque joueur indique son <b>nombre de dés</b> et son <b>bonus</b>, puis lance ses dés ; il peut en sélectionner et les relancer. Les 1 sont retirés ; résultat = dé le plus haut + bonus + 1 par dé de soutien (2 au maximum). Le plus haut gagne ; à égalité, celui qui garde le plus de dés ; sinon <b>Nouveau jet</b>. Un joueur qui n'a que des 1 n'a pas de résultat, même avec un bonus. La fenêtre indique seulement le gagnant : traits, cartes et choix du joueur actif restent à votre charge. En ligne, chacun règle sa colonne, même sans la main</li>
+      <li><b>🎯 Jet de tactique</b> (barre du haut, dès l'étape Décors de la mise en place, puis au Déploiement et en partie) : chaque joueur indique son <b>nombre de dés</b> et son <b>bonus</b>, puis lance ses dés ; il peut en sélectionner et les relancer. Les 1 sont retirés ; résultat = dé le plus haut + bonus + 1 par dé de soutien (2 au maximum). Le plus haut gagne ; à égalité, celui qui garde le plus de dés ; sinon <b>Nouveau jet</b>. Un joueur qui n'a que des 1 n'a pas de résultat, même avec un bonus. La fenêtre indique seulement le gagnant : traits, cartes et choix du joueur actif restent à votre charge. En ligne, chacun règle sa colonne, même sans la main</li>
       <li><b>💥 Dégâts</b> (barre du haut, en partie ; raccourci dans la fenêtre <b>Dés de mêlée</b>) : indiquer le <b>niveau de succès</b> (SL, 0 à 10), le <b>modificateur</b> total (arme, charge, armure…) et le nombre de <b>dés</b> (2, plus avec Strong), puis <b>Lancer</b>. Avec 2 dés, les deux comptent ; avec plus, cliquer sur les <b>2 dés à garder</b> (entourés en vert). <b>↻</b> sous un dé le relance. Les blessures sont lues dans la table affichée dessous (case en couleur) ; un total de moins de 2 compte comme 2, de plus de 12 comme 12. Les PV se retirent à la main. En ligne, les deux joueurs voient le jet et peuvent lancer, même sans la main. Le dernier jet est enregistré</li>
       <li><b>📜 Historique</b> (barre du haut) : la liste des lancers, les plus récents en haut — chaque <b>Jet de dés</b> (tour, joueur, valeurs) et chaque lancer des <b>Dés de mêlée</b> (attaque / défense des deux joueurs, figurines de la mêlée, techniques spéciales et résultat), relances comprises, chaque <b>Jet de tactique</b> terminé (dés, bonus, gagnant) et chaque <b>Jet de dégâts</b> (dés gardés en vert, blessures) (↻ dé relancé, ★ Preordain). Les deux joueurs la voient en ligne, même sans la main. Les 100 derniers lancers sont enregistrés avec la partie ; <b>Effacer</b> vide la liste (chez les deux joueurs), comme <b>Nouvelle partie</b></li>
       <li><b>★ Preordain</b> (Event) : bouton <b>★ Preordain : 🎲 Lancer 2D6</b> dans le panneau de l'étape Déploiement (une seule fois ; en cas d'oubli, il reste dans la colonne du joueur en partie ; en ligne, chacun le sien, même sans la main) ; les deux valeurs restent affichées, visibles des deux joueurs. Avant n'importe quel lancer, son propriétaire peut remplacer un dé par une de ces valeurs : dans <b>Jet de dés</b> (clic sur la valeur dans la ligne ★ Preordain), dans <b>Dégâts</b> (clic sur la valeur), dans <b>Jet de tactique</b> (clic sur la valeur dans la colonne du joueur dont elle remplace un dé, le sien ou l'adversaire ), dans <b>Dés de mêlée</b> (bouton <b>★ Preordain</b> du pool visé, le sien ou celui de l'adversaire) ou dans le choix secret <b>⚔ Mêlée</b> (liste ★ Preordain : valeur et pool visé, révélé avec les dés). Le dé fixé est doré (★) et ne se relance pas ; la valeur est barrée dans la colonne (un nouveau clic avant le lancer l'annule). Quand les deux valeurs sont utilisées, l'Event est coché « joué » (défaussée). Un rappel « Preordain disponible » s'affiche dans les fenêtres de dés</li>
@@ -597,49 +597,49 @@
 <!-- Listes de socles (fichier externe, chargé avant l'application) -->
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="cartes.js?v=43"></script>
-<script src="js/commun/fiche.js?v=43"></script>
-<script src="js/commun/terrains-regles.js?v=43"></script>
-<script src="etats.js?v=43"></script>
-<script src="techniques.js?v=43"></script>
+<script src="cartes.js?v=44"></script>
+<script src="js/commun/fiche.js?v=44"></script>
+<script src="js/commun/terrains-regles.js?v=44"></script>
+<script src="etats.js?v=44"></script>
+<script src="techniques.js?v=44"></script>
 <!-- Catalogue des décors (fichier externe) -->
-<script src="Decors/decors.js?v=43"></script>
+<script src="Decors/decors.js?v=44"></script>
 <!-- Scénarios (fichier externe) -->
-<script src="Scenario/scenarios.js?v=43"></script>
+<script src="Scenario/scenarios.js?v=44"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=43"></script>
-<script src="js/application/figurines.js?v=43"></script>
-<script src="js/application/carte.js?v=43"></script>
-<script src="js/application/marqueurs.js?v=43"></script>
-<script src="js/application/obstacles.js?v=43"></script>
-<script src="js/application/chemin.js?v=43"></script>
-<script src="js/application/decors-table.js?v=43"></script>
-<script src="js/application/decors-regles.js?v=43"></script>
-<script src="js/application/bandes.js?v=43"></script>
-<script src="js/application/scenario.js?v=43"></script>
-<script src="js/application/tours-etapes.js?v=43"></script>
-<script src="js/application/suivi.js?v=43"></script>
-<script src="js/application/colonnes.js?v=43"></script>
-<script src="js/application/terrains-bande.js?v=43"></script>
-<script src="js/application/deploiement.js?v=43"></script>
-<script src="js/application/reserve.js?v=43"></script>
-<script src="js/application/flank.js?v=43"></script>
-<script src="js/application/secrets.js?v=43"></script>
-<script src="js/application/mouvement.js?v=43"></script>
-<script src="js/application/validation.js?v=43"></script>
-<script src="js/application/tir.js?v=43"></script>
-<script src="js/application/mesure.js?v=43"></script>
-<script src="js/application/cibles.js?v=43"></script>
-<script src="js/application/regle.js?v=43"></script>
-<script src="js/application/sauvegarde.js?v=43"></script>
-<script src="js/application/melee-des.js?v=43"></script>
-<script src="js/application/jet-des.js?v=43"></script>
-<script src="js/application/jet-tactique.js?v=43"></script>
-<script src="js/application/jet-degats.js?v=43"></script>
-<script src="js/application/historique-des.js?v=43"></script>
-<script src="js/application/en-ligne.js?v=43"></script>
-<script src="js/application/editeur-bande.js?v=43"></script>
-<script src="js/application/commandes.js?v=43"></script>
-<script src="js/application/demarrage.js?v=43"></script>
+<script src="js/application/base.js?v=44"></script>
+<script src="js/application/figurines.js?v=44"></script>
+<script src="js/application/carte.js?v=44"></script>
+<script src="js/application/marqueurs.js?v=44"></script>
+<script src="js/application/obstacles.js?v=44"></script>
+<script src="js/application/chemin.js?v=44"></script>
+<script src="js/application/decors-table.js?v=44"></script>
+<script src="js/application/decors-regles.js?v=44"></script>
+<script src="js/application/bandes.js?v=44"></script>
+<script src="js/application/scenario.js?v=44"></script>
+<script src="js/application/tours-etapes.js?v=44"></script>
+<script src="js/application/suivi.js?v=44"></script>
+<script src="js/application/colonnes.js?v=44"></script>
+<script src="js/application/terrains-bande.js?v=44"></script>
+<script src="js/application/deploiement.js?v=44"></script>
+<script src="js/application/reserve.js?v=44"></script>
+<script src="js/application/flank.js?v=44"></script>
+<script src="js/application/secrets.js?v=44"></script>
+<script src="js/application/mouvement.js?v=44"></script>
+<script src="js/application/validation.js?v=44"></script>
+<script src="js/application/tir.js?v=44"></script>
+<script src="js/application/mesure.js?v=44"></script>
+<script src="js/application/cibles.js?v=44"></script>
+<script src="js/application/regle.js?v=44"></script>
+<script src="js/application/sauvegarde.js?v=44"></script>
+<script src="js/application/melee-des.js?v=44"></script>
+<script src="js/application/jet-des.js?v=44"></script>
+<script src="js/application/jet-tactique.js?v=44"></script>
+<script src="js/application/jet-degats.js?v=44"></script>
+<script src="js/application/historique-des.js?v=44"></script>
+<script src="js/application/en-ligne.js?v=44"></script>
+<script src="js/application/editeur-bande.js?v=44"></script>
+<script src="js/application/commandes.js?v=44"></script>
+<script src="js/application/demarrage.js?v=44"></script>
 </body>
 </html>

@@ -166,7 +166,7 @@ function setPhase(p, { keepView = false } = {}) {
   decorLock.checked = phase !== 'decors';
   applyDecorLock();
   renderTracker();
-  refreshTactButton(); // 🎯 Jet de tactique : déploiement et partie
+  refreshTactButton(); // 🎯 Jet de tactique : étapes Décors, Déploiement et partie
   refreshDegButtons(); // 💥 Dégâts : partie
   refreshPassButton(); // en partie : « Passer la main » dans la fiche du joueur
   layoutReserve(); // section Flank à partir de l'étape Déploiement
