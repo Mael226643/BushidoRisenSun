@@ -40,6 +40,23 @@ function renderReserve() {
   }
 }
 
+// Choix d'une figurine d'une carte à plusieurs figurines : non prise, recrutée (son coût) ou invoquée
+// (hors du total) ; une carte de référence d'invocation n'a pas de choix « recrutée »
+function slotChoice(it, c, f, i) {
+  const opts = [['', 'non prise'], ...(c.genre === 'profil' ? [['rec', `recrutée · ${f.cout} riz`]] : []), ['inv', 'invoquée']];
+  const sel = h('select', { class: 'slotsel' + (it.slots[i] ? '' : ' off'), title: 'Figurine prise dans la bande : recrutée (riz), invoquée en partie (hors du total), ou non prise',
+    onchange: e => setSlotChoice(it, c, i, e.target.value) },
+    opts.map(([v, t]) => h('option', { value: v, text: t })));
+  sel.value = !it.slots[i] ? '' : invSlot(it, i) ? 'inv' : 'rec';
+  return sel;
+}
+function setSlotChoice(it, c, i, v) {
+  it.slots[i] = v !== '';
+  if (!it.slots[i]) detach(`${it.uid}:${i}`);
+  if (c.genre === 'profil') setInvSlot(it, i, v === 'inv'); // appelle changed()
+  else changed();
+}
+
 function renderBand() {
   const tot = totalCost();
   const lim = Number(state.limite);
@@ -71,20 +88,20 @@ function renderBand() {
           f.tailles.map(t => { const o = h('option', { value: t, text: t + ' mm' }); if (t === it.tailles[i]) o.selected = true; return o; }))
         : h('span', { class: 'note', text: f.tailles[0] + ' mm' });
       const flags = Object.keys(f.traits || {}).map(k => TRAIT_LABELS[k]).filter(Boolean).join(', ');
-      const cb = multi ? h('input', { type: 'checkbox', checked: it.slots[i], title: 'Recruter cette figurine',
-        onchange: e => { it.slots[i] = e.target.checked; if (!e.target.checked) detach(`${it.uid}:${i}`); changed(); } }) : null;
+      // Carte à plusieurs figurines : un seul choix par figurine (non prise / recrutée / invoquée)
+      const cb = multi ? slotChoice(it, c, f, i) : null;
       // Nom sur la table (facultatif) : remplace le nom de la carte / figurine à l'export
       const nameIn = h('input', { type: 'text', class: 'rename', maxlength: 40, value: (it.noms || {})[i] || '',
         placeholder: multi ? f.nom : c.nom, title: 'Nom de la figurine sur la table (facultatif)' });
       nameIn.addEventListener('change', () => { it.noms = { ...(it.noms || {}), [i]: nameIn.value.trim() }; if (!it.noms[i]) delete it.noms[i]; changed(); });
       // Invocation : figurine hors du total et de la limite de 15, à poser en partie depuis la réserve
-      const invCb = c.genre === 'profil' ? h('label', { class: 'invflag', title: 'Figurine invoquée en partie : hors du total de riz et de la limite de 15 ; ses Enhancements / Equipment coûtent 0' },
+      const invCb = c.genre === 'profil' && !multi ? h('label', { class: 'invflag', title: 'Figurine invoquée en partie : hors du total de riz et de la limite de 15 ; ses Enhancements / Equipment coûtent 0' },
         h('input', { type: 'checkbox', checked: invSlot(it, i), onchange: e => setInvSlot(it, i, e.target.checked) }), ' invocation') : null;
       // Effets permanents du thème sur cette figurine (si elle est choisie)
       const m = it.slots[i] ? [...models, ...summoned].find(x => x.key === `${it.uid}:${i}`) : null;
       const fx = m ? themeEffectsFor(m) : null;
       box.append(h('div', { class: 'slot' }, cb,
-        h('span', { class: 'sname', text: (multi ? (invSlot(it, i) ? 'invoquée' : `${f.cout} riz`) : `Mv ${f.deplacement}${fx && fx.move ? '+' + fx.move : ''} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? ` · ${flags}` : '') }),
+        h('span', { class: 'sname', text: (multi ? '' : `Mv ${f.deplacement}${fx && fx.move ? '+' + fx.move : ''} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? `${multi ? '' : ' · '}${flags}` : '') }),
         nameIn, sizeSel, invCb,
         fx && fx.textes.length ? h('div', { class: 'seffet', text: '🏯 Thème : ' + fx.textes.join(' · ') }) : null));
     });

@@ -101,7 +101,8 @@ function restore(data) {
     const it = { ...src, uid: nextUid++ };
     uidMap[src.uid] = it.uid;
     if (isFigCard(c)) {
-      it.slots = c.figurines.map((f, i) => !!(src.slots || [])[i]);
+      // Figurine cochée « invocation » sans être prise (deux cases avant le 26/12/2026) : invoquée
+      it.slots = c.figurines.map((f, i) => !!(src.slots || [])[i] || !!(src.inv && src.inv[i]));
       it.tailles = c.figurines.map((f, i) => f.tailles.includes((src.tailles || [])[i]) ? src.tailles[i] : f.tailles[0]);
     }
     state.items.push(it);
