@@ -127,7 +127,6 @@ const terrainFixe = d => d.bande === true && d.fixe === true && phase === 'jeu';
 // Position par rapport à la ligne centrale : > 0 du côté du joueur 1 (bas / coin bas-gauche)
 const centreSide = p => (deploySelect.value === 'baseline' ? p.y - BOARD_SIZE / 2 : (p.y - p.x) / Math.SQRT2);
 const bandRules = d => (d.bande ? window.TerrainRegles.regles(d.texte) : []);
-const placeRules = d => bandRules(d).filter(r => r.type !== 'max'); // conditions qui dépendent de la place
 const rectDist = (v, [x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - v.x, 0, v.x - x1), Math.max(y0 - v.y, 0, v.y - y1));
 // Conditions non respectées par le terrain de bande d (libellés) ; at = { x, y } : essai à une autre place
 function bandTerrainIssues(d, at) {
@@ -147,7 +146,7 @@ function bandTerrainIssues(d, at) {
     else if (r.type === 'deploiement') { const R = deployRects(d.owner); ok = pts.every(v => Math.min(...R.map(x => rectDist(v, x))) <= r.n + e); }
     else if (r.type === 'zoneNon') ok = !scenarioZones.some(z => pointPolyDistance(z, P) < z.r - e);
     else if (r.type === 'zonePasEntier') ok = !scenarioZones.some(z => pts.every(v => Math.hypot(v.x - z.x, v.y - z.y) <= z.r + e));
-    else if (r.type === 'zoneSeul') ok = scenarioZones.some(z => Math.hypot(g.x - z.x, g.y - z.y) <= z.r + e);
+    else if (r.type === 'zoneSeul') ok = scenarioZones.some(z => pointPolyDistance(z, P) <= z.r + e); // le bord qui touche suffit (26/12/2026)
     else if (r.type === 'pasImpassable') ok = !others().some(o => o.passage === 'Impassable' && polysOverlap(P, decorPoly(o)));
     else if (r.type === 'ecart') ok = !others().some(o => !o.objectif && polyDistance(P, decorPoly(o)) < r.n - e);
     else if (r.type === 'max') ok = tableDecors().filter(o => o.bande && o.nom === d.nom).length <= r.n;
@@ -155,14 +154,30 @@ function bandTerrainIssues(d, at) {
   }
   return out;
 }
-// Zone autorisée d'un terrain de bande pendant qu'on le glisse : places (centre, pas de 0,5") où
-// toutes ses conditions de place sont respectées, dans la couleur du joueur
+// Zone écrite sur la carte d'un terrain de bande, affichée pendant qu'on le glisse (cases de 0,5", dans la
+// couleur du joueur) : ligne centrale et zones de scénario à toucher, moitié de table, zone de déploiement
+// et bords à respecter par tout le terrain (Ticket 4 du 26/12/2026 : la zone de la carte, plus les places
+// possibles du centre). Les conditions sans zone (écart, chevauchement, nombre) ne sont pas dessinées.
+const AREA_RULES = ['centre', 'bord', 'moitie', 'deploiement', 'zoneNon', 'zoneSeul'];
+function bandZoneAt(d, rules, p) {
+  const B = BOARD_SIZE;
+  return rules.every(r => {
+    if (r.type === 'centre') return Math.abs(centreSide(p)) <= r.n;
+    if (r.type === 'bord') return Math.min(p.x, p.y, B - p.x, B - p.y) >= r.n;
+    if (r.type === 'moitie') return (sideOf(d.owner) === 'j1' ? 1 : -1) * centreSide(p) >= 0;
+    if (r.type === 'deploiement') return Math.min(...deployRects(d.owner).map(x => rectDist(p, x))) <= r.n;
+    if (r.type === 'zoneNon') return !scenarioZones.some(z => Math.hypot(p.x - z.x, p.y - z.y) < z.r);
+    if (r.type === 'zoneSeul') return scenarioZones.some(z => Math.hypot(p.x - z.x, p.y - z.y) <= z.r);
+    return true;
+  });
+}
 function drawBandAllowed(d) {
   document.getElementById('bandAllowed')?.remove();
-  if (!d || !placeRules(d).length) return;
+  const rules = d ? bandRules(d).filter(r => AREA_RULES.includes(r.type)) : [];
+  if (!rules.length) return;
   const g = el('g', { id: 'bandAllowed', 'pointer-events': 'none' }, landingLayer);
   const S = 0.5, n = Math.round(BOARD_SIZE / S), col = playerColor(d.owner);
-  const okAt = (x, y) => !bandTerrainIssues(d, { x, y }).some(t => placeRules(d).some(r => window.TerrainRegles.libelle(r) === t));
+  const okAt = (x, y) => bandZoneAt(d, rules, { x, y });
   for (let j = 0; j < n; j++) {
     let start = -1;
     for (let i = 0; i <= n; i++) {
