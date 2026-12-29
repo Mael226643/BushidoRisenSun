@@ -3,9 +3,30 @@
 // dans constructeur.html) : tous les fichiers js/constructeur/ partagent les mêmes noms.
 'use strict';
 
+// ---- Rappel des cartes communales (29/12/2026, demande de l'utilisateur) ------------------
+// Carte communale de la faction absente de la bande alors qu'elle vise des figurines de la bande : le texte
+// de la carte nomme leur type (« a Bakemono model », « Friendly Satsui models », « a Yuta model »…).
+function missingCommunals() {
+  const have = new Set(mainItems().map(it => it.id));
+  const types = [...new Set(attachModels().flatMap(m => m.c.types || []))];
+  const out = [];
+  for (const id of faction().cartes) {
+    const c = card(id);
+    if (!c || c.genre !== 'communale' || have.has(id)) continue;
+    const t = types.filter(x => new RegExp(`\\b${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (?:models?|would)\\b`).test(c.texte || ''));
+    if (t.length) out.push(`Rappel : la carte communale ${c.nom} n'est pas dans la bande, alors qu'elle concerne vos figurines ${t.join(' / ')} (onglet Communales).`);
+  }
+  return out;
+}
+// Fenêtre avant l'export / l'envoi : avertissements listés (rappels des cartes communales en tête)
+function confirmWarnings(question) {
+  const w = warnings();
+  return !w.length || confirm(`La bande a ${w.length} avertissement(s) :\n\n- ${w.slice(0, 8).join('\n- ')}${w.length > 8 ? '\n…' : ''}\n\n${question}`);
+}
+
 // ---- Avertissements (règles de base) -------------------------------------------------
 function warnings() {
-  const w = [];
+  const w = missingCommunals();
   const lim = Number(state.limite);
   const tot = totalCost();
   if (lim > 0 && tot > lim) w.push(`Total de riz ${tot} supérieur à la limite (${lim}).`);

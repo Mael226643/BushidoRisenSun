@@ -51,8 +51,7 @@ function exportData() {
 }
 
 function exportBand() {
-  const w = warnings();
-  if (w.length && !confirm(`La bande a ${w.length} avertissement(s) :\n\n- ${w.slice(0, 8).join('\n- ')}${w.length > 8 ? '\n…' : ''}\n\nExporter quand même ?`)) return;
+  if (!confirmWarnings('Exporter quand même ?')) return;
   const data = exportData();
   const slug = data.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '');
   downloadJson(data, `bande-${slug || 'sans-nom'}.json`);
@@ -63,8 +62,7 @@ function exportBand() {
 // (localStorage partagé par les pages du même site), dans la liste du joueur key ('j1' | 'j2') ;
 // l'application ouverte la relit aussitôt. Un envoi au même joueur met à jour la même entrée.
 function sendToApp(key) {
-  const w = warnings();
-  if (w.length && !confirm(`La bande a ${w.length} avertissement(s). L'envoyer quand même ?`)) return false;
+  if (!confirmWarnings('L\'envoyer quand même ?')) return false;
   const data = { ...exportData(), id: `${state.appId}-${key}`, joueur: key };
   delete data.format;
   let lib = [];
