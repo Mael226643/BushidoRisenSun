@@ -44,6 +44,8 @@ function createBase(sizeMm, x, y, opts = {}) {
   Object.assign(base, { elsewhere: false, retire: false, srcIndex: opts.srcIndex ?? null });
   // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
   base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
+  // Enhancements / Equipment / armes ajoutés en partie (colonne du joueur, Ticket 10 du 29/12/2026) : affichés seulement
+  base.equipAjout = normEquipAjout(opts.equipAjout);
   // Effets permanents du thème de la bande (lus par le constructeur) : affichés seulement ; le bonus
   // de Move éventuel est déjà compris dans move
   base.effetsTheme = Array.isArray(opts.effetsTheme) ? opts.effetsTheme.map(String) : [];
@@ -264,6 +266,67 @@ function resetActivations(listKey) {
 }
 
 // Ajoute / retire des compteurs de PV, de Ki ou d'activation, sans dépasser le maximum ni descendre sous 0
+// ---- Équipements ajoutés en partie (Ticket 10 du 29/12/2026) -------------------------------------
+// Choix : Enhancements / Equipment de la faction de la bande et cartes multi-factions (Ronin), ou texte
+// libre (arme, effet sans carte). Aucun contrôle (coût, maximum, conditions) ; retirés par ↩ Réserve.
+const EQUIP_MAX = 12;
+const normEquipAjout = l => (Array.isArray(l) ? l : []).map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, EQUIP_MAX);
+const equipCache = new Map(); // faction → listes (calculées une fois)
+function equipChoices(key) {
+  const band = bandOf(key), nom = band ? String(band.faction || '') : '';
+  if (equipCache.has(nom)) return equipCache.get(nom);
+  const facs = (window.CARTES && window.CARTES.factions) || [], fac = facs.find(f => f.nom === nom);
+  const own = new Set(fac ? fac.cartes : []);
+  const names = g => [...new Set(Object.entries(CARD_DB).filter(([id, c]) => c.genre === g && (own.has(id) || c.faction === 'Ronin'))
+    .map(([, c]) => c.nom))].sort((a, b) => a.localeCompare(b));
+  const r = { ameliorations: names('amelioration'), equipements: names('equipement') };
+  equipCache.set(nom, r);
+  return r;
+}
+function equipChanged(b) {
+  renderTracker();
+  if (selected === b) renderCardPanel();
+}
+function addEquip(b, nom) {
+  const n = String(nom || '').trim().slice(0, 60);
+  if (!n || !colEditable(playerOfList(b.list)) || b.equipAjout.length >= EQUIP_MAX) return;
+  b.equipAjout.push(n);
+  equipChanged(b);
+}
+function removeEquip(b, i) {
+  if (!colEditable(playerOfList(b.list))) return;
+  b.equipAjout.splice(i, 1);
+  equipChanged(b);
+}
+// Ligne de la liste des modèles : équipements ajoutés (✕ pour retirer) et liste « ＋ Équipement… »
+function equipRow(b, key) {
+  const sel = elh('select', { className: 'equip-add', title: 'Ajouter un Enhancement, un Equipment ou une arme à cette figurine (pour information)' });
+  const opt = (v, t) => elh('option', { value: v, textContent: t });
+  sel.append(opt('', '＋ Équipement…'));
+  // Cartes ajoutées à la liste quand on l'ouvre (page plus légère : une liste par figurine)
+  const fill = () => {
+    if (sel.options.length > 1) return;
+    const ch = equipChoices(key);
+    sel.append(elh('optgroup', { label: 'Equipment' }, ch.equipements.map(n => opt('c:' + n, n))),
+      elh('optgroup', { label: 'Enhancements' }, ch.ameliorations.map(n => opt('c:' + n, n))),
+      opt('libre', 'Autre (texte libre)…'));
+  };
+  sel.addEventListener('pointerdown', fill);
+  sel.addEventListener('focus', fill);
+  sel.addEventListener('keydown', fill);
+  sel.disabled = b.equipAjout.length >= EQUIP_MAX;
+  sel.addEventListener('change', () => {
+    const v = sel.value;
+    sel.blur();
+    if (v === 'libre') { const t = prompt('Nom de l\'équipement, de l\'arme ou de l\'effet :', ''); if (t) addEquip(b, t); else renderTracker(); }
+    else if (v.startsWith('c:')) addEquip(b, v.slice(2));
+  });
+  return elh('div', { className: 'mequip madd' }, [
+    ...b.equipAjout.map((n, i) => elh('span', { className: 'equip-chip', title: 'Ajouté en partie' }, ['⚙ ' + n,
+      elh('button', { textContent: '✕', title: 'Retirer cet équipement', onclick: e => { e.currentTarget.blur(); removeEquip(b, i); } })])),
+    sel]);
+}
+
 function adjustStat(b, stat, delta) {
   if (!colEditable(playerOfList(b.list))) return; // en ligne : seulement ses propres figurines
   const max = stat === 'vie' ? b.vieMax : stat === 'ki' ? b.kiMax : ACT_LIMIT;

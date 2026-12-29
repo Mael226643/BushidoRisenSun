@@ -110,7 +110,7 @@ function summonBack(b) {
   if (!b || !b.invoque || netLocked()) return;
   if (pending) { flashConfirm(); return; }
   if (selected === b) select(null);
-  b.vie = b.vieMax; b.ki = b.kami ? b.kiMax : 0; b.act = MAX_ACTIVATIONS; b.etats = {};
+  b.vie = b.vieMax; b.ki = b.kami ? b.kiMax : 0; b.act = MAX_ACTIVATIONS; b.etats = {}; b.equipAjout = []; // équipements ajoutés en partie : retirés
   b.g.classList.remove('ko');
   putInReserve(b);
   drawActivations(b);

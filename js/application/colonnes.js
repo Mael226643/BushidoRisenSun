@@ -17,7 +17,7 @@ let gameGen = newGen();
 function colState(k) {
   return JSON.parse(JSON.stringify({
     gen: gameGen,
-    models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats })),
+    models: bases.filter(b => b.list === listOfPlayer(k)).map(b => ({ vie: b.vie, ki: b.ki, act: b.act, etats: b.etats, ajouts: b.equipAjout })),
     passTokens: passTokens[k], events: eventsPlayed[k], kiCommun: kiCommun[k] || {}, preordain: preordain[k],
     notes: notesSecretes[k],
     player: scen ? scen.players[k] : null,
@@ -32,6 +32,7 @@ function applyCol(k, c) {
     const m = c.models[i] || {};
     b.vie = clamp(m.vie, b.vieMax); b.ki = clamp(m.ki, b.kiMax); b.act = clamp(m.act, ACT_LIMIT);
     b.etats = normEtats(m.etats);
+    if (Array.isArray(m.ajouts)) b.equipAjout = normEquipAjout(m.ajouts); // équipements ajoutés en partie
     b.g.classList.toggle('ko', b.vie === 0);
     drawActivations(b);
   });
@@ -359,6 +360,7 @@ function modelList(key) {
         title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
       b.effetsTheme.length ? elh('div', { className: 'mequip mtheme', textContent: '🏯 Thème : ' + b.effetsTheme.join(' · '),
         title: 'Effets permanents du thème de la bande (pour information ; un bonus de Move est déjà compté)' }) : '',
+      phase === 'jeu' ? equipRow(b, key) : '',
       phase === 'jeu' ? elh('div', { className: 'mstates' }, [
         elh('span', { textContent: stateList(b).map(([d, v]) => stateLabel(d, v)).join('  ') }),
         elh('button', { textContent: '＋ États', title: 'Poser / retirer des marqueurs d\'état sur cette figurine',

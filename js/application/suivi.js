@@ -78,7 +78,7 @@ function showTooltip(b, e) {
   hovered = b;
   tooltip.textContent = b.name + traitsOf(b).map(t => ' — ' + t).join('')
     + (b.stats ? ` — ${statsText(b.stats, b.move)}` : '')
-    + (b.equipements.length ? ` — ⚙ ${b.equipements.join(', ')}` : '')
+    + (b.equipements.length || b.equipAjout.length ? ` — ⚙ ${[...b.equipements, ...b.equipAjout].join(', ')}` : '')
     + (b.effetsTheme.length ? ` — 🏯 Thème : ${b.effetsTheme.join(', ')}` : '')
     + ` — PV ${b.vie}/${b.vieMax} · Ki ${b.ki}/${b.kiMax} · Act ${b.act}` + (b.vie === 0 ? ' — hors de combat' : '')
     + (stateList(b).length ? ' — États : ' + stateList(b).map(([d, v]) => stateLabel(d, v)).join(', ') : '');

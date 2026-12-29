@@ -132,7 +132,7 @@ function renderCardPanel() {
   const c = b && cardShown ? cardOfBase(b) : null;
   if (!c) { cardPanel.hidden = true; cardPanelKey = null; positionConfirm(); return; }
   const { band } = bandModelOf(b);
-  const ups = (b.equipements || []).map(n => ({ n, c: findCard(n, ['amelioration', 'equipement'], band) }));
+  const ups = [...(b.equipements || []), ...(b.equipAjout || [])].map(n => ({ n, c: findCard(n, ['amelioration', 'equipement'], band) }));
   const key = [b.id, c.id, b.name, ...ups.map(u => u.n), ...b.effetsTheme].join('|');
   cardPanel.hidden = false;
   cardPanel.style.setProperty('--pc', b.color);
