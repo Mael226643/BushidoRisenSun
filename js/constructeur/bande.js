@@ -102,7 +102,7 @@ function renderBand() {
       const fx = m ? themeEffectsFor(m) : null;
       box.append(h('div', { class: 'slot' }, cb,
         h('span', { class: 'sname', text: (multi ? '' : `Mv ${f.deplacement}${fx && fx.move ? '+' + fx.move : ''} · Ki ${f.kiStat}/${f.ki} · PV ${f.vie}`) + (flags ? `${multi ? '' : ' · '}${flags}` : '') }),
-        nameIn, sizeSel, invCb,
+        nameIn, sizeSel, f.gabarit ? h('span', { class: 'note', text: f.gabarit, title: 'Taille de la figurine (ligne de vue)' }) : null, invCb,
         fx && fx.textes.length ? h('div', { class: 'seffet', text: '🏯 Thème : ' + fx.textes.join(' · ') }) : null));
     });
     pbox.append(box);

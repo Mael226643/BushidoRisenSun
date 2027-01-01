@@ -44,6 +44,7 @@ function createBase(sizeMm, x, y, opts = {}) {
   Object.assign(base, { elsewhere: false, retire: false, srcIndex: opts.srcIndex ?? null });
   // Enhancements / Equipment choisis dans le constructeur : affichés seulement (aucun effet)
   base.equipements = Array.isArray(opts.equipements) ? opts.equipements.map(String) : [];
+  base.gabarit = normGabarit(opts.gabarit); // taille de la carte (null : déduite du socle, sizeOf)
   // Enhancements / Equipment / armes ajoutés en partie (colonne du joueur, Ticket 10 du 29/12/2026) : affichés seulement
   base.equipAjout = normEquipAjout(opts.equipAjout);
   // Effets permanents du thème de la bande (lus par le constructeur) : affichés seulement ; le bonus

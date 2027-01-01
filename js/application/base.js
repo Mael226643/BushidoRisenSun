@@ -8,6 +8,11 @@
 const BOARD_SIZE = 24;
 const MM_PER_INCH = 25.4;
 const BASE_SIZES = { 30: 'Small', 40: 'Medium', 50: 'Large', 60: 'Huge' };
+// Taille d'une figurine (carte : Tiny, Small, Medium, Large, Huge ; ligne de vue) ; inconnue (bande ou partie
+// d'avant le 01/01/2027) : déduite du socle
+const GABARITS = ['Tiny', 'Small', 'Medium', 'Large', 'Huge'];
+const normGabarit = g => (GABARITS.includes(g) ? g : null);
+const sizeOf = b => b.gabarit || BASE_SIZES[b.sizeMm];
 // Type de mouvement : multiplicateur appliqué à la portée de déplacement du modèle
 // placement : pas lié à la portée du modèle (distance choisie dans #placeDist), voir placementMove()
 // move : action Move, distance choisie dans #moveDist (voir maxMove())

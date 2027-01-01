@@ -76,7 +76,7 @@ let hovered = null;
 function showTooltip(b, e) {
   if (!b.name) return; // pas de nom défini : pas d'info-bulle
   hovered = b;
-  tooltip.textContent = b.name + traitsOf(b).map(t => ' — ' + t).join('')
+  tooltip.textContent = b.name + ` — ${sizeOf(b)}` + traitsOf(b).map(t => ' — ' + t).join('')
     + (b.stats ? ` — ${statsText(b.stats, b.move)}` : '')
     + (b.equipements.length || b.equipAjout.length ? ` — ⚙ ${[...b.equipements, ...b.equipAjout].join(', ')}` : '')
     + (b.effetsTheme.length ? ` — 🏯 Thème : ${b.effetsTheme.join(', ')}` : '')

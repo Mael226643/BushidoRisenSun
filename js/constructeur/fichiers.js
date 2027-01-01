@@ -29,7 +29,7 @@ function exportData() {
     modeles: models.map(m => {
       const fx = themeEffectsFor(m);
       const md = {
-        nom: m.nom, taille: m.taille, deplacement: fx.move ? (Number(m.f.deplacement) || 0) + fx.move : m.f.deplacement, vie: m.f.vie, ki: m.f.ki, vim: vimOk(m.c, m.f),
+        nom: m.nom, taille: m.taille, ...(m.f.gabarit ? { gabarit: m.f.gabarit } : {}), deplacement: fx.move ? (Number(m.f.deplacement) || 0) + fx.move : m.f.deplacement, vie: m.f.vie, ki: m.f.ki, vim: vimOk(m.c, m.f),
         stats: statsOf(m.f), kami: isKami(m.f),
         traits: { ...(m.f.traits || {}), ...fx.traits }, carte: m.c.nom, carteId: m.c.id, equipements: equips(m.key),
       };

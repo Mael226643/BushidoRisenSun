@@ -355,7 +355,8 @@ function modelList(key) {
       + (b.elsewhere ? ' elsewhere' : '') + (b.retire ? ' retired' : '') }, [
       elh('div', { className: 'mhead' }, [name, tag, phase === 'jeu' ? action : '', retireBox]),
       traitsOf(b).length ? elh('div', { className: 'mtraits', textContent: traitsOf(b).join(' · ') }) : '',
-      b.stats ? elh('div', { className: 'mstatsline', textContent: statsText(b.stats, b.move) }) : '',
+      elh('div', { className: 'mstatsline', textContent: [sizeOf(b), statsText(b.stats, b.move)].filter(Boolean).join(' · '),
+        title: b.gabarit ? 'Taille de la figurine (ligne de vue), puis ses caractéristiques' : 'Taille déduite du socle (bande d\'avant le 01/01/2027 : la renvoyer depuis le constructeur pour la taille de la carte)' }),
       b.equipements.length ? elh('div', { className: 'mequip', textContent: '⚙ ' + b.equipements.join(' · '),
         title: 'Enhancements / Equipment (pour information, sans effet dans l\'application)' }) : '',
       b.effetsTheme.length ? elh('div', { className: 'mequip mtheme', textContent: '🏯 Thème : ' + b.effetsTheme.join(' · '),

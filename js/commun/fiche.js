@@ -32,7 +32,7 @@
     return [
       c.figurines.length > 1 ? h('div', { class: 'fig', text: `${f.nom} — ${f.cout} riz` }) : null,
       h('div', { class: 'fline' }, `${boosted(`Mêlée ${f.melee || '—'}`, 'melee')} · ${boosted(`Tir ${f.tir || '—'}`, 'tir')}`
-        + ` · ${boosted(`Mv ${f.deplacement}`, 'mv')} · ${boosted(`Ki ${f.kiStat}/${f.ki}`, 'ki')} · PV ${f.vie} · socle ${f.tailles.join('/')} mm`),
+        + ` · ${boosted(`Mv ${f.deplacement}`, 'mv')} · ${boosted(`Ki ${f.kiStat}/${f.ki}`, 'ki')} · PV ${f.vie}${f.gabarit ? ` · ${f.gabarit}` : ''} · socle ${f.tailles.join('/')} mm`), // taille (Tiny…Huge) puis socle
       h('div', { class: 'fline' }, h('b', { text: 'Traits : ' }), f.traitsTexte || '—'),
     ];
   }

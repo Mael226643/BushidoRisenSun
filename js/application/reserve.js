@@ -307,7 +307,7 @@ function deployList(band, key, player) {
     createBase(s.taille, 0, 0, {
       srcIndex: i, reserve: true, // rang dans la bande (ordre de la réserve)
       color: alignColor(player), angle: 0, name: s.nom, list: key,
-      move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements, effetsTheme: s.effetsTheme, stats: s.stats,
+      move: s.deplacement, ...traitFlags(s.traits), vieMax: s.vie, kiMax: s.ki, equipements: s.equipements, effetsTheme: s.effetsTheme, stats: s.stats, gabarit: s.gabarit,
       kami: s.kami === true, ...(s.kami ? { ki: s.ki } : {}),
     });
   });
@@ -322,7 +322,7 @@ function createSummonBase(inv, i, j, list, player, x, y, extra = {}) {
   return createBase(inv.taille, x, y, {
     srcIndex: j, invoque: true, invIdx: i, color: alignColor(player), angle: 0,
     name: inv.max > 1 ? `${inv.nom} ${j + 1}` : inv.nom, list,
-    move: inv.deplacement, ...traitFlags(inv.traits), vieMax: inv.vie, kiMax: inv.ki, stats: inv.stats,
+    move: inv.deplacement, ...traitFlags(inv.traits), vieMax: inv.vie, kiMax: inv.ki, stats: inv.stats, gabarit: inv.gabarit,
     equipements: (inv.equipements || [])[j] || [], effetsTheme: inv.effetsTheme,
     kami: inv.kami === true, ...(inv.kami ? { ki: inv.ki } : {}), ...extra,
   });

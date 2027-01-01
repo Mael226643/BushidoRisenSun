@@ -52,7 +52,7 @@ function normalizeBand(src, id) {
     couleur: /^#[0-9a-f]{6}$/i.test(src.couleur) ? src.couleur : '#888888',
     ...(src.joueur === 'j1' || src.joueur === 'j2' ? { joueur: src.joueur } : {}),
     modeles: raw.filter(m => BASE_SIZES[m.taille] !== undefined).slice(0, MAX_MODELS_PER_LIST).map(m => ({
-      nom: String(m.nom || ''), taille: Number(m.taille),
+      nom: String(m.nom || ''), taille: Number(m.taille), ...(normGabarit(m.gabarit) ? { gabarit: m.gabarit } : {}), // taille (constructeur)
       deplacement: num0(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num0(m.ki, DEFAULT_KI),
       traits: traitFlags(m.traits || m), // nouveau format (traits: {…}) ou ancien (booléens à plat)
       ...(m.carte ? { carte: String(m.carte) } : {}),
@@ -75,6 +75,7 @@ function normalizeBand(src, id) {
     // equipements[n] = Enhancements / Equipment de la n-ième figurine, effetsTheme = effets du thème
     invocations: (Array.isArray(src.invocations) ? src.invocations : []).filter(m => BASE_SIZES[m.taille] !== undefined).map(m => ({
       nom: String(m.nom || '?'), carte: String(m.carte || ''), ...(m.carteId ? { carteId: String(m.carteId) } : {}), taille: Number(m.taille),
+      ...(normGabarit(m.gabarit) ? { gabarit: m.gabarit } : {}),
       deplacement: num0(m.deplacement, 4), vie: num(m.vie, DEFAULT_VIE), ki: num0(m.ki, DEFAULT_KI),
       traits: traitFlags(m.traits || {}), max: Math.max(1, Number(m.max) || 1), ...(m.stats ? { stats: normStats(m.stats) } : {}),
       ...(m.kami === true ? { kami: true } : {}),

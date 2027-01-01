@@ -31,8 +31,9 @@ function statsLine(c) {
   if (isFigCard(c)) {
     const f = c.figurines[0];
     const tailles = [...new Set(c.figurines.flatMap(x => x.tailles))].map(t => t + ' mm').join(' / ');
+    const gab = [...new Set(c.figurines.map(x => x.gabarit).filter(Boolean))].join(' / '); // taille (Tiny…Huge)
     return h('div', { class: 'stats' },
-      `Socle ${tailles} · Mv `, h('b', { text: f.deplacement }), ' · Ki ', h('b', { text: `${f.kiStat}/${f.ki}` }),
+      `${gab ? `Taille ${gab} · ` : ''}Socle ${tailles} · Mv `, h('b', { text: f.deplacement }), ' · Ki ', h('b', { text: `${f.kiStat}/${f.ki}` }),
       ' · PV ', h('b', { text: f.vie }), ` · Mêlée ${f.melee || '—'} · Tir ${f.tir || '—'}`);
   }
   if (c.genre === 'terrain') {

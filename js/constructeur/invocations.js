@@ -47,7 +47,7 @@ function summonExport() {
     const traits = { ...(m.f.traits || {}), ...fx.traits };
     for (const [t, v] of Object.entries(fx.traits)) if (!v) delete traits[t];
     const eq = keys.map(equips);
-    return { nom: m.nom, carte: m.c.nom, carteId: m.c.id, taille: m.taille,
+    return { nom: m.nom, carte: m.c.nom, carteId: m.c.id, taille: m.taille, ...(m.f.gabarit ? { gabarit: m.f.gabarit } : {}),
       deplacement: fx.move ? (Number(m.f.deplacement) || 0) + fx.move : m.f.deplacement,
       vie: m.f.vie, ki: m.f.ki, traits, max: keys.length, stats: statsOf(m.f), kami: isKami(m.f),
       ...(eq.some(x => x.length) ? { equipements: eq } : {}), ...(fx.textes.length ? { effetsTheme: fx.textes } : {}) };

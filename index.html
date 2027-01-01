@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plateau Bushido</title>
-<link rel="stylesheet" href="css/fiche.css?v=47">
-<link rel="stylesheet" href="css/application.css?v=47">
-<script src="js/commun/outils.js?v=47"></script>
+<link rel="stylesheet" href="css/fiche.css?v=48">
+<link rel="stylesheet" href="css/application.css?v=48">
+<script src="js/commun/outils.js?v=48"></script>
 </head>
 <body>
 <div id="app">
@@ -296,6 +296,7 @@
       <li>En partie, <b>🏷 États</b> (bandeau) affiche la palette sur deux lignes, <b>États</b> (18, dont <b>🏃 Run</b> : a couru ce tour) puis <b>Jetons</b> qui ne sont pas des états (Virtue, Ammo, Blood of Orochi, Luck, Shame, Mirror, Darkness) : <b>glissez un jeton sur une figurine</b> pour le poser (ou cliquez-le pour la figurine sélectionnée)</li>
       <li>Les jetons s'affichent à droite de la figurine : icône seule, <b>×2</b> pour plusieurs marqueurs, ou les <b>valeurs</b> triées de la plus forte à la plus faible pour Bleed, Disguised, On Fire et Poisoned (ex. 🔥 3·1·1) ; noms en anglais, comme dans la communauté</li>
       <li><b>Pass Tokens</b> : compteur de chaque joueur en haut de sa fiche (− / +, ✕ pour tout défausser) ; le nombre de début de tour est à régler par les joueurs</li>
+      <li><b>Taille des figurines</b> (Tiny, Small, Medium, Large, Huge, celle de la carte) : affichée dans la liste des modèles et l'infobulle, et utilisée par la ligne de vue. Une bande créée avant le 01/01/2027 n'a que son socle (taille déduite : 30 mm Small, 40 mm Medium, 50 mm Large, 60 mm Huge) : renvoyez-la depuis le constructeur pour la vraie taille</li>
       <li><b>＋ Équipement…</b> (liste des modèles, en partie) : ajoute à une figurine (invoquée ou non) un Enhancement ou un Equipment de la faction de sa bande (ou multi-factions), ou une arme / un effet en texte libre (« Autre ») ; sa carte s'affiche avec celle de la figurine, <b>✕</b> le retire. Pour information : ni coût, ni maximum, ni condition contrôlés. Une figurine invoquée remise en réserve (↩ Réserve) perd les équipements ajoutés en partie. En ligne, chacun équipe ses propres figurines, même sans la main</li>
       <li><b>Clic sur un jeton</b> (ou <b>＋ États</b> dans la liste des modèles) : réglage des marqueurs — retirer, − / +, retirer une valeur, « Ajouter X × valeur Y » ; survol : rappel de la règle</li>
       <li>Aucune règle n'est appliquée : les joueurs posent et retirent les marqueurs eux-mêmes</li>
@@ -598,49 +599,49 @@
 <!-- Listes de socles (fichier externe, chargé avant l'application) -->
 <!-- Partie en ligne : connexion directe entre navigateurs (PeerJS, version figée) -->
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="cartes.js?v=47"></script>
-<script src="js/commun/fiche.js?v=47"></script>
-<script src="js/commun/terrains-regles.js?v=47"></script>
-<script src="etats.js?v=47"></script>
-<script src="techniques.js?v=47"></script>
+<script src="cartes.js?v=48"></script>
+<script src="js/commun/fiche.js?v=48"></script>
+<script src="js/commun/terrains-regles.js?v=48"></script>
+<script src="etats.js?v=48"></script>
+<script src="techniques.js?v=48"></script>
 <!-- Catalogue des décors (fichier externe) -->
-<script src="Decors/decors.js?v=47"></script>
+<script src="Decors/decors.js?v=48"></script>
 <!-- Scénarios (fichier externe) -->
-<script src="Scenario/scenarios.js?v=47"></script>
+<script src="Scenario/scenarios.js?v=48"></script>
 <!-- Application : fichiers chargés dans cet ordre (le numéro ?v= force la mise à jour du cache) -->
-<script src="js/application/base.js?v=47"></script>
-<script src="js/application/figurines.js?v=47"></script>
-<script src="js/application/carte.js?v=47"></script>
-<script src="js/application/marqueurs.js?v=47"></script>
-<script src="js/application/obstacles.js?v=47"></script>
-<script src="js/application/chemin.js?v=47"></script>
-<script src="js/application/decors-table.js?v=47"></script>
-<script src="js/application/decors-regles.js?v=47"></script>
-<script src="js/application/bandes.js?v=47"></script>
-<script src="js/application/scenario.js?v=47"></script>
-<script src="js/application/tours-etapes.js?v=47"></script>
-<script src="js/application/suivi.js?v=47"></script>
-<script src="js/application/colonnes.js?v=47"></script>
-<script src="js/application/terrains-bande.js?v=47"></script>
-<script src="js/application/deploiement.js?v=47"></script>
-<script src="js/application/reserve.js?v=47"></script>
-<script src="js/application/flank.js?v=47"></script>
-<script src="js/application/secrets.js?v=47"></script>
-<script src="js/application/mouvement.js?v=47"></script>
-<script src="js/application/validation.js?v=47"></script>
-<script src="js/application/tir.js?v=47"></script>
-<script src="js/application/mesure.js?v=47"></script>
-<script src="js/application/cibles.js?v=47"></script>
-<script src="js/application/regle.js?v=47"></script>
-<script src="js/application/sauvegarde.js?v=47"></script>
-<script src="js/application/melee-des.js?v=47"></script>
-<script src="js/application/jet-des.js?v=47"></script>
-<script src="js/application/jet-tactique.js?v=47"></script>
-<script src="js/application/jet-degats.js?v=47"></script>
-<script src="js/application/historique-des.js?v=47"></script>
-<script src="js/application/en-ligne.js?v=47"></script>
-<script src="js/application/editeur-bande.js?v=47"></script>
-<script src="js/application/commandes.js?v=47"></script>
-<script src="js/application/demarrage.js?v=47"></script>
+<script src="js/application/base.js?v=48"></script>
+<script src="js/application/figurines.js?v=48"></script>
+<script src="js/application/carte.js?v=48"></script>
+<script src="js/application/marqueurs.js?v=48"></script>
+<script src="js/application/obstacles.js?v=48"></script>
+<script src="js/application/chemin.js?v=48"></script>
+<script src="js/application/decors-table.js?v=48"></script>
+<script src="js/application/decors-regles.js?v=48"></script>
+<script src="js/application/bandes.js?v=48"></script>
+<script src="js/application/scenario.js?v=48"></script>
+<script src="js/application/tours-etapes.js?v=48"></script>
+<script src="js/application/suivi.js?v=48"></script>
+<script src="js/application/colonnes.js?v=48"></script>
+<script src="js/application/terrains-bande.js?v=48"></script>
+<script src="js/application/deploiement.js?v=48"></script>
+<script src="js/application/reserve.js?v=48"></script>
+<script src="js/application/flank.js?v=48"></script>
+<script src="js/application/secrets.js?v=48"></script>
+<script src="js/application/mouvement.js?v=48"></script>
+<script src="js/application/validation.js?v=48"></script>
+<script src="js/application/tir.js?v=48"></script>
+<script src="js/application/mesure.js?v=48"></script>
+<script src="js/application/cibles.js?v=48"></script>
+<script src="js/application/regle.js?v=48"></script>
+<script src="js/application/sauvegarde.js?v=48"></script>
+<script src="js/application/melee-des.js?v=48"></script>
+<script src="js/application/jet-des.js?v=48"></script>
+<script src="js/application/jet-tactique.js?v=48"></script>
+<script src="js/application/jet-degats.js?v=48"></script>
+<script src="js/application/historique-des.js?v=48"></script>
+<script src="js/application/en-ligne.js?v=48"></script>
+<script src="js/application/editeur-bande.js?v=48"></script>
+<script src="js/application/commandes.js?v=48"></script>
+<script src="js/application/demarrage.js?v=48"></script>
 </body>
 </html>

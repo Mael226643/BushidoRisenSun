@@ -20,7 +20,7 @@
 const SIZE_RANK = { Zero: 0, Tiny: 1, Small: 2, Medium: 3, Large: 4, Huge: 5 };
 const LOS_SAMPLES = 48;
 const COVER_RANGE = 1;
-const baseSize = b => SIZE_RANK[BASE_SIZES[b.sizeMm]] ?? 2;
+const baseSize = b => SIZE_RANK[sizeOf(b)] ?? 2; // taille de la carte (01/01/2027), sinon celle du socle
 const decorSize = d => SIZE_RANK[d.taille] ?? 0;
 const isShootMode = () => moveTypeSelect.value === 'tir';
 
